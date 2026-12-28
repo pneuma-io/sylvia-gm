@@ -18582,7 +18582,7 @@ definitions:
     - id: eldritch_smite
       name: Eldritch Smite
       min_level: 5
-      note: Needs Pact of the Blade
+      note: 'Needs Pact of the Blade. A hit with your pact weapon can spend a spell slot for Force damage, and knocks the creature Prone.'
     - id: eldritch_spear
       name: Eldritch Spear
       min_level: 2
@@ -20577,7 +20577,7 @@ definitions:
     divine_order: [protector, thaumaturge]
     primal_order: [warden, magician]
     eldritch_invocations: [agonizing_blast, devils_sight, eldritch_mind, eldritch_spear, gift_of_the_depths, lessons_of_the_first_ones,
-      pact_of_the_blade, thirsting_blade]
+      pact_of_the_blade, thirsting_blade, eldritch_smite]
     blessed_strikes: []
     elemental_fury: []
     hunters_prey: [colossus_slayer, horde_breaker]
@@ -46555,6 +46555,8 @@ definitions:
   srd_melee_weapons: [battleaxe, club, dagger, flail, glaive, greataxe, greatclub, greatsword, halberd, handaxe, javelin, lance, light_hammer, longsword, mace, maul, morningstar, pike, quarterstaff, rapier, scimitar, shortsword, sickle, spear, trident, war_pick, warhammer, whip]
   # How many attacks an Attack action has with the pact weapon.
   srd_pact_attacks: {thirsting_blade: 2}
+  # Eldritch Smite's damage, and the largest size it knocks Prone (Huge).
+  srd_eldritch_smite: {damage_type: force, prone_up_to: 4}
   srd_pact_damage: [normal, necrotic, psychic, radiant]
   srd_pact_damage_names: {normal: The weapon's own, necrotic: Necrotic, psychic: Psychic, radiant: Radiant}
   srd_weapon_names:
@@ -53070,6 +53072,15 @@ state_kinds:
       weapon_mastery_choices: {type: object}
       extra_attacks_used: {type: object}
       hit_turns: {type: object}
+      # What the holder made ready for a hit, and on which of their turns.
+      hit_extra_ready: {type: [string, 'null']}
+      hit_extra_ready_turn: {type: [integer, 'null']}
+      # A hit's damage of other types, rolled and waiting for the hit's own damage to be dealt.
+      hit_other_damage:
+        type: [object, 'null']
+        properties:
+          target: {type: string}
+          components: {type: array, items: {type: object}}
       # What the next Sneak Attack of the turn it was made ready on gives dice up for, and what a hit still has to do.
       sneak_effects_ready: {type: array, items: {type: string}}
       sneak_effects_turn: {type: [integer, 'null']}
@@ -53267,10 +53278,13 @@ character_features:
         ability_modifier: list
         proficient: any
     # A hit with a weapon or an Unarmed Strike (then the weapon is ''), before its damage. The dice are of the hit's
-    # own type. `once` names what counts as used for this turn.
+    # own type. `once` names what counts as used for this turn. `copy` is 0 where the attack doesn't say which one it was.
+    # The `other_` lists stand side by side: damage of a type of its own, the resource it costs one of ('' for none), and
+    # the largest size it knocks Prone (-1 for none).
     hit:
       gives:
         weapon: text
+        copy: number
         ability: [strength, dexterity, constitution, intelligence, wisdom, charisma]
         own_turn: boolean
         hurt: boolean
@@ -53278,6 +53292,11 @@ character_features:
         name: list
         dice: list
         once: list
+        other_name: list
+        other_dice: list
+        other_type: list
+        other_spends: list
+        other_prone_up_to: list
     initiative_roll:
       changes:
         advantage: any
@@ -53574,7 +53593,9 @@ character_features:
         needs:
         - condition: actor_state.form_statistics_replaced != true
           reason: You can't do that in this form.
-        - condition: actor_state.worn_shield == null or ('two_handed' not in definitions.weapons[pact_form].properties and 'two_handed_unless_mounted' not in definitions.weapons[pact_form].properties)
+        - condition: pact_form == null or pact_form in definitions.srd_melee_weapons
+          reason: That isn't a Melee weapon.
+        - condition: pact_form == null or pact_form not in definitions.srd_melee_weapons or actor_state.worn_shield == null or ('two_handed' not in definitions.weapons[pact_form].properties and 'two_handed_unless_mounted' not in definitions.weapons[pact_form].properties)
           reason: That weapon needs both hands. Choose another, or take off your Shield first.
         spends:
         - {resource: bonus_action, amount: 1}
@@ -53667,6 +53688,50 @@ character_features:
       answers:
         at: attack_action
         changes: {pact_weapon_attacks: definitions.srd_pact_attacks.thirsting_blade}
+    eldritch_smite:
+      label: Eldritch Smite
+      text: Once a turn, your next hit with your pact weapon spends a Pact Magic spell slot. It deals an extra 1d8 Force damage,
+        plus 1d8 for each level of the slot, and a Huge or smaller creature falls Prone. Press it again to take it back.
+      held_by: {option: eldritch_smite}
+      answers:
+        at: hit
+        when: "actor_state.hit_extra_ready == 'eldritch_smite' and actor_state.hit_extra_ready_turn == actor_state.turns_started and actor_state.pact_weapon != null and weapon == actor_state.pact_weapon.weapon and (copy == 0 or copy == actor_state.pact_weapon.copy) and value_or(actor_state.hit_turns.eldritch_smite, -1) != value_or(combat.turn_sequence, -2) and value_or(actor_state.resources['spell_slot_' + text(min(5, (lookup(actor.data.classes, 'id', 'warlock', 'level', 0) + 1) // 2))], 0) > 0"
+        changes:
+          other_name: "'Eldritch Smite'"
+          other_dice: "text(1 + min(5, (lookup(actor.data.classes, 'id', 'warlock', 'level', 0) + 1) // 2)) + 'd8'"
+          other_type: definitions.srd_eldritch_smite.damage_type
+          other_spends: "'spell_slot_' + text(min(5, (lookup(actor.data.classes, 'id', 'warlock', 'level', 0) + 1) // 2))"
+          other_prone_up_to: definitions.srd_eldritch_smite.prone_up_to
+          once: "'eldritch_smite'"
+      use:
+        # The slot is spent by the hit. Taking it back is always open.
+        needs:
+        - condition: combat.encounter_active == true
+          reason: There is no fight.
+        - condition: (actor_state.hit_extra_ready == 'eldritch_smite' and actor_state.hit_extra_ready_turn == actor_state.turns_started) or actor_state.pact_weapon != null
+          reason: Conjure a pact weapon first.
+        - condition: (actor_state.hit_extra_ready == 'eldritch_smite' and actor_state.hit_extra_ready_turn == actor_state.turns_started) or value_or(actor_state.hit_turns.eldritch_smite, -1) != value_or(combat.turn_sequence, -2)
+          reason: You have already used Eldritch Smite this turn.
+        - condition: "(actor_state.hit_extra_ready == 'eldritch_smite' and actor_state.hit_extra_ready_turn == actor_state.turns_started) or value_or(actor_state.resources['spell_slot_' + text(min(5, (lookup(actor.data.classes, 'id', 'warlock', 'level', 0) + 1) // 2))], 0) > 0"
+          reason: You have no Pact Magic spell slot left.
+        steps:
+        - set:
+            field: _smite_was_ready
+            value: actor_state.hit_extra_ready == 'eldritch_smite' and actor_state.hit_extra_ready_turn == actor_state.turns_started
+        - set:
+            field: actor_state.hit_extra_ready
+            value: if(_smite_was_ready == true, null, 'eldritch_smite')
+        - set:
+            field: actor_state.hit_extra_ready_turn
+            value: actor_state.turns_started
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: "if(_smite_was_ready == true, 'Eldritch Smite is no longer ready.', 'Eldritch Smite is ready for your next hit with your pact weapon.')"}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
     eldritch_spear:
       label: Eldritch Spear
       text: The range of the cantrip you chose is longer by 30 feet for each of your Warlock levels.
@@ -92455,6 +92520,7 @@ tools:
             actor_state: '{_actor_state_id}'
             target_state: '{_target_id}'
             weapon: '{_equipped_weapon}'
+            weapon_copy_serial: '{_equipped_copy_serial}'
             attack_ability: '{_actual_weapon_attack_ability}'
             damage_type: '{_weapon_damage_type}'
             critical_hit: '{_critical_hit}'
@@ -100937,11 +101003,129 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - name: attack_ability
       required: false
+  roll_srd_hit_other_damage:
+    description: The damage of its own type a character's features add to one hit, each paid for with what it costs. It is
+      dealt with the hit's own damage, by resolve_srd_attack_mark_damage. A creature small enough falls Prone.
+      Exports _hit_other_text, a line for the card about falling Prone, or null.
+    effects:
+    - set:
+        field: _hit_other_text
+        value: null
+    - set:
+        field: _hit_components
+        value: []
+    - set:
+        field: _hit_other_number
+        value: 0
+    - for_each:
+        collection: names
+        as: _hit_other_name
+        do:
+        - set:
+            field: _hit_other_dice
+            value: dice[_hit_other_number]
+        - set:
+            field: _hit_other_type
+            value: types[_hit_other_number]
+        - set:
+            field: _hit_other_cost
+            value: spends[_hit_other_number]
+        - set:
+            field: _hit_other_size
+            value: prone_up_to[_hit_other_number]
+        - set:
+            field: _hit_other_number
+            value: _hit_other_number + 1
+        - call: spend_srd_resource
+          params:
+            target: '{_actor_state_id}'
+            resource: '{_hit_other_cost}'
+            amount: 1
+          condition: _hit_other_cost != ''
+        - dice:
+            expression: '{_hit_other_dice}'
+            critical: critical_hit == true
+          store_as: _hit_other_roll
+        - list_push:
+            list: _hit_components
+            value:
+              source_id: _hit_other_name
+              spell: _hit_other_name
+              damage_type: _hit_other_type
+              amount: _hit_other_roll.total
+              roll: _hit_other_roll
+        - condition: _hit_other_size >= 0 and value_or(target_state.size_rank, 2) <= _hit_other_size
+          on_true:
+          - call: check_srd_target_condition_immunity
+            params:
+              target_state: '{_target_state_id}'
+              condition: prone
+              source_state_id: '{_actor_state_id}'
+              source_is_magical: true
+            export_context:
+              _hit_prone_immune: _source_condition_immune
+          - call: read_srd_card_name
+            params:
+              subject_state: '{_target_state_id}'
+            export_context:
+              _card_name_first: _card_name_first
+          - call: apply_srd_condition
+            params:
+              target: '{_target_state_id}'
+              condition: prone
+              source_state_id: '{_actor_state_id}'
+              source_is_magical: true
+            condition: _hit_prone_immune != true
+          - set:
+              field: _hit_other_text
+              value: _card_name_first + if(_hit_prone_immune == true, " can't be knocked Prone.", ' falls Prone.')
+    - set:
+        field: actor_state.hit_other_damage
+        value: {}
+    - set:
+        field: actor_state.hit_other_damage.target
+        value: _target_state_id
+    - set:
+        field: actor_state.hit_other_damage.components
+        value: _hit_components
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: names
+      type: array
+      items:
+        type: string
+    - name: dice
+      type: array
+      items:
+        type: string
+    - name: types
+      type: array
+      items:
+        type: string
+    - name: spends
+      type: array
+      items:
+        type: string
+    - name: prone_up_to
+      type: array
+      items:
+        type: integer
+    - name: critical_hit
+      type: boolean
   roll_srd_hit_features:
     description: 'The dice a character''s features add to one hit with a weapon or an Unarmed Strike. They are of the
       hit''s own type and part of its damage, so Resistance halves them with the rest, and they double on a Critical Hit.
+      Damage of another type waits in the attacker''s hit_other_damage for the hit''s own, and what it costs is paid here.
       Exports _hit_extra_damage (0 when there are none) and _hit_extra_text, a line for the card.'
     effects:
+    - set:
+        field: actor_state.hit_other_damage
+        value: null
+      condition: actor_state.hit_other_damage != null
     - set:
         field: _hit_extra_damage
         value: 0
@@ -100955,6 +101139,7 @@ tools:
           holder: actor_state
           gives:
             weapon: value_or(weapon, '')
+            copy: value_or(weapon_copy_serial, 0)
             ability: attack_ability
             own_turn: combat.turn_active == true and combat.active_actor == _actor_state_id
             hurt: target_state.hp != null and target_state.max_hp != null and target_state.hp < target_state.max_hp
@@ -100996,6 +101181,28 @@ tools:
       - set:
           field: _hit_once
           value: _hit_features.once
+      - condition: len(_hit_features.other_name) > 0
+        on_true:
+        - call: roll_srd_hit_other_damage
+          params:
+            actor_state: '{_actor_state_id}'
+            target_state: '{_target_state_id}'
+            names: '{_hit_features.other_name}'
+            dice: '{_hit_features.other_dice}'
+            types: '{_hit_features.other_type}'
+            spends: '{_hit_features.other_spends}'
+            prone_up_to: '{_hit_features.other_prone_up_to}'
+            critical_hit: '{critical_hit}'
+          export_context:
+            _hit_other_text: _hit_other_text
+        - set:
+            field: _hit_extra_text
+            value: if(_hit_extra_text == null, _hit_other_text, _hit_extra_text + ' ' + _hit_other_text)
+          condition: _hit_other_text != null
+      - set:
+          field: actor_state.hit_extra_ready
+          value: null
+        condition: actor_state.hit_extra_ready != null and actor_state.hit_extra_ready in _hit_once
       - condition: len(_hit_once) > 0 and combat.turn_sequence != null
         on_true:
         - set:
@@ -101016,6 +101223,9 @@ tools:
     - param_actor_state_d3c054b169a46c77
     - param_target_state_cb03a83d0b3e524f
     - name: weapon
+      required: false
+    - name: weapon_copy_serial
+      type: integer
       required: false
     - name: attack_ability
       required: false
@@ -101766,6 +101976,7 @@ tools:
       - heightened_spell
       - pact_of_the_blade
       - pact_blade_bond
+      - eldritch_smite
       - pact_blade_damage
       - transmuted_spell
       - twinned_spell
@@ -273880,6 +274091,15 @@ tools:
       export_context:
         _rider_components: _rider_components
       condition: attacker_state.has_attack_rider_owned_sources == true
+    - condition: attacker_state.hit_other_damage != null
+      on_true:
+      - set:
+          field: _rider_components
+          value: joined(_rider_components, attacker_state.hit_other_damage.components)
+        condition: attacker_state.hit_other_damage.target == _target_state_id
+      - set:
+          field: attacker_state.hit_other_damage
+          value: null
     - condition: len(_rider_components) > 0
       on_true:
       - for_each:
@@ -341996,6 +342216,7 @@ tools:
             actor_state: '{_actor_state_id}'
             target_state: '{_target_id}'
             weapon: '{_equipped_weapon}'
+            weapon_copy_serial: '{_equipped_copy_serial}'
             attack_ability: '{_actual_weapon_attack_ability}'
             damage_type: '{_weapon_damage_type}'
             critical_hit: '{_critical_hit}'

@@ -8768,5 +8768,613 @@
       }
     ],
     "field": {"water": [{"min": [-100, -100, 0], "max": [100, 100, 10]}]}
+  },
+  "pact_of_the_blade/opportunity-attack": {
+    "feature": "pact_of_the_blade",
+    "situation": "An Opportunity Attack with the pact weapon is made with Charisma and proficiency.",
+    "class": "warlock",
+    "hero": {
+      "level": 1,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}
+      }
+    ],
+    "rolls": [[20, 12], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "combat.opportunity_attack_pending", "equals": true}
+        ]
+      },
+      {
+        "do": [
+          {
+            "prepare_srd_coordinate_opportunity": {
+              "reactor_state": "hero",
+              "actor_can_see_target": true,
+              "target_can_see_actor": true,
+              "take_reaction": true,
+              "weapon": "flail",
+              "attack_ability": "strength"
+            }
+          },
+          {
+            "resolve_opportunity_attack": {
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [{"at": "did.1.status", "equals": "action_committed"}, {"at": "wolf.hp", "equals": 33}]
+      }
+    ]
+  },
+  "pact_of_the_blade/both-hands-with-a-shield": {
+    "feature": "pact_of_the_blade",
+    "situation": "A weapon that needs both hands can't be conjured with a Shield on the arm, and one that doesn't can.",
+    "class": "warlock",
+    "hero": {
+      "level": 1,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          }
+        ]
+      },
+      "holds": {"main_hand": "dagger", "off_hand": "shield"}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "greatsword"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "That weapon needs both hands. Choose another, or take off your Shield first."
+          }
+        ]
+      },
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.weapon_sets.melee.off_hand", "equals": "shield"},
+          {"at": "hero.bonus_action", "equals": 0}
+        ]
+      }
+    ]
+  },
+  "pact_of_the_blade/nothing-to-change": {
+    "feature": "pact_of_the_blade",
+    "situation": "Without a pact weapon there is no damage to choose, and without a magic weapon in hand none to bond with.",
+    "class": "warlock",
+    "hero": {
+      "level": 1,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          }
+        ]
+      },
+      "holds": {"main_hand": "dagger", "off_hand": null}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "press": "pact_blade_damage",
+        "picks": {"pact_damage": "radiant"},
+        "refused": true,
+        "shows": [{"at": "answered.refused", "equals": "Conjure a pact weapon first."}]
+      },
+      {
+        "press": "pact_blade_bond",
+        "refused": true,
+        "shows": [{"at": "answered.refused", "equals": "Hold a magic Melee weapon first."}]
+      }
+    ]
+  },
+  "pact_of_the_blade/later-turn": {
+    "feature": "pact_of_the_blade",
+    "situation": "On the next turn it is still in hand, and deals what was chosen for it.",
+    "class": "warlock",
+    "hero": {
+      "level": 1,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100, "damage_vulnerabilities": ["radiant"]},
+    "rolls": [[20, 12], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "press": "pact_blade_damage",
+        "picks": {"pact_damage": "radiant"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}],
+        "shows": [{"at": "did.1.status", "equals": "action_committed"}]
+      },
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 86}]
+      }
+    ]
+  },
+  "thirsting_blade/pact-weapon-then-another": {
+    "feature": "thirsting_blade",
+    "situation": "After one attack with the pact weapon the other attack can't be made with anything else.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "thirsting_blade",
+            "name": "Thirsting Blade"
+          }
+        ]
+      },
+      "holds": {"main_hand": "sickle", "off_hand": "dagger"}
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 15], [8, 4], [20, 15], [8, 5]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 93}]
+      },
+      {
+        "do": [{"attacks": {"weapon": "dagger", "ability": "dexterity", "mode": "melee"}}],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}]
+      },
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 85}]
+      }
+    ]
+  },
+  "thirsting_blade/without-a-pact-weapon": {
+    "feature": "thirsting_blade",
+    "situation": "Without a pact weapon the Attack action has one attack.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "thirsting_blade",
+            "name": "Thirsting Blade"
+          }
+        ]
+      },
+      "holds": {"main_hand": "dagger", "off_hand": null}
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 15], [4, 2]],
+    "steps": [
+      {
+        "on_the_map": "attack-melee-dexterity",
+        "with": {"target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "do": [{"attacks": {"weapon": "dagger", "ability": "dexterity", "mode": "melee"}}],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}]
+      }
+    ]
+  },
+  "eldritch_smite/taken-back": {
+    "feature": "eldritch_smite",
+    "situation": "Pressed a second time it is no longer ready, and the hit is an ordinary one.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_smite",
+            "name": "Eldritch Smite"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 15], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {"press": "eldritch_smite", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "press": "eldritch_smite",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.card.details.0.value", "equals": "Eldritch Smite is no longer ready."}
+        ]
+      },
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 93},
+          {"at": "hero.resources.spell_slot_3", "equals": 2},
+          {"at": "answered.context._mark_damage_text", "equals": null}
+        ]
+      }
+    ]
+  },
+  "eldritch_smite/a-miss-keeps-it": {
+    "feature": "eldritch_smite",
+    "situation": "A miss spends nothing, and it is still ready for an Opportunity Attack before the next turn.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_smite",
+            "name": "Eldritch Smite"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}
+      }
+    ],
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 2], [20, 15], [8, 5], [8, 5], [8, 5], [8, 5], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {"press": "eldritch_smite", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 100},
+          {"at": "hero.resources.spell_slot_3", "equals": 2},
+          {"at": "hero.hit_extra_ready", "equals": "eldritch_smite"}
+        ]
+      },
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "combat.opportunity_attack_pending", "equals": true}
+        ]
+      },
+      {
+        "do": [
+          {
+            "prepare_srd_coordinate_opportunity": {
+              "reactor_state": "hero",
+              "actor_can_see_target": true,
+              "target_can_see_actor": true,
+              "take_reaction": true,
+              "weapon": "flail",
+              "attack_ability": "strength"
+            }
+          },
+          {
+            "resolve_opportunity_attack": {
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 73},
+          {"at": "hero.resources.spell_slot_3", "equals": 1},
+          {"at": "wolf.conditions", "equals": ["prone"]}
+        ]
+      }
+    ]
+  },
+  "eldritch_smite/a-critical-hit": {
+    "feature": "eldritch_smite",
+    "situation": "A Critical Hit rolls the Force dice twice.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_smite",
+            "name": "Eldritch Smite"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 20], [8, 5], [8, 5], [8, 5], [8, 5], [8, 5], [8, 5], [8, 5], [8, 5], [8, 4], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {"press": "eldritch_smite", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 49},
+          {"at": "hero.resources.spell_slot_3", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "eldritch_smite/resisted-apart": {
+    "feature": "eldritch_smite",
+    "situation": "Resistance to the weapon's damage doesn't halve the Force damage.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_smite",
+            "name": "Eldritch Smite"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100, "damage_resistances": ["bludgeoning"]},
+    "rolls": [[20, 15], [8, 5], [8, 5], [8, 5], [8, 5], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {"press": "eldritch_smite", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 77}]
+      }
+    ]
+  },
+  "eldritch_smite/no-slot": {
+    "feature": "eldritch_smite",
+    "situation": "With no Pact Magic slot left it can't be made ready.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_smite",
+            "name": "Eldritch Smite"
+          }
+        ]
+      },
+      "pools": {"spell_slot_3": [0, 2]}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "press": "eldritch_smite",
+        "refused": true,
+        "shows": [{"at": "answered.refused", "equals": "You have no Pact Magic spell slot left."}]
+      }
+    ]
+  },
+  "eldritch_smite/an-attack-in-two-steps": {
+    "feature": "eldritch_smite",
+    "situation": "An attack the Game Master begins and then completes spends the slot and adds the damage once.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_smite",
+            "name": "Eldritch Smite"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 15], [8, 5], [8, 5], [8, 5], [8, 5], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {"press": "eldritch_smite", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "do": [
+          {
+            "begin_srd_character_attack": {
+              "actor": "hero",
+              "target": "wolf-1",
+              "weapon": "flail",
+              "attack_sequence": "primary",
+              "use_graze_on_miss": false,
+              "attack_mode": "melee",
+              "attack_ability": "strength",
+              "mounted": false,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "wielding_two_handed": false
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 73},
+          {"at": "hero.resources.spell_slot_3", "equals": 1},
+          {"at": "hero.hit_other_damage", "equals": null}
+        ]
+      }
+    ]
   }
 }
