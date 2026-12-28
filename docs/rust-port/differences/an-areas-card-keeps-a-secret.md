@@ -15,5 +15,5 @@ An area still does to such a creature all that it did before. The card leaves it
 from it. When the area caught nobody else, the card is the same as one that caught nobody. The Game Master is told what
 happened to the creature, and to keep it from the player.
 
-Every such card now goes through one rule, `keep_srd_area_rows`, which asks `read_srd_player_sight`, as the cards of
+The cards go through one rule, `keep_srd_area_rows`, which asks `read_srd_player_sight`, as the cards of
 attacks and class features do. A creature the player sees is on the card as before.

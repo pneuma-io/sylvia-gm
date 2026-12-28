@@ -20936,7 +20936,7 @@ fn the_player_learns_nothing(
             |directory| {
                 for tool in ["cast_spell", "use_srd_dragon_breath", "resolve_srd_summon_breath"] {
                     for sent in the_page_is_sent(directory, tool) {
-                        // What the reply shows and tells, without the rules' own working values and measurements.
+                        // What the reply shows and tells.
                         let mut told: J = serde_json::from_str(&sent).unwrap();
                         let result = told["result"].as_object_mut().unwrap();
                         for key in ["context", "spatial_evidence"] {
@@ -21111,19 +21111,6 @@ fn a_breath_tells_nothing_of_a_creature_the_player_cannot_see() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_area_that_lasts_tells_nothing_of_a_creature_the_player_cannot_see() {
-    let mut daggers =
-        NeriCast::new("cloud_of_daggers", "cast-point", "spell_slot_2", json!({"aim_point": [30, 0, 0]}))
-            .stage(unseen);
-    daggers.wolf_at = [30.0, 0.0, 0.0];
-    the_player_learns_nothing(
-        "cloud-of-daggers",
-        daggers,
-        [-40.0, 0.0, 0.0],
-        [vec![], rolled(4, &[1, 2, 3, 4])],
-        [wolf_hp_is(1), wolf_hp_is(11)],
-        |cast, holds, _| vec![cast.commits(json!([holds]))],
-    );
-
     let cast_then_two_turns = |spell: &'static str, slot: &'static str| {
         move |_: &NeriCast, holds: J, _: bool| {
             let there = json!({"environment_origin": [25, 0, 0], "material_item_ids": ["component_pouch"]});

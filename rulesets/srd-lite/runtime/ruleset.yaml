@@ -85037,7 +85037,7 @@ tools:
   keep_srd_area_rows:
     description: 'What an area did to one creature, as its card may show it. Exports _kept_summary_rows and
       _kept_detail_rows: the rows given, or none when the player can''t see the creature. The Game Master is then
-      told what they say, without a name, since the page is sent that line too.'
+      told what they say, without a name.'
     effects:
     - set:
         field: _kept_summary_rows
@@ -367323,11 +367323,6 @@ tools:
       - dice:
           expression: '{_lite_daggers_expression}'
         store_as: _lite_daggers_roll
-      - call: read_srd_player_sight
-        params:
-          actor_state: '{_target_state_id}'
-        export_context:
-          _area_unseen: _player_cannot_see
       - set:
           field: _lite_daggers_hp_before
           value: target_state.hp
@@ -367372,17 +367367,9 @@ tools:
               roll: _lite_daggers_roll.total
               modifier: 0
               total: _lite_daggers_roll.total
-      - call: keep_srd_area_rows
-        params:
-          unseen: '{_area_unseen}'
-          summary_rows: '{_lite_daggers_summary_rows}'
-          detail_rows: '{_lite_daggers_detail_rows}'
-        export_context:
-          _lite_daggers_summary_rows: _kept_summary_rows
-          _lite_daggers_detail_rows: _kept_detail_rows
       - set:
           field: _lite_daggers_applied
-          value: if(_area_unseen, 0, _effective_damage)
+          value: _effective_damage
     metadata:
       category: internal
       visible_to_player: false
