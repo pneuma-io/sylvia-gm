@@ -74040,6 +74040,7 @@ tools:
               on_true:
               - call: offer_srd_second_chance
                 params:
+                  actor_state: '{_actor_state_id}'
                   chance: '{_chance_id}'
                 export_context:
                   _chance_taken: _chance_taken
@@ -97835,7 +97836,7 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
   offer_srd_save_reroll:
     description: A saving throw failed. While it fails and a feature the character has lets them roll it again,
-      asks whether to, spends the use and rolls. Exports the roll that stands, _saved_roll, what the feature adds
+      asks the player whether to for a character they play, and anyone else does. Spends the use and rolls. Exports the roll that stands, _saved_roll, what the feature adds
       to it, _saved_bonus, and a note for the card, _reroll_note.
     effects:
     - set:
@@ -97884,6 +97885,18 @@ tools:
                 - set:
                     field: _reroll_row
                     value: definitions.srd_failed_save_rerolls[_reroll_id]
+                - set:
+                    field: _player_decides
+                    value: false
+                - call: read_srd_player_decides
+                  params:
+                    actor: '{_actor_state_id}'
+                  export_context:
+                    _player_decides: _player_decides
+                  condition: actor_state.creature_kind == 'character' and actor_state.created_spell_id == null
+                - set:
+                    field: _reroll_choice
+                    value: '''use'''
                 - request_choice:
                     choice_id: srd-save-reroll
                     prompt: 'The saving throw fails with {_reroll_shown}. {_reroll_row.question}'
@@ -97894,6 +97907,7 @@ tools:
                       label: Let the roll stand
                     decline: keep
                   store_as: _reroll_choice
+                  condition: _player_decides == true
                 - condition: _reroll_choice == 'use'
                   on_true:
                   - set:
@@ -97937,8 +97951,8 @@ tools:
       type: boolean
   offer_srd_second_chance:
     description: A roll failed, and a feature the character has can add a die to it. Asks the player whether to
-      roll it, after every failure and without a number, so neither tells how much it missed by. Spends nothing;
-      the roll that asked does.
+      roll it for a character they play; anyone else always rolls it. Both happen after every failure and without
+      a number, so neither tells how much it missed by. Spends nothing; the roll that asked does.
     effects:
     - set:
         field: _chance_taken
@@ -97949,16 +97963,31 @@ tools:
     - set:
         field: _chance
         value: definitions.srd_second_chances[chance]
-    - request_choice:
-        choice_id: srd-second-chance
-        prompt: '{_chance.question}'
-        options:
-        - id: use
-          label: Roll it
-        - id: keep
-          label: Let the roll stand
-        decline: keep
-      store_as: _chance_choice
+    - set:
+        field: _player_decides
+        value: false
+    - call: read_srd_player_decides
+      params:
+        actor: '{_actor_state_id}'
+      export_context:
+        _player_decides: _player_decides
+      condition: actor_state.creature_kind == 'character' and actor_state.created_spell_id == null
+    - condition: _player_decides == true
+      on_true:
+      - request_choice:
+          choice_id: srd-second-chance
+          prompt: '{_chance.question}'
+          options:
+          - id: use
+            label: Roll it
+          - id: keep
+            label: Let the roll stand
+          decline: keep
+        store_as: _chance_choice
+      on_false:
+      - set:
+          field: _chance_choice
+          value: '''use'''
     - condition: _chance_choice == 'use'
       on_true:
       - dice:
@@ -97974,12 +98003,13 @@ tools:
       category: internal
       visible_to_player: false
     parameters:
+    - param_actor_state_d3c054b169a46c77
     - name: chance
       type: string
   resolve_srd_bardic_inspiration_die:
     description: A creature holding a Bardic Inspiration die failed a D20 Test by `shortfall`. An expired
-      die is dropped. A player's character is asked whether to roll it; any other creature rolls it when
-      the die could close the gap. The rolled number is added; the die is spent.
+      die is dropped. The player is asked whether to roll it for a character they play; anyone else rolls
+      it when the die could close the gap. The rolled number is added; the die is spent.
     effects:
     - set:
         field: _bardic_inspiration_roll
@@ -98004,7 +98034,16 @@ tools:
       - set:
           field: _bi_use
           value: _bi_sides >= shortfall
-      - condition: holder_state.creature_kind == 'character'
+      - set:
+          field: _player_decides
+          value: false
+      - call: read_srd_player_decides
+        params:
+          actor: '{_holder_state_id}'
+        export_context:
+          _player_decides: _player_decides
+        condition: holder_state.creature_kind == 'character' and holder_state.created_spell_id == null
+      - condition: _player_decides == true
         on_true:
         - request_choice:
             choice_id: srd-bardic-inspiration
@@ -220813,16 +220852,35 @@ tools:
     - set:
         field: _spell_temporary_hit_point_choice
         value: '''first_grant'''
-    - request_choice:
-        choice_id: temporary-hit-point-replacement
-        prompt: Keep the existing {caster_state.temp_hp} Temporary Hit Points or take the rolled {_spell_temporary_hit_point_amount}?
-        options:
-        - id: keep_existing
-          label: Keep existing {caster_state.temp_hp}
-        - id: take_new
-          label: Take new {_spell_temporary_hit_point_amount}
-      store_as: _spell_temporary_hit_point_choice
-      condition: caster_state.temp_hp > 0
+    - condition: caster_state.temp_hp > 0
+      on_true:
+      - set:
+          field: _player_decides
+          value: false
+      - call: read_srd_player_decides
+        params:
+          actor: '{_caster_state_id}'
+        export_context:
+          _player_decides: _player_decides
+        condition: caster_state.creature_kind == 'character' and caster_state.created_spell_id == null
+      # Anyone the player doesn't play has the higher number.
+      - set:
+          field: _spell_temporary_hit_point_choice
+          value: '''keep_existing'''
+      - set:
+          field: _spell_temporary_hit_point_choice
+          value: '''take_new'''
+        condition: _spell_temporary_hit_point_amount > caster_state.temp_hp
+      - request_choice:
+          choice_id: temporary-hit-point-replacement
+          prompt: Keep the existing {caster_state.temp_hp} Temporary Hit Points or take the rolled {_spell_temporary_hit_point_amount}?
+          options:
+          - id: keep_existing
+            label: Keep existing {caster_state.temp_hp}
+          - id: take_new
+            label: Take new {_spell_temporary_hit_point_amount}
+        store_as: _spell_temporary_hit_point_choice
+        condition: _player_decides == true
     - set:
         field: caster_state.temp_hp
         value: _spell_temporary_hit_point_amount
@@ -339968,6 +340026,8 @@ tools:
     - name: disadvantage
       type: boolean
   offer_srd_heroic_inspiration:
+    description: A roll failed and its maker has Heroic Inspiration. The player is asked for a character they
+      play; anyone else spends it when the new roll could be enough.
     effects:
     - set:
         field: _heroic_roll
@@ -339978,15 +340038,43 @@ tools:
     - condition: actor_state.heroic_inspiration == true and ((naturals_decide == true and roll.total == 1) or ((naturals_decide
         != true or roll.total != 20) and roll.total + total_modifier < target_number))
       on_true:
-      - request_choice:
-          choice_id: srd-heroic-inspiration
-          prompt: The d20 shows {roll.total} and the roll fails. Spend Heroic Inspiration to roll it again?
-          options:
-          - id: use
-            label: Roll it again
-          - id: keep
-            label: Keep the roll
-        store_as: _heroic_choice
+      - set:
+          field: _player_decides
+          value: false
+      - call: read_srd_player_decides
+        params:
+          actor: '{_actor_state_id}'
+        export_context:
+          _player_decides: _player_decides
+        condition: actor_state.creature_kind == 'character' and actor_state.created_spell_id == null
+      - condition: _player_decides == true
+        on_true:
+        - request_choice:
+            choice_id: srd-heroic-inspiration
+            prompt: The d20 shows {roll.total} and the roll fails. Spend Heroic Inspiration to roll it again?
+            options:
+            - id: use
+              label: Roll it again
+            - id: keep
+              label: Keep the roll
+          store_as: _heroic_choice
+        on_false:
+        # Only the lowest die is rolled again, so with Disadvantage the other die is the most it can be.
+        - set:
+            field: _heroic_best
+            value: 20
+        - set:
+            field: _heroic_best
+            value: max(roll.results)
+          condition: disadvantage == true and advantage != true and len(roll.results) > 1
+        - set:
+            field: _heroic_choice
+            value: '''keep'''
+        - set:
+            field: _heroic_choice
+            value: '''use'''
+          condition: (naturals_decide == true and _heroic_best == 20) or ((naturals_decide != true or _heroic_best
+            != 1) and _heroic_best + total_modifier >= target_number)
       - condition: _heroic_choice == 'use'
         on_true:
         - set:
@@ -391125,6 +391213,23 @@ tools:
         value: '''first_grant'''
     - condition: caster_state.temp_hp > 0
       on_true:
+      - set:
+          field: _player_decides
+          value: false
+      - call: read_srd_player_decides
+        params:
+          actor: '{_caster_state_id}'
+        export_context:
+          _player_decides: _player_decides
+        condition: caster_state.creature_kind == 'character' and caster_state.created_spell_id == null
+      # Anyone the player doesn't play has the higher number.
+      - set:
+          field: _spell_temporary_hit_point_choice
+          value: '''keep_existing'''
+      - set:
+          field: _spell_temporary_hit_point_choice
+          value: '''take_new'''
+        condition: _spell_temporary_hit_point_amount > caster_state.temp_hp
       - request_choice:
           choice_id: temporary-hit-point-replacement
           prompt: Keep the existing {caster_state.temp_hp} Temporary Hit Points or take the rolled {_spell_temporary_hit_point_amount}?
@@ -391134,6 +391239,7 @@ tools:
           - id: take_new
             label: Take new {_spell_temporary_hit_point_amount}
         store_as: _spell_temporary_hit_point_choice
+        condition: _player_decides == true
     - condition: caster_state.temp_hp == 0 or _spell_temporary_hit_point_choice == 'take_new'
       on_true:
       - set:

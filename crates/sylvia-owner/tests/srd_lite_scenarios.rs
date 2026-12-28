@@ -1049,12 +1049,13 @@ fn bardic_inspiration_refusals_name_the_rule() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Bram fails a check while holding the die; as a character he is asked whether to roll it,
+/// Bram fails a check while holding the die; the player plays him here and is asked whether to roll it,
 /// and the turn waits for the answer.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_character_holding_the_die_is_asked_after_a_failed_check() {
-    let (participants, entities) = bard_and_fighter();
+    let (mut participants, entities) = bard_and_fighter();
+    participants[1]["data"]["party_role"] = json!("player_character");
     let scenario = json!({
         "id": "bardic-inspiration-ask",
         "description": "Bram holds the die and fails an Athletics check.",
