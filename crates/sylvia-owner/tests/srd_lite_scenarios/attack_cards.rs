@@ -392,3 +392,57 @@ fn a_finesse_weapon_strikes_back_with_the_better_ability() {
         );
     }
 }
+
+/// The value of the row `label` on the card of the one move the Game Master finished.
+pub(super) fn on_the_finished_moves_card(directory: &Path, label: &str) -> J {
+    let mut finished = saved_results(directory, &["complete_srd_coordinate_movement"]);
+    assert_eq!(finished.len(), 1, "{finished:?}");
+    let mut summary = finished[0]["result"]["result_card"]["summary"].take();
+    let row = summary.as_array_mut().unwrap().iter_mut().find(|row| row["label"] == label);
+    row.map_or(J::Null, |row| row["value"].take())
+}
+
+/// The wolf snaps as Bram jumps out of its reach, and he lands in mud where he was going. The card of the rest
+/// of his jump has the row a jump that nobody interrupts has: his Acrobatics check, and whether he falls.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_jump_an_enemy_interrupts_lands_in_mud_with_its_check() {
+    let leaps = || [vec![bram_goes(8.0, "long_jump")], the_wolf_snaps(true)].concat();
+    let lands = |conditions: J| {
+        [
+            bram_is_at([8.0, 0.0, 0.0]),
+            holds("bram", "conditions", conditions),
+            holds("bram", "movement_remaining", json!(22.0)),
+        ]
+    };
+    let falls = vec![
+        json!({"kind": "gm_turn", "message": "I leap away.", "replies": leaps(),
+               "expect": [asked_for_a_second_chance()]}),
+        the_check_stands(lands(json!(["prone"]))),
+        json!({"kind": "player_action_response", "automatic": true, "expect": [],
+               "replies": [{"kind": "narration", "text": "The mud takes the leap."}]}),
+    ];
+    let on_his_feet = [(0..4).map(committed).collect(), lands(json!([])).to_vec()].concat();
+    let stands = vec![step("I leap away.", leaps(), J::Array(on_his_feet))];
+    for (id, steps, rolls, end) in [
+        ("falls", falls, vec![d20(1), d20(2), d20(2)], "falls Prone"),
+        ("stands", stands, vec![d20(1), d20(19)], "keeps its feet"),
+    ] {
+        let result = bram_leaps(
+            &format!("interrupted-jump-into-mud-{id}"),
+            |scene| {
+                scene["entities"][1]["position"] = json!([-5, 0, 0]);
+                scene["zones"] = mud(1);
+            },
+            steps,
+            rolls,
+            |directory| {
+                let landing = on_the_finished_moves_card(directory, "Landing");
+                let landing = landing.as_str().unwrap_or_default();
+                assert!(landing.starts_with("Acrobatics "), "{landing}");
+                assert!(landing.ends_with(&format!(" against DC 10: {end}")), "{landing}");
+            },
+        );
+        assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}

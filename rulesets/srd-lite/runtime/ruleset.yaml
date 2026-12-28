@@ -399030,6 +399030,10 @@ tools:
           _halted_movement_note: _halted_movement_note
       - condition: _halted_movement_note != null
         on_true:
+        - set:
+            field: _halted_movement_note
+            value: _halted_movement_note + ', and the jump comes down'
+          condition: lasting_state.pending_srd_movement.jump_top != null
         - call: lower_srd_stopped_jumper
           params:
             lasting_state: '{_lasting_state_id}'
@@ -399416,6 +399420,10 @@ tools:
             value: _scene_movement_cost
       - condition: continue_movement != true
         on_true:
+        - set:
+            field: _stopped_note
+            value: if(lasting_state.pending_srd_movement.jump_top != null, 'Stops here, and the jump comes down',
+              'Stops here')
         - call: lower_srd_stopped_jumper
           params:
             lasting_state: '{_lasting_state_id}'
@@ -399425,7 +399433,7 @@ tools:
         - call: show_srd_halted_move
           params:
             actor_state: '{combat.active_actor}'
-            halted_note: Stops here
+            halted_note: '{_stopped_note}'
             lasting_state: '{_lasting_state_id}'
           export_context:
             _move_card_title: _move_card_title
@@ -399488,6 +399496,10 @@ tools:
         - label: Movement spent (feet)
           value:
             path: context._move_card_cost
+          optional: true
+        - label: Landing
+          value:
+            path: context._jump_landing_text
           optional: true
         - label: Movement
           value:
