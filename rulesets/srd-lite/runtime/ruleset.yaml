@@ -129682,8 +129682,10 @@ tools:
     - param_companion_state_14ca208ef1cac9a8
     - name: bearer
       type: object
+      from_state: state.spatial_scene
     - name: body
       type: object
+      from_state: state.spatial_scene
     - name: plane
       type: string
     - param_previous_origin_8e4e2acc838a208f
@@ -129761,8 +129763,10 @@ tools:
     - param_companion_state_14ca208ef1cac9a8
     - name: bearer
       type: object
+      from_state: state.spatial_scene
     - name: body
       type: object
+      from_state: state.spatial_scene
     - name: plane
       type: string
     - param_destination_897e99fd4c074a9d
