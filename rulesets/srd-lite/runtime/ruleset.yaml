@@ -54646,7 +54646,7 @@ character_features:
       use:
         chosen: {members: There is nobody to heal.}
         needs:
-        - condition: actor_state.resources.channel_divinity >= 1
+          condition: actor_state.resources.channel_divinity >= 1
           reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
         spends:
         - {resource: action, amount: 1}
@@ -55092,10 +55092,9 @@ character_features:
         changes: {radiant_dice: 'max(1, (actor.data.abilities.wisdom - 10) // 2)'}
     sacred_weapon:
       label: Sacred Weapon
-      text: As part of the Attack action, spend a use of Channel Divinity to imbue a Melee weapon you hold for 10
-        minutes. You add your Charisma modifier, at least +1, to attack rolls with it, and its hits deal their normal
-        damage type or Radiant. It sheds Bright Light for 20 feet and Dim Light for 20 more. It ends if you no longer
-        carry the weapon.
+      text: With the Attack action, spend a use of Channel Divinity to imbue a Melee weapon you hold for 10 minutes, or
+        until you no longer carry it. Attack rolls with it add your Charisma modifier, at least +1, its hits can deal Radiant
+        damage, and it sheds Bright Light for 20 feet and Dim Light for 20 more.
       held_by: {subclass: oath_of_devotion, level: 3}
       answers:
       - at: wielding
@@ -55124,13 +55123,18 @@ character_features:
           reason: There is no fight.
         - condition: actor_state.form_statistics_replaced != true
           reason: You can't do that in this form.
-        - condition: (actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand].kind == 'melee') or (actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].kind == 'melee' and (actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand or 'light' in definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].properties))
+        - condition: actor_state.weapon_sets.active_set != null
+          reason: Hold a Melee weapon first.
+        - condition: actor_state.weapon_sets.active_set == null or (actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand].kind == 'melee') or (actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].kind == 'melee')
           reason: Hold a Melee weapon first.
         - condition: actor_state.resources.channel_divinity >= 1
           reason: Channel Divinity is spent. One use comes back after a Short Rest, all after a Long Rest.
         - condition: value_or(actor_state.action, 1) >= 1
           reason: This is part of the Attack action, and your Action is spent.
-        - condition: (imbued_hand == 'main_hand' and actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand].kind == 'melee') or (imbued_hand == 'off_hand' and actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].kind == 'melee' and (actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand or 'light' in definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].properties))
+        - condition: actor_state.weapon_sets.active_set == null or (actor_state.weapon_sets[actor_state.weapon_sets.active_set][imbued_hand] in definitions.weapons and definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set][imbued_hand]].kind == 'melee')
+          reason: Hold a Melee weapon first.
+          error: That hand holds no Melee weapon. Check input 'imbued_hand'.
+        - condition: actor_state.weapon_sets.active_set == null or imbued_hand == 'main_hand' or actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand != actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand or actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand not in definitions.weapons or 'light' in definitions.weapons[actor_state.weapon_sets[actor_state.weapon_sets.active_set].off_hand].properties
           reason: Hold a Melee weapon first.
           error: That hand holds no Melee weapon. Check input 'imbued_hand'.
         lasts: {minutes: 10}
@@ -55188,7 +55192,7 @@ character_features:
       held_by: {while: sacred_weapon}
       use:
         needs:
-        - condition: actor_state.imbued_weapon != null and actor_state.imbued_weapon.radiant != true
+          condition: actor_state.imbued_weapon != null and actor_state.imbued_weapon.radiant != true
           reason: The weapon already deals Radiant damage.
         steps:
         - set:
@@ -55208,7 +55212,7 @@ character_features:
       held_by: {while: sacred_weapon}
       use:
         needs:
-        - condition: actor_state.imbued_weapon != null and actor_state.imbued_weapon.radiant != false
+          condition: actor_state.imbued_weapon != null and actor_state.imbued_weapon.radiant != false
           reason: The weapon already deals its normal damage.
         steps:
         - set:
