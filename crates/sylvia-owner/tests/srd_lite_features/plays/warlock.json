@@ -747,7 +747,7 @@
               "long_range": 5,
               "target_is_charmer": false,
               "fear_source_in_sight": false,
-              "attack_name": "Bite",
+              "attack_name": "Gore",
               "attack_modifier": 20,
               "damage_expression": "d4",
               "damage_modifier": 50,
