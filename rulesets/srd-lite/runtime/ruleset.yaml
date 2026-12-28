@@ -49353,6 +49353,7 @@ state_kinds:
           destination: {}
           full_intent_validated: {type: boolean}
           ignored: {}
+          jump_top: {type: number}
           movement_budget_total: {}
           parameters:
             type: object
@@ -54933,6 +54934,7 @@ tools:
       - fly
       - climb
       - swim
+      - long_jump
       default: walk
     - name: difficult_terrain
       type: boolean
@@ -55034,13 +55036,13 @@ tools:
       on_true:
       - condition: running_start == true
         on_true:
-        - call: read_srd_creature_feet_moved
+        - call: read_srd_running_jump
           params:
             actor_state: '{_actor_state_id}'
           export_context:
-            _creature_feet_moved: _creature_feet_moved
+            _running_jump: _running_jump
         - require:
-            condition: floor(_creature_feet_moved * 10 + 0.5) >= 100
+            condition: _running_jump == true
             error: A running jump needs a run-up of 10 feet this turn, and only feet really covered count, not
               what standing up, crawling or Difficult Terrain cost. Move that far first, or set 'running_start'
               to false.
@@ -55301,13 +55303,28 @@ tools:
         - set:
             field: _route_cost
             value: _route_distance
+      - set:
+          field: _segment_budget_kind
+          value: mode
+      - condition: mode == 'long_jump'
+        on_true:
+        - call: price_srd_jump_leg
+          params:
+            start: '{_coordinate_move_origin}'
+            end: '{_coordinate_original_destination}'
+          export_context:
+            _route_cost: _route_cost
+            _route_distance: _route_distance
+        - set:
+            field: _segment_budget_kind
+            value: '''walk'''
       - call: qualify_srd_coordinate_departure_budget
         params:
           actor: '{_actor_state_id}'
           actor_state: '{_actor_state_id}'
           distance: '{_route_cost}'
           difficult_terrain: false
-          movement_kind: '{mode}'
+          movement_kind: '{_segment_budget_kind}'
           known_spell_effect: '{known_spell_effect}'
         export_context:
           _movement_cost: _movement_cost
@@ -55398,6 +55415,7 @@ tools:
       - fly
       - climb
       - swim
+      - long_jump
       default: walk
     - name: difficult_terrain
       type: boolean
@@ -55454,6 +55472,100 @@ tools:
       model_hidden: true
   qualify_srd_creature_space_route:
     description: Select an affordable route using actual movement prices without spending or revealing hidden
+      facts. A long jump has its own path; every other way of moving goes round what is in the way.
+    parameters:
+    - name: actor_state
+      kind: creature
+      resolve: entity
+      required: true
+      type: string
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+      required: true
+    - name: mode
+      type: enum
+      required: false
+      enum_values:
+      - walk
+      - fly
+      - climb
+      - swim
+      - long_jump
+      default: walk
+    - name: difficult_terrain
+      type: boolean
+      required: false
+      default: false
+    - name: lasting_state
+      kind: state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+      type: string
+    - name: levitate_source_id
+      required: false
+      default: ''
+      model_hidden: true
+      type: string
+    - name: witness_state_ids
+      type: array
+      items:
+        type: string
+      required: false
+    - name: known_spell_effect
+      type: boolean
+      required: false
+      default: false
+    pre_conditions: []
+    effects:
+    - set:
+        field: _jump_limit
+        value: null
+    - set:
+        field: _jump_with_run_up
+        value: null
+    - set:
+        field: _jump_lands_in_difficult
+        value: false
+    - set:
+        field: _jump_landing_text
+        value: null
+    - call: refresh_srd_movement_budget
+      params:
+        actor_state: '{_actor_state_id}'
+      condition: actor_state.movement_remaining == null
+    - condition: mode == 'long_jump'
+      on_true:
+      - call: qualify_srd_scene_jump
+        params:
+          actor_state: '{_actor_state_id}'
+          destination: '{destination}'
+          difficult_terrain: '{difficult_terrain}'
+          lasting_state: '{_lasting_state_id}'
+        export_context: '*'
+      on_false:
+      - call: qualify_srd_travelled_space_route
+        params:
+          actor_state: '{_actor_state_id}'
+          destination: '{destination}'
+          mode: '{mode}'
+          difficult_terrain: '{difficult_terrain}'
+          lasting_state: '{_lasting_state_id}'
+          levitate_source_id: '{levitate_source_id}'
+          witness_state_ids: '{witness_state_ids}'
+          known_spell_effect: '{known_spell_effect}'
+        export_context: '*'
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+  qualify_srd_travelled_space_route:
+    description: Select an affordable route using actual movement prices without spending or revealing hidden
       facts. The first leg is looked at once, inside an along_route loop, because only such a loop may
       spend the operations the route's legs bring; _detour_settled makes the loop's other rounds do nothing.
     parameters:
@@ -55505,10 +55617,6 @@ tools:
       default: false
     pre_conditions: []
     effects:
-    - call: refresh_srd_movement_budget
-      params:
-        actor_state: '{_actor_state_id}'
-      condition: actor_state.movement_remaining == null
     - call: plan_srd_creature_space_route
       params:
         actor_state: '{_actor_state_id}'
@@ -55734,6 +55842,329 @@ tools:
       category: internal
       visible_to_player: false
       costs_action: false
+  qualify_srd_scene_jump:
+    description: The path of a long jump on the map, straight up, across and down, with nothing spent. How far
+      a character may jump depends on the feet it really covered this turn. The up and down cost no movement.
+    effects:
+    - call: srd_information_scene_entity
+      params:
+        subject: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _info_scene_entity: _info_scene_entity
+        _info_position: _info_position
+    - set:
+        field: _jump_body
+        value: _info_scene_entity
+    - set:
+        field: _detour_mover
+        value: _info_scene_entity
+    - set:
+        field: _jump_origin
+        value: _info_position
+    - set:
+        field: _jump_plane
+        value: _jump_body.metadata.plane
+    - set:
+        field: _jump_plane
+        value: '''material'''
+      condition: _jump_plane == null
+    - call: price_srd_jump_leg
+      params:
+        start: '{_jump_origin}'
+        end: '{destination}'
+      export_context:
+        _jump_feet: _route_distance
+    - set:
+        field: _jump_resumed
+        value: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.stage == 'resuming'
+          and lasting_state.pending_srd_movement.jump_top != null
+    - set:
+        field: _jump_with_run_up
+        value: null
+    - set:
+        field: _jump_standing
+        value: null
+    - set:
+        field: _jump_limit
+        value: null
+    - condition: _jump_resumed != true
+      on_true:
+      - require:
+          condition: actor_state.creature_kind == 'character'
+          error: Only a character's jump can be worked out here. Another creature jumps as its own rules say.
+      - require:
+          condition: '''prone'' not in actor_state.conditions'
+          error: A Prone creature can't jump. Stand up first.
+      - require:
+          condition: _jump_feet > 0
+          error: Choose another spot to land on.
+      - call: derive_srd_jump_distance
+        params:
+          actor: '{_actor_state_id}'
+          actor_state: '{_actor_state_id}'
+          movement_kind: long_jump
+          running_start: true
+        export_context:
+          _jump_with_run_up: _jump_maximum
+      - call: derive_srd_jump_distance
+        params:
+          actor: '{_actor_state_id}'
+          actor_state: '{_actor_state_id}'
+          movement_kind: long_jump
+          running_start: false
+        export_context:
+          _jump_standing: _jump_maximum
+      - call: read_srd_running_jump
+        params:
+          actor_state: '{_actor_state_id}'
+        export_context:
+          _running_jump: _running_jump
+      - set:
+          field: _jump_limit
+          value: if(_running_jump == true, _jump_with_run_up, _jump_standing)
+      - require:
+          condition: _jump_feet <= _jump_limit + 0.000000001
+          error: Too far to jump. After moving 10 feet this turn the longest jump is {_jump_with_run_up} feet, and
+            without that {_jump_standing} feet.
+    - require:
+        condition: _jump_feet <= actor_state.movement_remaining + if(actor_state.movement_remaining > 0, 0.5, 0.000000001)
+        error: Not enough movement for this jump. Choose a nearer spot.
+    - call: qualify_srd_creature_space_endpoint
+      params:
+        actor_state: '{_actor_state_id}'
+        destination: '{destination}'
+      export_context:
+        _space_route_blocked: _space_route_blocked
+    - set:
+        field: _jump_missing_plane
+        value: _jump_plane == 'material'
+    - set:
+        field: _jump_rises
+        value:
+        - 0.25
+        - 0.125
+    - set:
+        field: _jump_rises
+        value:
+        - 0
+      condition: _jump_resumed == true
+    - set:
+        field: _jump_clear
+        value: false
+    - for_each:
+        collection: _jump_rises
+        as: _jump_rise
+        do:
+        - condition: _jump_clear != true and _space_route_blocked != true
+          on_true:
+          - set:
+              field: _jump_top
+              value: if(_jump_resumed == true, lasting_state.pending_srd_movement.jump_top, max(_jump_origin[2],
+                destination[2]) + _jump_feet * _jump_rise)
+          - set:
+              field: _jump_above
+              value:
+              - _jump_origin[0]
+              - _jump_origin[1]
+              - _jump_top
+          - set:
+              field: _jump_over
+              value:
+              - destination[0]
+              - destination[1]
+              - _jump_top
+          - set:
+              field: _jump_ways
+              value:
+              - - _jump_origin
+                - _jump_above
+              - - _jump_above
+                - _jump_over
+              - - _jump_over
+                - destination
+          - set:
+              field: _jump_clear
+              value: true
+          - for_each:
+              collection: _jump_ways
+              as: _jump_way
+              do:
+              - condition: _jump_clear == true
+                on_true:
+                - set:
+                    field: _jump_from
+                    value: _jump_way[0]
+                - set:
+                    field: _jump_to
+                    value: _jump_way[1]
+                - spatial_query:
+                    scene: state.spatial_scene
+                    operation: sweep
+                    query:
+                      map_id: '{lasting_state.spatial_scene.map.id}'
+                      moving_entity_id: '{_jump_body.id}'
+                      start: '{_jump_from}'
+                      destination: '{_jump_to}'
+                      include_entities: false
+                      metadata_filter:
+                        key: plane
+                        value: '{_jump_plane}'
+                        missing_matches: '{_jump_missing_plane}'
+                  store_as: _jump_sweep
+                - set:
+                    field: _jump_clear
+                    value: _jump_sweep.supported == true and _jump_sweep.clear == true
+    - require:
+        condition: _jump_clear == true
+        error: The rules can't find a clear way for this jump. It clears only what is no taller than a quarter
+          of its length. Choose another spot.
+    - set:
+        field: _detour_route
+        value:
+          points:
+          - _jump_origin
+          - _jump_above
+          - _jump_over
+          - destination
+          found: true
+          truncated: false
+    - set:
+        field: _jump_just_above
+        value:
+        - destination[0]
+        - destination[1]
+        - destination[2] + 0.01
+    - call: srd_information_movement_cost
+      params:
+        start: '{_jump_just_above}'
+        end: '{destination}'
+        base_difficult: '{difficult_terrain}'
+        plane: '{_jump_plane}'
+        actor_subject: '{_actor_state_id}'
+        movement_mode: walk
+      export_context:
+        _jump_landing_cost: _route_cost
+        _jump_landing_feet: _route_distance
+    - set:
+        field: _jump_lands_in_difficult
+        value: actor_state.spell_freedom_of_movement != true and _jump_landing_cost > _jump_landing_feet * 1.5
+    - set:
+        field: _jump_landing_text
+        value: '''Difficult Terrain: an Acrobatics check against DC 10, or fall Prone'''
+      condition: _jump_lands_in_difficult == true
+    - set:
+        field: _route_cost
+        value: _jump_feet
+    - set:
+        field: _route_distance
+        value: _jump_feet
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: actor_state
+      kind: creature
+      resolve: entity
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+    - name: difficult_terrain
+      type: boolean
+      required: false
+      default: false
+    - name: lasting_state
+      kind: state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+  price_srd_jump_leg:
+    description: Internal. A jump costs the feet it covers over the ground, so a leg straight up or down is free.
+    effects:
+    - set:
+        field: _jump_level_end
+        value:
+        - end[0]
+        - end[1]
+        - start[2]
+    - call: measure_srd_information_distance
+      params:
+        start: '{start}'
+        end: '{_jump_level_end}'
+      export_context:
+        _scene_distance: _scene_distance
+    - set:
+        field: _route_distance
+        value: _scene_distance
+    - set:
+        field: _route_cost
+        value: _scene_distance
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - param_start_d98e3be2ca5dca70
+    - param_end_2ff639971e9448b4
+  read_srd_running_jump:
+    description: Internal. A running jump needs 10 feet really covered this turn, to a tenth of a foot.
+    effects:
+    - call: read_srd_creature_feet_moved
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _creature_feet_moved: _creature_feet_moved
+    - set:
+        field: _running_jump
+        value: floor(_creature_feet_moved * 10 + 0.5) >= 100
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  land_srd_jump:
+    description: Internal. A jumper that lands in Difficult Terrain keeps its feet with a DC 10 Acrobatics check.
+    effects:
+    - call: ability_check
+      params:
+        actor: '{_actor_state_id}'
+        actor_state: '{_actor_state_id}'
+        ability: dexterity
+        skill: acrobatics
+        circumstantial_modifier: 0
+        target_number: 10
+        fear_source_in_sight: '{fear_source_in_sight}'
+        known_spell_effect: '{known_spell_effect}'
+      export_context:
+        _jump_landing_roll: _d20_test
+        _jump_landing_total: _adjusted_total
+        _jump_landing_outcome: _outcome
+    - call: apply_srd_condition
+      params:
+        target: '{_actor_state_id}'
+        condition: prone
+        known_spell_effect: '{known_spell_effect}'
+      condition: _jump_landing_outcome == 'failure'
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: fear_source_in_sight
+      type: boolean
+      required: false
+      default: false
+    - name: known_spell_effect
+      type: boolean
+      required: false
+      default: false
   preview_srd_creature_space_route:
     description: The route a move takes, and the creatures on the player's map that may make an Opportunity
       Attack on the way.
@@ -55758,6 +56189,7 @@ tools:
       - fly
       - climb
       - swim
+      - long_jump
       default: walk
     - name: difficult_terrain
       type: boolean
@@ -56282,7 +56714,7 @@ tools:
                       blocking: _space_allowed != true
                 - require:
                     condition: endpoint != true or _space_overlap.ends_inside != true
-                    error: A willing move cannot end in another creature's occupied space. Check input 'destination'.
+                    error: A move can't end there. Choose another spot.
                 - require:
                     condition: passage != true or _space_overlap.hit != true or _space_allowed == true or
                       _space_overlap.starts_inside == true
@@ -79872,6 +80304,19 @@ tools:
     - condition: actor_state.meld_stone_source_id == null
       error: Leave the actual merged stone before ordinary movement.
     effects:
+    - condition: movement_kind == 'long_jump' and lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _jump_scene_bodies
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _jump_scene_bodies
+          as: _jump_scene_body
+          do:
+          - require:
+              condition: _jump_scene_body.active != true or _jump_scene_body.metadata.participant_ref != _actor_state_id
+              error: This creature is on the map, so its jump has to move it there. Use move_srd_scene_creature with
+                mode long_jump and the place where it lands.
     - call: refresh_srd_movement_budget
       params:
         actor_state: '{_actor_state_id}'
@@ -79921,26 +80366,15 @@ tools:
         value: actor_state.movement_remaining
     - condition: movement_kind == 'long_jump' and difficult_terrain == true
       on_true:
-      - call: ability_check
+      - call: land_srd_jump
         params:
-          actor: '{_actor_id}'
           actor_state: '{_actor_state_id}'
-          ability: dexterity
-          skill: acrobatics
-          circumstantial_modifier: 0
-          target_number: 10
           fear_source_in_sight: '{fear_source_in_sight}'
           known_spell_effect: '{known_spell_effect}'
         export_context:
-          _jump_landing_roll: _d20_test
-          _jump_landing_total: _adjusted_total
-          _jump_landing_outcome: _outcome
-      - call: apply_srd_condition
-        params:
-          target: '{_actor_id}'
-          condition: prone
-          known_spell_effect: '{known_spell_effect}'
-        condition: _jump_landing_outcome == 'failure'
+          _jump_landing_roll: _jump_landing_roll
+          _jump_landing_total: _jump_landing_total
+          _jump_landing_outcome: _jump_landing_outcome
     - call: move_srd_step_wind_companion
       params:
         companion_state: '{combat.step_wind_companion}'
@@ -157411,7 +157845,7 @@ tools:
   move_srd_scene_creature:
     description: Combat only. Follow a legal creature-space route and consume its actual movement cost. A
       Prone creature crawls at 1 extra foot for each foot; if it gets up first, call change_srd_posture before
-      this.
+      this. A character jumps with mode long_jump; the rules know its run-up and how far it can go.
     effects:
     - call: qualify_srd_creature_space_route
       params:
@@ -157493,12 +157927,33 @@ tools:
             - set:
                 field: lasting_state.pending_srd_movement.parameters.destination
                 value: _detour_final_destination
+            - set:
+                field: lasting_state.pending_srd_movement.jump_top
+                value: _jump_top
+              condition: mode == 'long_jump'
     - set:
         field: _scene_movement_cost
         value: _detour_spent
     - set:
         field: _scene_movement_distance
         value: _detour_distance
+    - condition: _jump_lands_in_difficult == true and _detour_continue == true
+      on_true:
+      - call: land_srd_jump
+        params:
+          actor_state: '{_actor_state_id}'
+          known_spell_effect: '{known_spell_effect}'
+        export_context:
+          _jump_landing_total: _jump_landing_total
+          _jump_landing_outcome: _jump_landing_outcome
+      - set:
+          field: _jump_landing_text
+          value: '''Acrobatics '' + text(_jump_landing_total) + '' against DC 10: '' + if(_jump_landing_outcome == ''failure'',
+            ''falls Prone'', ''keeps its feet'')'
+    - set:
+        field: _jump_landing_text
+        value: null
+      condition: _detour_continue != true
     - set:
         field: _player_cannot_see
         value: false
@@ -157538,6 +157993,14 @@ tools:
         - label: Movement spent (feet)
           value:
             path: context._scene_movement_cost
+        - label: Longest jump now (feet)
+          value:
+            path: context._jump_limit
+          optional: true
+        - label: Landing
+          value:
+            path: context._jump_landing_text
+          optional: true
         - label: Celestial lights
           value:
             path: context._celestial_entry_count
@@ -157596,6 +158059,18 @@ tools:
           - label: Movement spent (feet)
             value:
               path: context._route_cost
+          - label: Longest jump now (feet)
+            value:
+              path: context._jump_limit
+            optional: true
+          - label: After a 10-foot run-up (feet)
+            value:
+              path: context._jump_with_run_up
+            optional: true
+          - label: Landing
+            value:
+              path: context._jump_landing_text
+            optional: true
           - label: Opportunity Attack
             value:
               path: context._reach_warning
@@ -157625,6 +158100,7 @@ tools:
       - fly
       - climb
       - swim
+      - long_jump
       default: walk
     - name: difficult_terrain
       type: boolean
@@ -187772,6 +188248,7 @@ tools:
             movement_kind: '{_ordinary_swim_budget_mode}'
             known_spell_effect: '{known_spell_effect}'
             cost_counted: true
+          condition: mode != 'long_jump' or _route_cost > 0
       - call: count_srd_creature_feet_moved
         params:
           actor_state: '{_actor_state_id}'
@@ -188002,6 +188479,7 @@ tools:
       - fly
       - climb
       - swim
+      - long_jump
       default: walk
     - name: difficult_terrain
       type: boolean
@@ -208891,7 +209369,12 @@ tools:
     effects:
     - call: initialize_srd_lite_constants_1126da3478c2
       export_context: '*'
-    - condition: lasting_state.persistent_spell_areas[area_id].mode == 'lite_daggers'
+    - call: format_srd_information_projection
+      params:
+        message: '{area_id}'
+      export_context:
+        _environment_area_key: _info_projection_message
+    - condition: lasting_state.persistent_spell_areas[_environment_area_key].mode == 'lite_daggers'
       on_true:
       - require:
           condition: lite_event_sequence > 0
@@ -208918,18 +209401,14 @@ tools:
           field: _lite_daggers_applied
           value: _lite_daggers_applied + _lite_daggers_child_applied
       on_false:
-      - condition: lasting_state.spell_guarded_web_sections != null and area_id in lasting_state.spell_guarded_web_sections
+      - condition: lasting_state.spell_guarded_web_sections != null and _environment_area_key in
+          lasting_state.spell_guarded_web_sections
         on_true:
         - call: resolve_srd_guards_wards_web_event
           params:
             target_state: '{_target_state_id}'
             area_id: '{area_id}'
         on_false:
-        - call: format_srd_information_projection
-          params:
-            message: '{area_id}'
-          export_context:
-            _environment_area_key: _info_projection_message
         - set:
             field: _hazard_dispatch_source
             value: lasting_state.persistent_spell_areas[_environment_area_key]
@@ -285544,6 +286023,7 @@ tools:
       - fly
       - climb
       - swim
+      - long_jump
       default: walk
     - name: difficult_terrain
       type: boolean
@@ -390544,8 +391024,20 @@ tools:
         field: _route_cost
         value: _route_cost + _route_distance
       condition: _levitate_grip_walk_budget == true
+    - condition: _srd_factored_choice_mode == 'long_jump'
+      on_true:
+      - call: price_srd_jump_leg
+        params:
+          start: '{_move_origin}'
+          end: '{_srd_factored_choice_destination}'
+        export_context:
+          _route_cost: _route_cost
+          _route_distance: _route_distance
+      - set:
+          field: _levitate_grip_budget_mode
+          value: '''walk'''
     - require:
-        condition: _route_distance > 0
+        condition: _route_distance > 0 or _srd_factored_choice_mode == 'long_jump'
         error: Actual movement needs a positive distance.
     metadata:
       category: internal
@@ -397767,6 +398259,70 @@ tools:
       resolve: entity
       required: false
       default: state
+  lower_srd_stopped_jumper:
+    description: Internal. A jump that is stopped in the air ends straight below. Over something solid the figure
+      stays on top of it.
+    effects:
+    - condition: lasting_state.pending_srd_movement.jump_top != null
+      on_true:
+      - call: srd_information_scene_entity
+        params:
+          subject: '{lasting_state.pending_srd_movement.actor}'
+          lasting_state: '{_lasting_state_id}'
+        export_context:
+          _info_scene_entity: _info_scene_entity
+          _info_position: _info_position
+      - set:
+          field: _jump_plane
+          value: _info_scene_entity.metadata.plane
+      - set:
+          field: _jump_plane
+          value: '''material'''
+        condition: _jump_plane == null
+      - set:
+          field: _jump_missing_plane
+          value: _jump_plane == 'material'
+      - set:
+          field: _jump_below
+          value:
+          - _info_position[0]
+          - _info_position[1]
+          - lasting_state.pending_srd_movement.destination[2]
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: sweep
+          query:
+            map_id: '{lasting_state.spatial_scene.map.id}'
+            moving_entity_id: '{_info_scene_entity.id}'
+            destination: '{_jump_below}'
+            include_entities: false
+            metadata_filter:
+              key: plane
+              value: '{_jump_plane}'
+              missing_matches: '{_jump_missing_plane}'
+        store_as: _jump_sweep
+      - condition: _jump_sweep.clear == true
+        on_true:
+        - spatial_mutation:
+            scene: state.spatial_scene
+            map_id: '{lasting_state.spatial_scene.map.id}'
+            expected_revision: '{lasting_state.spatial_scene.map.revision}'
+            target:
+              kind: entity
+              id: '{_info_scene_entity.id}'
+            patch:
+              position: '{_jump_below}'
+          store_as: _jump_lowered
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
+    parameters:
+    - name: lasting_state
+      kind: state
+      resolve: entity
+      required: false
+      default: state
   end_srd_halted_saved_movement:
     description: End a saved movement that can't go on. The distance walked stays. A movement that can still
       continue is left for the Game Master.
@@ -397785,6 +398341,9 @@ tools:
           _halted_movement_note: _halted_movement_note
       - condition: _halted_movement_note != null
         on_true:
+        - call: lower_srd_stopped_jumper
+          params:
+            lasting_state: '{_lasting_state_id}'
         - set:
             field: lasting_state.pending_srd_movement
             value: null
@@ -398106,6 +398665,9 @@ tools:
             value: '''Saved movement continued through the native movement owner'''
       - condition: continue_movement != true
         on_true:
+        - call: lower_srd_stopped_jumper
+          params:
+            lasting_state: '{_lasting_state_id}'
         - set:
             field: lasting_state.pending_srd_movement
             value: null
@@ -402277,6 +402839,7 @@ parameter_declarations:
     - fly
     - climb
     - swim
+    - long_jump
     default: walk
   param_movement_kind_da0c15a2562efc2e:
     name: movement_kind

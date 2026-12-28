@@ -1831,7 +1831,7 @@ fn resolve_sweep(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
             excluded: strings(&query["exclude_entity_ids"]),
             selector: &query["metadata_filter"],
         },
-        None,
+        query.get("start").map(vec3),
     )
 }
 
