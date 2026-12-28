@@ -609,9 +609,10 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             }
             bodies.push(stands_there);
         }
-        if play_of_it["field"]["dark"] == json!(true) {
+        let dark = &play_of_it["field"]["dark"];
+        if !dark.is_null() {
             for each in &mut bodies {
-                each["metadata"]["lighting"] = json!("darkness");
+                each["metadata"]["lighting"] = json!(dark.as_str().unwrap_or("darkness"));
             }
         }
         let mut scene = field(bodies);

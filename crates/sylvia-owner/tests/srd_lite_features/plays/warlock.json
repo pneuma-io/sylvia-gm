@@ -374,5 +374,97 @@
         ]
       }
     ]
+  },
+  "warlock.eldritch_invocations/devils-sight": {
+    "hero": {
+      "level": 5,
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "devils_sight",
+            "name": "Devil's Sight"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 100,
+    "steps": [
+      {
+        "do": [
+          {
+            "resolve_srd_sight": {
+              "observer_state": "hero",
+              "subject_state": "wolf-1",
+              "distance": 100,
+              "lighting": "magical_darkness",
+              "obstruction": "clear"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._sight_can_see", "equals": true, "book": "sees"}
+        ]
+      },
+      {
+        "do": [
+          {
+            "resolve_srd_sight": {
+              "observer_state": "hero",
+              "subject_state": "wolf-1",
+              "distance": 130,
+              "lighting": "magical_darkness",
+              "obstruction": "clear"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._sight_can_see", "equals": false}
+        ]
+      }
+    ]
+  },
+  "warlock.eldritch_invocations/gift-of-the-depths": {
+    "hero": {
+      "level": 5,
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "gift_of_the_depths",
+            "name": "Gift of the Depths"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [
+          {
+            "set_srd_respiration": {"target_state": "hero", "target_character": "hero", "medium": "water", "choking": false}
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.respiration_native_water", "equals": true, "book": "breathes_underwater"},
+          {"at": "hero.respiration_breath_ticks", "equals": 40}
+        ]
+      },
+      {
+        "do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [0, 30, 0], "mode": "swim"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.swim_speed", "book": "swim_speed"},
+          {"at": "hero.movement_remaining", "equals": 0, "why": "Thirty feet of swimming cost thirty."}
+        ]
+      }
+    ],
+    "field": {"water": [{"min": [-100, -100, 0], "max": [100, 100, 10]}]}
   }
 }

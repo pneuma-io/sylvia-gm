@@ -18570,7 +18570,7 @@ definitions:
     - id: devils_sight
       name: Devil's Sight
       min_level: 2
-      note: ''
+      note: 'You see normally in Dim Light and Darkness within 120 feet, magical Darkness too.'
     - id: devouring_blade
       name: Devouring Blade
       min_level: 12
@@ -18598,7 +18598,7 @@ definitions:
     - id: gift_of_the_depths
       name: Gift of the Depths
       min_level: 5
-      note: ''
+      note: 'You can breathe underwater, and you have a Swim Speed equal to your Speed.'
     - id: gift_of_the_protectors
       name: Gift of the Protectors
       min_level: 9
@@ -20576,7 +20576,7 @@ definitions:
       two_weapon_fighting]
     divine_order: [protector, thaumaturge]
     primal_order: [warden, magician]
-    eldritch_invocations: [agonizing_blast, eldritch_mind, eldritch_spear, lessons_of_the_first_ones]
+    eldritch_invocations: [agonizing_blast, devils_sight, eldritch_mind, eldritch_spear, gift_of_the_depths, lessons_of_the_first_ones]
     blessed_strikes: []
     elemental_fury: []
     hunters_prey: [colossus_slayer, horde_breaker]
@@ -53283,6 +53283,11 @@ character_features:
         speed_zero: any
         bright_light: highest
         dim_light: highest
+        # How far, in feet, Dim Light and Darkness, magical too, are as Bright Light to the holder.
+        sees_in_dark: highest
+        # A Swim Speed equal to the holder's Speed.
+        swims: any
+        breathes_water: any
     pact_rite:
       changes:
         slots_back: highest
@@ -53504,6 +53509,20 @@ character_features:
         at: spell_damage
         when: lookup(actor_state.class_options, 'id', 'agonizing_blast_' + spell, 'id', '') != ''
         changes: {every_roll: "max(0, (if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.charisma, actor.data.abilities.charisma) - 10) // 2)"}
+    devils_sight:
+      label: Devil's Sight
+      text: Within 120 feet of you, you see normally in Dim Light and Darkness, magical Darkness too.
+      held_by: {option: devils_sight}
+      answers:
+        at: body
+        changes: {sees_in_dark: 120}
+    gift_of_the_depths:
+      label: Gift of the Depths
+      text: You can breathe underwater, and you have a Swim Speed equal to your Speed.
+      held_by: {option: gift_of_the_depths}
+      answers:
+        at: body
+        changes: {swims: true, breathes_water: true}
     eldritch_spear:
       label: Eldritch Spear
       text: The range of the cantrip you chose is longer by 30 feet for each of your Warlock levels.
@@ -123245,6 +123264,12 @@ tools:
       - set:
           field: target_state.feature_climbs
           value: false
+    - condition: _features.swims == true and target_state.speed != null and (target_state.swim_speed == null or
+        target_state.swim_speed < target_state.speed)
+      on_true:
+      - set:
+          field: target_state.swim_speed
+          value: target_state.speed
     - condition: _features.fly_speed != null
       on_true:
       - set:
@@ -136969,9 +136994,13 @@ tools:
       - set:
           field: target_state.respiration_native_air
           value: target_state.breathes_air != false
-      - set:
-          field: target_state.respiration_native_water
-          value: target_state.breathes_water == true
+    - moment:
+        name: body
+        holder: target_state
+      store_as: _respiration_features
+    - set:
+        field: target_state.respiration_native_water
+        value: target_state.breathes_water == true or _respiration_features.breathes_water == true
     - set:
         field: _contingency_water_before
         value: target_state.respiration_medium == 'water'
@@ -169610,6 +169639,16 @@ tools:
       on_true:
       - call: initialize_srd_lite_constants_4da3080ab782
         export_context: '*'
+    - condition: lighting != 'bright' and _sight_truesight != true and observer_state.creature_kind == 'character'
+      on_true:
+      - moment:
+          name: body
+          holder: observer_state
+        store_as: _sight_features
+      - condition: _sight_features.sees_in_dark != null and distance <= _sight_features.sees_in_dark
+        on_true:
+        - call: initialize_srd_lite_constants_4da3080ab782
+          export_context: '*'
     - set:
         field: _sight_can_see
         value: ((obstruction == 'clear' and _sight_light != 'darkness' and _sight_light != 'magical_darkness'
@@ -217930,6 +217969,16 @@ tools:
       on_true:
       - call: initialize_srd_lite_constants_4da3080ab782
         export_context: '*'
+    - condition: lighting != 'bright' and _sight_truesight != true and observer_state.creature_kind == 'character'
+      on_true:
+      - moment:
+          name: body
+          holder: observer_state
+        store_as: _sight_features
+      - condition: _sight_features.sees_in_dark != null and distance <= _sight_features.sees_in_dark
+        on_true:
+        - call: initialize_srd_lite_constants_4da3080ab782
+          export_context: '*'
     - set:
         field: _sight_can_see
         value: (obstruction == 'clear' and _sight_light != 'darkness' and _sight_light != 'magical_darkness'
@@ -372054,6 +372103,16 @@ tools:
       on_true:
       - call: initialize_srd_lite_constants_4da3080ab782
         export_context: '*'
+    - condition: lighting != 'bright' and _sight_truesight != true and observer_state.creature_kind == 'character'
+      on_true:
+      - moment:
+          name: body
+          holder: observer_state
+        store_as: _sight_features
+      - condition: _sight_features.sees_in_dark != null and distance <= _sight_features.sees_in_dark
+        on_true:
+        - call: initialize_srd_lite_constants_4da3080ab782
+          export_context: '*'
     - set:
         field: _sight_can_see
         value: ((obstruction == 'clear' and _sight_light != 'darkness' and _sight_light != 'magical_darkness'
@@ -373131,6 +373190,16 @@ tools:
       on_true:
       - call: initialize_srd_lite_constants_4da3080ab782
         export_context: '*'
+    - condition: lighting != 'bright' and _sight_truesight != true and observer_state.creature_kind == 'character'
+      on_true:
+      - moment:
+          name: body
+          holder: observer_state
+        store_as: _sight_features
+      - condition: _sight_features.sees_in_dark != null and distance <= _sight_features.sees_in_dark
+        on_true:
+        - call: initialize_srd_lite_constants_4da3080ab782
+          export_context: '*'
     - set:
         field: _sight_can_see
         value: (obstruction == 'clear' and _sight_light != 'darkness' and _sight_light != 'magical_darkness'

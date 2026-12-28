@@ -8626,5 +8626,147 @@
         ]
       }
     ]
+  },
+  "devils_sight/a-spell-in-magical-darkness": {
+    "situation": "In magical Darkness the Warlock sees the wolf 100 feet away, so the beam has no Disadvantage: one d20 is rolled.",
+    "class": "warlock",
+    "hero": {
+      "level": 2,
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "devils_sight",
+            "name": "Devil's Sight"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 100,
+    "field": {"dark": "magical_darkness"},
+    "rolls": [[20, 15], [10, 6]],
+    "steps": [
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "eldritch_blast", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 34}]
+      }
+    ]
+  },
+  "devils_sight/without-it": {
+    "situation": "Without it the wolf isn't seen: the second d20 is rolled for Disadvantage, and it misses.",
+    "class": "warlock",
+    "hero": {"level": 2, "state": {"class_options": []}},
+    "fight": true,
+    "at": 100,
+    "field": {"dark": "magical_darkness"},
+    "rolls": [[20, 15], [20, 2]],
+    "steps": [
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "eldritch_blast", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 40}]
+      }
+    ]
+  },
+  "devils_sight/dim-light-and-fog": {
+    "situation": "Dim Light hides nothing and its colors are plain, but fog and walls still hide what is behind them.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "devils_sight",
+            "name": "Devil's Sight"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [
+          {
+            "resolve_srd_sight": {
+              "observer_state": "hero",
+              "subject_state": "wolf-1",
+              "distance": 60,
+              "lighting": "dim",
+              "obstruction": "clear"
+            }
+          },
+          {
+            "resolve_srd_sight": {
+              "observer_state": "hero",
+              "subject_state": "wolf-1",
+              "distance": 60,
+              "lighting": "darkness",
+              "obstruction": "clear"
+            }
+          },
+          {
+            "resolve_srd_sight": {
+              "observer_state": "hero",
+              "subject_state": "wolf-1",
+              "distance": 60,
+              "lighting": "bright",
+              "obstruction": "heavy_obscurement"
+            }
+          },
+          {
+            "resolve_srd_sight": {
+              "observer_state": "hero",
+              "subject_state": "wolf-1",
+              "distance": 60,
+              "lighting": "magical_darkness",
+              "obstruction": "solid"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "did.0.context._sight_light", "equals": "bright"},
+          {"at": "did.0.context._sight_grayscale", "equals": false},
+          {"at": "did.1.context._sight_can_see", "equals": true},
+          {"at": "did.1.context._sight_grayscale", "equals": false},
+          {"at": "did.2.context._sight_can_see", "equals": false},
+          {"at": "did.3.context._sight_can_see", "equals": false}
+        ]
+      }
+    ]
+  },
+  "gift_of_the_depths/without-it": {
+    "situation": "Without it a foot of swimming costs two, and nobody breathes water.",
+    "class": "warlock",
+    "hero": {"level": 5, "state": {"class_options": []}},
+    "fight": true,
+    "steps": [
+      {
+        "do": [
+          {
+            "set_srd_respiration": {"target_state": "hero", "target_character": "hero", "medium": "water", "choking": false}
+          },
+          {"move_srd_scene_creature": {"actor_state": "hero", "destination": [0, 20, 0], "mode": "swim"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.respiration_native_water", "equals": false}
+        ]
+      },
+      {
+        "do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [0, 15, 0], "mode": "swim"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.movement_remaining", "equals": 0}
+        ]
+      }
+    ],
+    "field": {"water": [{"min": [-100, -100, 0], "max": [100, 100, 10]}]}
   }
 }
