@@ -1,0 +1,7 @@
+# An update reads and writes a character's saved sheet and state, which are JSON maps, and the owner adds to its preview.
+json-maps crates/sylvia-app +5
+json-maps crates/sylvia-domain +2
+json-maps crates/sylvia-owner +1
+# The input every such tool has is called character_state, in the engine's message and in made-up tests.
+ruleset-names crates/sylvia-app +13
+ruleset-names crates/sylvia-engine +2
