@@ -5579,5 +5579,4175 @@
         "shows": [{"at": "did.2.status", "equals": "action_committed"}, {"at": "hero.action", "equals": 0}]
       }
     ]
+  },
+  "agonizing_blast/from-the-panel": {
+    "situation": "A level 2 Warlock presses Eldritch Blast on the map. The hit has the Charisma modifier, and the card names the feature.",
+    "class": "warlock",
+    "hero": {
+      "level": 2,
+      "abilities": {"charisma": 16},
+      "knows": {"warlock": ["eldritch_blast"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "agonizing_blast_eldritch_blast",
+            "name": "agonizing_blast_eldritch_blast"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 60,
+    "rolls": [[20, 15], [10, 6]],
+    "steps": [
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "eldritch_blast", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 31}]
+      }
+    ]
+  },
+  "agonizing_blast/critical": {
+    "situation": "A Critical Hit doubles the die and not the modifier.",
+    "class": "warlock",
+    "hero": {
+      "level": 2,
+      "abilities": {"charisma": 16},
+      "knows": {"warlock": ["eldritch_blast"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "agonizing_blast_eldritch_blast",
+            "name": "agonizing_blast_eldritch_blast"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 60,
+    "rolls": [[20, 20], [10, 6], [10, 2]],
+    "steps": [
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "eldritch_blast", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 29}]
+      }
+    ]
+  },
+  "agonizing_blast/low-charisma": {
+    "situation": "A Charisma below 10 takes nothing away.",
+    "class": "warlock",
+    "hero": {
+      "level": 2,
+      "abilities": {"charisma": 8},
+      "knows": {"warlock": ["eldritch_blast"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "agonizing_blast_eldritch_blast",
+            "name": "agonizing_blast_eldritch_blast"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 60,
+    "rolls": [[20, 15], [10, 6]],
+    "steps": [
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "eldritch_blast", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 34}]
+      }
+    ]
+  },
+  "agonizing_blast/true-strike": {
+    "situation": "Chosen for True Strike, it adds the modifier once more to the weapon's hit.",
+    "class": "warlock",
+    "hero": {
+      "level": 2,
+      "abilities": {"charisma": 16},
+      "knows": {"warlock": ["true_strike"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "agonizing_blast_true_strike",
+            "name": "agonizing_blast_true_strike"
+          }
+        ]
+      },
+      "holds": {"main_hand": "dagger", "off_hand": null}
+    },
+    "fight": true,
+    "rolls": [[20, 15], [4, 2]],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "true_strike",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "warlock",
+              "slot_resource": "cantrip",
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "target": "wolf-1",
+              "true_strike_weapon": "dagger",
+              "true_strike_attack_mode": "melee",
+              "true_strike_two_handed": false,
+              "true_strike_damage_choice": "weapon"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32, "why": "2, and Charisma's 3 twice."}
+        ]
+      }
+    ]
+  },
+  "eldritch_spear/without": {
+    "situation": "Without the invocation the same creature is out of reach.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 18},
+      "knows": {"warlock": ["eldritch_blast"]},
+      "state": {"class_options": []}
+    },
+    "fight": true,
+    "at": 270,
+    "field": {"min": [-20, -20, 0], "max": [320, 20, 20]},
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "eldritch_blast",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "warlock",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "attack_targets": ["wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}]
+      }
+    ]
+  },
+  "eldritch_spear/just-too-far": {
+    "situation": "At level 2 it reaches 180 feet. A creature at 185 feet is out of reach.",
+    "class": "warlock",
+    "hero": {
+      "level": 2,
+      "abilities": {"charisma": 16},
+      "knows": {"warlock": ["eldritch_blast"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_spear_eldritch_blast",
+            "name": "eldritch_spear_eldritch_blast"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 190,
+    "field": {"min": [-20, -20, 0], "max": [320, 20, 20]},
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "eldritch_blast",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "warlock",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "attack_targets": ["wolf-1"]
+            }
+          }
+        ],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}]
+      }
+    ]
+  },
+  "empowered_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast the player makes on the map.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 2], [10, 7], [10, 7]],
+    "steps": [
+      {
+        "press": "empowered_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_beside_ready", "equals": ["empowered_spell"]},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 26, "why": "2 rolled again as 7, and 7."},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.spell_beside_ready", "equals": []}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/no-low-dice": {
+    "situation": "No die is below its average, so nothing is rolled again, no point goes, and it stays ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 6], [10, 7]],
+    "steps": [
+      {
+        "do": [
+          {"use": "empowered_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 27},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.spell_beside_ready", "equals": ["empowered_spell"]}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/low-charisma": {
+    "situation": "With a Charisma of 8 one die is still rolled again.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 8},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 18], [10, 1], [10, 2], [10, 10]],
+    "steps": [
+      {
+        "do": [
+          {"use": "empowered_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 28, "why": "1 rolled again as 10, and 2."},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/taken-back": {
+    "situation": "Pressed a second time it's taken back: the low dice stand, and no point goes.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 1], [10, 2]],
+    "steps": [
+      {"press": "empowered_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "press": "empowered_spell",
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "hero.spell_beside_ready", "equals": []}]
+      },
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 37},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/lapses-with-the-turn": {
+    "situation": "Left unused, it's gone on the caster's next turn.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 1], [10, 2]],
+    "steps": [
+      {"press": "empowered_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 37},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/no-points": {
+    "situation": "With no Sorcery Points it can't be made ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [0, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [{"use": "empowered_spell"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected"},
+          {"at": "did.0.reason", "equals": "This takes 1 Sorcery Point."}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/magic-missile": {
+    "situation": "One of Magic Missile's darts is rolled again, in its place.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 8},
+      "knows": {"sorcerer": ["magic_missile"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[4, 3], [4, 3], [4, 1], [4, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "empowered_spell"},
+          {
+            "cast_spell": {
+              "spell": "magic_missile",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "projectile_targets": ["wolf-1", "wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {
+            "at": "wolf.hp",
+            "equals": 27,
+            "why": "3, 3 and 1 with 1 more each is 10, and the 1 comes up 4: 13."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "empowered_spell/begun-by-the-game-master": {
+    "situation": "Fireball begun and finished in two steps is empowered when its damage is rolled, and paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 10},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 4], [6, 6], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "empowered_spell"},
+          {
+            "begin_srd_spell_action": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "spell_arguments": {"environment_origin": [30, 0, 0]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "wolf.hp", "equals": 6}
+        ]
+      }
+    ]
+  },
+  "seeking_spell/on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast on the map that misses.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "seeking_spell", "name": "Seeking Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "seeking_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_beside_ready", "equals": ["seeking_spell"]}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.spell_beside_ready", "equals": []}
+        ]
+      }
+    ]
+  },
+  "seeking_spell/a-hit": {
+    "situation": "A hit rolls nothing again and costs nothing.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "seeking_spell", "name": "Seeking Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "seeking_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.spell_beside_ready", "equals": ["seeking_spell"]}
+        ]
+      }
+    ]
+  },
+  "seeking_spell/misses-again": {
+    "situation": "The second roll misses too: the point is gone.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "seeking_spell", "name": "Seeking Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [20, 3]],
+    "steps": [
+      {
+        "do": [
+          {"use": "seeking_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "seeking_spell/critical": {
+    "situation": "A 1 rolled again as a 20 is a Critical Hit.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "seeking_spell", "name": "Seeking Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 1], [20, 20], [10, 4], [10, 4], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "seeking_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 24},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "seeking_spell/scorching-ray": {
+    "situation": "Of three rays the first that misses is rolled again, and the next miss stands.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["scorching_ray"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "seeking_spell", "name": "Seeking Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [20, 15], [6, 4], [6, 4], [20, 2], [20, 3]],
+    "steps": [
+      {
+        "do": [
+          {"use": "seeking_spell"},
+          {
+            "cast_spell": {
+              "spell": "scorching_ray",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "attack_targets": ["wolf-1", "wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {
+            "at": "wolf.hp",
+            "equals": 32,
+            "why": "The first ray, rolled again, hits for 8; the other two miss."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "seeking_spell/with-empowered": {
+    "situation": "Both are ready for one spell, and each is paid when it is used.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "state": {
+        "class_options": [
+          {"class_id": "sorcerer", "set": "metamagic", "id": "empowered_spell", "name": "Empowered Spell"},
+          {"class_id": "sorcerer", "set": "metamagic", "id": "seeking_spell", "name": "Seeking Spell"}
+        ]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 2], [20, 15], [10, 1], [10, 6], [10, 10]],
+    "steps": [
+      {"press": "empowered_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "press": "seeking_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_beside_ready", "equals": ["empowered_spell", "seeking_spell"]}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 24},
+          {"at": "hero.resources.sorcery_point", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "subtle_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast on the map.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "subtle_spell", "name": "Subtle Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "subtle_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "subtle_spell"}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.spell_option_ready", "equals": null}
+        ]
+      }
+    ]
+  },
+  "subtle_spell/without-it": {
+    "situation": "Gagged, a caster without it can't cast the spell.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {"class_options": []}
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": false,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}, {"at": "hero.action", "equals": null}]
+      }
+    ]
+  },
+  "subtle_spell/no-material": {
+    "situation": "Fireball needs no bat guano either.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "subtle_spell", "name": "Subtle Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "subtle_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": false,
+              "somatic_component_available": false,
+              "material_component_available": false,
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "subtle_spell/begun-by-the-game-master": {
+    "situation": "Fireball begun and finished in two steps by a caster who is gagged is paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "subtle_spell", "name": "Subtle Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "subtle_spell"},
+          {
+            "begin_srd_spell_action": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": false,
+              "somatic_component_available": false,
+              "material_component_available": false,
+              "spell_arguments": {"environment_origin": [30, 0, 0]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "wolf.hp", "equals": 32}
+        ]
+      }
+    ]
+  },
+  "subtle_spell/instead-of-quickened": {
+    "situation": "Only one of the two can be ready: the second takes the first one's place, and the spell takes the action.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [
+          {"class_id": "sorcerer", "set": "metamagic", "id": "quickened_spell", "name": "Quickened Spell"},
+          {"class_id": "sorcerer", "set": "metamagic", "id": "subtle_spell", "name": "Subtle Spell"}
+        ]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {"press": "quickened_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "press": "subtle_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "subtle_spell"}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": null},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "subtle_spell/outside-a-fight": {
+    "situation": "Outside a fight it is ready until the next spell, and that spell pays for it.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["mage_armor"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "subtle_spell", "name": "Subtle Spell"}]
+      }
+    },
+    "steps": [
+      {
+        "press": "subtle_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "subtle_spell"}
+        ]
+      },
+      {
+        "do": [
+          {
+            "cast_spell_outside_combat": {
+              "spell": "mage_armor",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": false,
+              "somatic_component_available": false,
+              "material_component_available": false,
+              "target": "hero"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.resources.spell_slot_1", "equals": 3},
+          {"at": "hero.spell_option_ready", "equals": null}
+        ]
+      }
+    ]
+  },
+  "distant_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast on the map at a creature 200 feet away.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 200,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "distant_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "distant_spell"},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.spell_option_ready", "equals": null}
+        ]
+      }
+    ]
+  },
+  "distant_spell/just-too-far": {
+    "situation": "Fire Bolt still doesn't reach 250 feet. Nothing is spent, and the option stays ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 250,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.spell_option_ready", "equals": "distant_spell"},
+          {"at": "hero.action", "equals": null}
+        ]
+      }
+    ]
+  },
+  "distant_spell/only-that-spell": {
+    "situation": "The next spell has its own range again.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 200,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          },
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.4.status", "equals": "rejected"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "distant_spell/range-self": {
+    "situation": "A spell with a range of Self has nothing to double. The map says so.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["false_life"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {"press": "distant_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "cast-self",
+        "with": {"spell": "false_life", "slot": "spell_slot_1"},
+        "refused": true,
+        "shows": [
+          {"at": "answered.refused", "equals": "Distant Spell is ready, but this spell's range is Self."},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "distant_spell/fireball": {
+    "situation": "Fireball bursts 280 feet away.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 280,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [280, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "distant_spell/fireball-begun-by-the-game-master": {
+    "situation": "Begun and finished in two steps, it bursts as far away and is paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 280,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "begin_srd_spell_action": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "spell_arguments": {"environment_origin": [280, 0, 0]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "distant_spell/magic-missile": {
+    "situation": "Three darts reach a creature 200 feet away.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["magic_missile"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 200,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [[4, 2], [4, 2], [4, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "magic_missile",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "projectile_targets": ["wolf-1", "wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 31},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "distant_spell/blindness": {
+    "situation": "A creature 200 feet away has to save.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["blindness_deafness"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 200,
+    "field": {"min": [-20, -40, 0], "max": [340, 40, 20]},
+    "rolls": [[20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "blindness_deafness",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "targets": ["wolf-1"],
+              "blinded_targets": ["wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.conditions", "equals": ["blinded"]},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "distant_spell/fly": {
+    "situation": "Fly, a spell with a range of Touch, reaches a friend 25 feet away.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fly"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 25,
+    "ally": {"class": "fighter", "level": 1},
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "fly",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["ally"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_spell_id", "equals": "fly"},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "distant_spell/fly-without-it": {
+    "situation": "Without the option the friend is out of reach.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fly"]},
+      "state": {"class_options": []}
+    },
+    "fight": true,
+    "at": 25,
+    "ally": {"class": "fighter", "level": 1},
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "fly",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["ally"]
+            }
+          }
+        ],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}, {"at": "hero.resources.spell_slot_3", "equals": 2}]
+      }
+    ]
+  },
+  "distant_spell/darkvision": {
+    "situation": "Darkvision reaches a friend 25 feet away.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["darkvision"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 25,
+    "ally": {"class": "fighter", "level": 1},
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "darkvision",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["ally"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.resources.spell_slot_2", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "distant_spell/dragons-breath": {
+    "situation": "Dragon's Breath reaches a friend 25 feet away.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["dragons_breath"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "distant_spell", "name": "Distant Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 25,
+    "ally": {"class": "fighter", "level": 1},
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "distant_spell"},
+          {
+            "cast_spell": {
+              "spell": "dragons_breath",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "target": "ally",
+              "selected_damage_type": "fire"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.concentration_spell_id", "equals": "dragons_breath"}
+        ]
+      }
+    ]
+  },
+  "extended_spell/blur": {
+    "situation": "Blur lasts 2 minutes.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["blur"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "blur",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/fly": {
+    "situation": "Fly lasts 20 minutes.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fly"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "fly",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["hero"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 400},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/polymorph": {
+    "situation": "Polymorph lasts 2 hours.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["polymorph"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "polymorph",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_4",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 2400},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/web": {
+    "situation": "Web lasts 2 hours.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["web"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "web",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 2400},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/dragons-breath": {
+    "situation": "Dragon's Breath lasts 2 minutes.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["dragons_breath"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "dragons_breath",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "target": "hero",
+              "selected_damage_type": "fire"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/sleep": {
+    "situation": "Sleep lasts 2 minutes.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["sleep"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "sleep",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast on the map.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["blur"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "press": "extended_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "extended_spell"}
+        ]
+      },
+      {
+        "on_the_map": "cast-self",
+        "with": {"spell": "blur", "slot": "spell_slot_2"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.concentration_expires_tick", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "extended_spell/another-spell": {
+    "situation": "The Advantage was for the longer spell. A new Concentration spell is kept or lost with one roll.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["blur", "enhance_ability"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [20, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": "extended_spell"},
+          {
+            "cast_spell": {
+              "spell": "blur",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true
+            }
+          },
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "enhance_ability",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["hero"],
+              "strength_targets": ["hero"]
+            }
+          },
+          {"resolve_srd_fall": {"target_state": "hero", "distance": 10, "landing": "ground"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.4.status", "equals": "action_committed"},
+          {"at": "did.5.status", "equals": "action_committed"},
+          {"at": "hero.concentration_spell_id", "equals": null}
+        ]
+      }
+    ]
+  },
+  "extended_spell/instantaneous": {
+    "situation": "Fire Bolt lasts no time at all. The map says so.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {"press": "extended_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Extended Spell is ready, but this spell lasts less than 1 minute."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "twinned_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast on two creatures of the map.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "twinned_spell", "name": "Twinned Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "others": [
+      {
+        "creature_id": "bandit-2",
+        "at": [0, 25],
+        "name": "Bandit",
+        "creature_type": "humanoid",
+        "wisdom_save": 0
+      }
+    ],
+    "rolls": [[20, 1], [20, 1]],
+    "steps": [
+      {
+        "press": "twinned_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "twinned_spell"}
+        ]
+      },
+      {
+        "on_the_map": "cast-group",
+        "with": {"spell": "hold_person", "slot": "spell_slot_2", "targets": ["wolf-1", "bandit-2"]},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.conditions", "equals": ["paralyzed"]},
+          {"at": "bandit-2.conditions", "equals": ["paralyzed"]},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.resources.spell_slot_2", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "twinned_spell/three-creatures": {
+    "situation": "A level 2 slot holds two creatures with it, not three.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "twinned_spell", "name": "Twinned Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "others": [
+      {
+        "creature_id": "bandit-2",
+        "at": [0, 25],
+        "name": "Bandit",
+        "creature_type": "humanoid",
+        "wisdom_save": 0
+      },
+      {
+        "creature_id": "bandit-3",
+        "at": [0, -25],
+        "name": "Bandit",
+        "creature_type": "humanoid",
+        "wisdom_save": 0
+      }
+    ],
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {"use": "twinned_spell"},
+          {
+            "cast_spell": {
+              "spell": "hold_person",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["wolf-1", "bandit-2", "bandit-3"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.resources.spell_slot_2", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "twinned_spell/without-it": {
+    "situation": "Without it a level 2 slot holds one creature.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {"class_options": []}
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "others": [
+      {
+        "creature_id": "bandit-2",
+        "at": [0, 25],
+        "name": "Bandit",
+        "creature_type": "humanoid",
+        "wisdom_save": 0
+      }
+    ],
+    "rolls": [],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "hold_person",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["wolf-1", "bandit-2"]
+            }
+          }
+        ],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}, {"at": "hero.resources.spell_slot_2", "equals": 3}]
+      }
+    ]
+  },
+  "twinned_spell/begun-by-the-game-master": {
+    "situation": "Begun and finished in two steps, it holds two creatures and is paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "twinned_spell", "name": "Twinned Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "others": [
+      {
+        "creature_id": "bandit-2",
+        "at": [0, 25],
+        "name": "Bandit",
+        "creature_type": "humanoid",
+        "wisdom_save": 0
+      }
+    ],
+    "rolls": [[20, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "twinned_spell"},
+          {
+            "begin_srd_spell_action": {
+              "spell": "hold_person",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "spell_arguments": {"targets": ["wolf-1", "bandit-2"]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.conditions", "equals": ["paralyzed"]},
+          {"at": "bandit-2.conditions", "equals": ["paralyzed"]},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "twinned_spell/scorching-ray": {
+    "situation": "A higher slot adds a ray to Scorching Ray, not a creature. The map says so.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["scorching_ray"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "twinned_spell", "name": "Twinned Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {"press": "twinned_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "scorching_ray", "slot": "spell_slot_2", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Twinned Spell is ready, but a higher slot doesn't add a creature to this spell."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/pressed-then-cast-on-the-map": {
+    "situation": "The type is picked on the character sheet, is still ready once the campaign has been closed and opened again, and is used by a cast on the map.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["fire"]},
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "press": "transmuted_spell",
+        "picks": {"new_damage_type": "cold"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "transmuted_spell"},
+          {"at": "hero.spell_option_type", "equals": "cold"},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.spell_option_ready", "equals": null}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/the-old-type-is-gone": {
+    "situation": "A creature Cold can't hurt takes nothing from the changed Fire Bolt.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["cold"]},
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/taken-back": {
+    "situation": "The same type again takes it back, and the next spell is as it was.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["cold"]},
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.spell_option_ready", "equals": null}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/another-type": {
+    "situation": "Another type takes the place of the first.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["cold", "fire"]},
+    "rolls": [[20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {"use": {"transmuted_spell": {"new_damage_type": "thunder"}}},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/only-that-spell": {
+    "situation": "The next Fire Bolt deals Fire damage again.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["fire"]},
+    "rolls": [[20, 15], [10, 4], [10, 4], [20, 15], [10, 4], [10, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          },
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "fire_bolt",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.4.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/the-type-it-has": {
+    "situation": "Fire Bolt can't be changed to Fire. The map says so.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "press": "transmuted_spell",
+        "picks": {"new_damage_type": "fire"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Transmuted Spell is ready, but this spell deals that type of damage already."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/another-damage": {
+    "situation": "Magic Missile's Force damage isn't on the list. The map says so.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["magic_missile"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "press": "transmuted_spell",
+        "picks": {"new_damage_type": "cold"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "magic_missile", "slot": "spell_slot_1", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Transmuted Spell is ready, but this spell doesn't deal Acid, Cold, Fire, Lightning, Poison or Thunder damage when it's cast."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/chromatic-orb": {
+    "situation": "Chromatic Orb's caster picks its type anyway, so no point is spent on it.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["chromatic_orb"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "press": "transmuted_spell",
+        "picks": {"new_damage_type": "cold"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "chromatic_orb", "slot": "spell_slot_1", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Transmuted Spell is ready, but you choose this spell's damage type yourself."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/begun-by-the-game-master": {
+    "situation": "Begun and finished in two steps, Fireball deals Cold damage and is paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["fire"]},
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {
+            "begin_srd_spell_action": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "spell_arguments": {"environment_origin": [30, 0, 0]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/scorching-ray": {
+    "situation": "Every ray of Scorching Ray changes.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["scorching_ray"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["fire"]},
+    "rolls": [[20, 15], [6, 2], [6, 2], [20, 15], [6, 2], [6, 2], [20, 15], [6, 2], [6, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "acid"}}},
+          {
+            "cast_spell": {
+              "spell": "scorching_ray",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "attack_targets": ["wolf-1", "wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 28},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/ice-knife": {
+    "situation": "Ice Knife's burst changes, and the shard stays Piercing.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["ice_knife"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["cold"]},
+    "rolls": [[20, 15], [10, 4], [6, 3], [6, 3], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "fire"}}},
+          {
+            "cast_spell": {
+              "spell": "ice_knife",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_1",
+              "verbal_component_available": false,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "target": "wolf-1",
+              "targets": ["wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 30},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/ice-storm": {
+    "situation": "Ice Storm's Cold damage changes, and its Bludgeoning damage stays.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["ice_storm"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["cold"]},
+    "rolls": [[10, 1], [10, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "fire"}}},
+          {
+            "cast_spell": {
+              "spell": "ice_storm",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_4",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 34},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/ray-of-frost": {
+    "situation": "Ray of Frost still slows a creature its new type hurts.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["ray_of_frost"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["cold"]},
+    "rolls": [[20, 15], [8, 4], [8, 4]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "lightning"}}},
+          {
+            "cast_spell": {
+              "spell": "ray_of_frost",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "transmuted_spell/wall-of-fire": {
+    "situation": "Wall of Fire goes on dealing the new type: to the creature it appears on, and to the same creature as its turn ends there.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["wall_of_fire"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "transmuted_spell", "name": "Transmuted Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"damage_immunities": ["fire"]},
+    "rolls": [[8, 1], [8, 1], [8, 1], [8, 1], [8, 1], [20, 1], [8, 1], [8, 1], [8, 1], [8, 1], [8, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": {"transmuted_spell": {"new_damage_type": "cold"}}},
+          {
+            "cast_spell": {
+              "spell": "wall_of_fire",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_4",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0],
+              "environment_wall_axis": "north_south",
+              "environment_fire_wall_length": 20,
+              "environment_fire_wall_side": "negative"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 35},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      },
+      {
+        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}],
+        "shows": [{"at": "did.1.status", "equals": "action_committed"}, {"at": "wolf.hp", "equals": 30}]
+      }
+    ]
+  },
+  "careful_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a Fireball cast on the map. The friend in it isn't hurt.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "careful_spell", "name": "Careful Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "others": [{"creature_id": "friend-1", "name": "Friend 1", "at": [30, 10]}],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-1", "attitude": "friendly"}
+      }
+    ],
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1], [20, 1], [20, 1], [20, 1]],
+    "steps": [
+      {
+        "press": "careful_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "careful_spell"},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      },
+      {
+        "on_the_map": "cast-point",
+        "with": {"spell": "fireball", "slot": "spell_slot_3", "aim_point": [30, 0, 0]},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "friend-1.hp", "equals": 40},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4},
+          {"at": "hero.spell_option_ready", "equals": null}
+        ]
+      }
+    ]
+  },
+  "careful_spell/yourself": {
+    "situation": "A Fireball at your own feet leaves you unhurt.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "careful_spell", "name": "Careful Spell"}]
+      },
+      "max_hp": 30
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1], [20, 1], [20, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "careful_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [0, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "hero.hp", "equals": 30},
+          {"at": "wolf.hp", "equals": 40},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "careful_spell/nobody-to-protect": {
+    "situation": "With no friend in the Fireball the cast is refused, and nothing is spent.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "careful_spell", "name": "Careful Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "others": [{"creature_id": "friend-1", "name": "Friend 1", "at": [80, 0]}],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-1", "attitude": "friendly"}
+      }
+    ],
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1], [20, 1], [20, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "careful_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.resources.sorcery_point", "equals": 5},
+          {"at": "hero.spell_option_ready", "equals": "careful_spell"},
+          {"at": "hero.resources.spell_slot_3", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "careful_spell/no-save": {
+    "situation": "Fire Bolt forces no save. The map says so.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "careful_spell", "name": "Careful Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {"press": "careful_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Careful Spell is ready, but this spell doesn't force a save when it's cast."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "careful_spell/only-that-spell": {
+    "situation": "The next Fireball hurts the friend like anybody else.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "careful_spell", "name": "Careful Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "others": [{"creature_id": "friend-1", "name": "Friend 1", "at": [30, 10]}],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-1", "attitude": "friendly"}
+      }
+    ],
+    "rolls": [
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1]
+    ],
+    "steps": [
+      {
+        "do": [
+          {"use": "careful_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          },
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.4.status", "equals": "action_committed"},
+          {"at": "friend-1.hp", "equals": 32},
+          {"at": "wolf.hp", "equals": 24},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "careful_spell/a-spell-that-lasts": {
+    "situation": "Insect Plague spares the friend as it appears and again as their turn ends in it.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 9,
+      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "knows": {"sorcerer": ["insect_plague"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "careful_spell", "name": "Careful Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "others_fight": true,
+    "initiative": [19, 10, 5],
+    "others": [{"creature_id": "friend-1", "name": "Friend 1", "at": [30, 10]}],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-1", "attitude": "friendly"}
+      }
+    ],
+    "rolls": [
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [10, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1]
+    ],
+    "steps": [
+      {
+        "do": [
+          {"use": "careful_spell"},
+          {
+            "cast_spell": {
+              "spell": "insect_plague",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_5",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "friend-1.hp", "equals": 40},
+          {"at": "wolf.hp", "equals": 36},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      },
+      {
+        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}, {"ends_the_turn": true}],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "friend-1.hp", "equals": 40},
+          {"at": "wolf.hp", "equals": 32}
+        ]
+      }
+    ]
+  },
+  "careful_spell/a-companion": {
+    "situation": "A companion who casts it isn't asked, and neither is the player: it protects the friend with the fewest Hit Points left.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 10},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "careful_spell", "name": "Careful Spell"}]
+      },
+      "data": {"party_role": "companion"}
+    },
+    "fight": true,
+    "at": 30,
+    "others": [
+      {"creature_id": "friend-1", "name": "Friend 1", "at": [30, 10]},
+      {"creature_id": "friend-2", "name": "Friend 2", "at": [30, -10]}
+    ],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-1", "attitude": "friendly"}
+      },
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-2", "attitude": "friendly"}
+      }
+    ],
+    "rolls": [
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1],
+      [20, 1]
+    ],
+    "steps": [
+      {
+        "do": [
+          {"resolve_srd_fall": {"target_state": "friend-2", "distance": 10, "landing": "ground"}},
+          {"use": "careful_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "friend-1.hp", "equals": 32},
+          {"at": "friend-2.hp", "equals": 39},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "careful_spell/begun-by-the-game-master": {
+    "situation": "Begun and finished in two steps, it protects the friend and is paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "abilities": {"charisma": 16},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "careful_spell", "name": "Careful Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "others": [{"creature_id": "friend-1", "name": "Friend 1", "at": [30, 10]}],
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-1", "attitude": "friendly"}
+      }
+    ],
+    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1], [20, 1], [20, 1], [20, 1]],
+    "steps": [
+      {
+        "do": [
+          {"use": "careful_spell"},
+          {
+            "begin_srd_spell_action": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "spell_arguments": {"environment_origin": [30, 0, 0]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "friend-1.hp", "equals": 40},
+          {"at": "wolf.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "heightened_spell/pressed-then-cast-on-the-map": {
+    "situation": "Pressed on the character sheet, still ready once the campaign has been closed and opened again, and used by a cast on the map.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "heightened_spell", "name": "Heightened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 19], [20, 2]],
+    "steps": [
+      {
+        "press": "heightened_spell",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.spell_option_ready", "equals": "heightened_spell"},
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      },
+      {
+        "on_the_map": "cast-group",
+        "with": {"spell": "hold_person", "slot": "spell_slot_2", "targets": ["wolf-1"]},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.conditions", "equals": ["paralyzed"]},
+          {"at": "hero.resources.sorcery_point", "equals": 3},
+          {"at": "hero.spell_option_ready", "equals": null}
+        ]
+      }
+    ]
+  },
+  "heightened_spell/later-saves": {
+    "situation": "The creature saves at the end of its turn with Disadvantage as well.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "heightened_spell", "name": "Heightened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 19], [20, 2], [20, 3], [20, 19]],
+    "steps": [
+      {
+        "do": [
+          {"use": "heightened_spell"},
+          {
+            "cast_spell": {
+              "spell": "hold_person",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["wolf-1"]
+            }
+          },
+          {"ends_the_turn": true},
+          {"ends_the_turn": true}
+        ],
+        "shows": [
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "wolf.conditions", "equals": ["paralyzed"]},
+          {"at": "hero.resources.sorcery_point", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "heightened_spell/a-new-spell": {
+    "situation": "The next Hold Person on the same creature is an ordinary one: one d20, and a 19 saves.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "heightened_spell", "name": "Heightened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 19], [20, 2], [20, 3], [20, 19], [20, 19]],
+    "steps": [
+      {
+        "do": [
+          {"use": "heightened_spell"},
+          {
+            "cast_spell": {
+              "spell": "hold_person",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["wolf-1"]
+            }
+          },
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {
+            "cast_spell": {
+              "spell": "hold_person",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "targets": ["wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.4.status", "equals": "action_committed"},
+          {"at": "wolf.conditions", "equals": []},
+          {"at": "hero.resources.sorcery_point", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "heightened_spell/which": {
+    "situation": "A Fireball on two creatures asks which of them it is.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["fireball"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "heightened_spell", "name": "Heightened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "others": [{"creature_id": "bandit-2", "name": "Second Bandit", "at": [30, 10]}],
+    "rolls": [
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [6, 1],
+      [20, 19],
+      [20, 19],
+      [20, 1]
+    ],
+    "steps": [
+      {
+        "do": [
+          {"use": "heightened_spell"},
+          {
+            "cast_spell": {
+              "spell": "fireball",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_3",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "environment_origin": [30, 0, 0]
+            }
+          }
+        ],
+        "asks": true,
+        "shows": [
+          {
+            "at": "answered.choice.prompt",
+            "equals": "Heightened Spell: who has Disadvantage on saves against this spell?"
+          },
+          {
+            "at": "answered.choice.options",
+            "equals": [
+              {"option_id": "wolf-1", "label": "Bandit"},
+              {"option_id": "bandit-2", "label": "Second Bandit"}
+            ]
+          }
+        ]
+      },
+      {
+        "answer": "bandit-2",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 36},
+          {"at": "bandit-2.hp", "equals": 32},
+          {"at": "hero.resources.sorcery_point", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "heightened_spell/too-few-points": {
+    "situation": "With 1 Sorcery Point it can't be made ready.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [1, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "heightened_spell", "name": "Heightened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {
+        "press": "heightened_spell",
+        "refused": true,
+        "shows": [
+          {"at": "answered.refused", "equals": "This takes 2 Sorcery Points."},
+          {"at": "hero.resources.sorcery_point", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "heightened_spell/no-save": {
+    "situation": "Scorching Ray forces no save. The map says so.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["scorching_ray"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "heightened_spell", "name": "Heightened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "rolls": [],
+    "steps": [
+      {"press": "heightened_spell", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "scorching_ray", "slot": "spell_slot_2", "target": "wolf-1"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "Heightened Spell is ready, but this spell doesn't force a save when it's cast."
+          },
+          {"at": "hero.resources.sorcery_point", "equals": 5}
+        ]
+      }
+    ]
+  },
+  "heightened_spell/begun-by-the-game-master": {
+    "situation": "Begun and finished in two steps, it counts for the first save and is paid once.",
+    "class": "sorcerer",
+    "hero": {
+      "level": 5,
+      "pools": {"sorcery_point": [5, 5], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "knows": {"sorcerer": ["hold_person"]},
+      "state": {
+        "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "heightened_spell", "name": "Heightened Spell"}]
+      }
+    },
+    "fight": true,
+    "at": 30,
+    "wolf": {"name": "Bandit", "creature_type": "humanoid", "wisdom_save": 0},
+    "rolls": [[20, 19], [20, 2]],
+    "steps": [
+      {
+        "do": [
+          {"use": "heightened_spell"},
+          {
+            "begin_srd_spell_action": {
+              "spell": "hold_person",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "sorcerer",
+              "slot_resource": "spell_slot_2",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "material_item_ids": ["arcane_focus"],
+              "spell_arguments": {"targets": ["wolf-1"]}
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "wolf.conditions", "equals": ["paralyzed"]},
+          {"at": "hero.resources.sorcery_point", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "devils_sight/a-spell-in-magical-darkness": {
+    "situation": "In magical Darkness the Warlock sees the wolf 100 feet away, so the beam has no Disadvantage: one d20 is rolled.",
+    "class": "warlock",
+    "hero": {
+      "level": 2,
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "devils_sight",
+            "name": "Devil's Sight"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 100,
+    "field": {"dark": "magical_darkness"},
+    "rolls": [[20, 15], [10, 6]],
+    "steps": [
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "eldritch_blast", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 34}]
+      }
+    ]
+  },
+  "devils_sight/without-it": {
+    "situation": "Without it the wolf isn't seen: the second d20 is rolled for Disadvantage, and it misses.",
+    "class": "warlock",
+    "hero": {"level": 2, "state": {"class_options": []}},
+    "fight": true,
+    "at": 100,
+    "field": {"dark": "magical_darkness"},
+    "rolls": [[20, 15], [20, 2]],
+    "steps": [
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "eldritch_blast", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 40}]
+      }
+    ]
+  },
+  "devils_sight/dim-light-and-fog": {
+    "situation": "Dim Light hides nothing and its colors are plain, but fog and walls still hide what is behind them.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "devils_sight",
+            "name": "Devil's Sight"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [
+          {
+            "resolve_srd_sight": {
+              "observer_state": "hero",
+              "subject_state": "wolf-1",
+              "distance": 60,
+              "lighting": "dim",
+              "obstruction": "clear"
+            }
+          },
+          {
+            "resolve_srd_sight": {
+              "observer_state": "hero",
+              "subject_state": "wolf-1",
+              "distance": 60,
+              "lighting": "darkness",
+              "obstruction": "clear"
+            }
+          },
+          {
+            "resolve_srd_sight": {
+              "observer_state": "hero",
+              "subject_state": "wolf-1",
+              "distance": 60,
+              "lighting": "bright",
+              "obstruction": "heavy_obscurement"
+            }
+          },
+          {
+            "resolve_srd_sight": {
+              "observer_state": "hero",
+              "subject_state": "wolf-1",
+              "distance": 60,
+              "lighting": "magical_darkness",
+              "obstruction": "solid"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "did.0.context._sight_light", "equals": "bright"},
+          {"at": "did.0.context._sight_grayscale", "equals": false},
+          {"at": "did.1.context._sight_can_see", "equals": true},
+          {"at": "did.1.context._sight_grayscale", "equals": false},
+          {"at": "did.2.context._sight_can_see", "equals": false},
+          {"at": "did.3.context._sight_can_see", "equals": false}
+        ]
+      }
+    ]
+  },
+  "gift_of_the_depths/without-it": {
+    "situation": "Without it a foot of swimming costs two, and nobody breathes water.",
+    "class": "warlock",
+    "hero": {"level": 5, "state": {"class_options": []}},
+    "fight": true,
+    "steps": [
+      {
+        "do": [
+          {
+            "set_srd_respiration": {"target_state": "hero", "target_character": "hero", "medium": "water", "choking": false}
+          },
+          {"move_srd_scene_creature": {"actor_state": "hero", "destination": [0, 20, 0], "mode": "swim"}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.respiration_native_water", "equals": false}
+        ]
+      },
+      {
+        "do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [0, 15, 0], "mode": "swim"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.movement_remaining", "equals": 0}
+        ]
+      }
+    ],
+    "field": {"water": [{"min": [-100, -100, 0], "max": [100, 100, 10]}]}
+  },
+  "pact_of_the_blade/opportunity-attack": {
+    "feature": "pact_of_the_blade",
+    "situation": "An Opportunity Attack with the pact weapon is made with Charisma and proficiency.",
+    "class": "warlock",
+    "hero": {
+      "level": 1,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}
+      }
+    ],
+    "rolls": [[20, 12], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "combat.opportunity_attack_pending", "equals": true}
+        ]
+      },
+      {
+        "do": [
+          {
+            "prepare_srd_coordinate_opportunity": {
+              "reactor_state": "hero",
+              "actor_can_see_target": true,
+              "target_can_see_actor": true,
+              "take_reaction": true,
+              "weapon": "flail",
+              "attack_ability": "strength"
+            }
+          },
+          {
+            "resolve_opportunity_attack": {
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [{"at": "did.1.status", "equals": "action_committed"}, {"at": "wolf.hp", "equals": 33}]
+      }
+    ]
+  },
+  "pact_of_the_blade/both-hands-with-a-shield": {
+    "feature": "pact_of_the_blade",
+    "situation": "A weapon that needs both hands can't be conjured with a Shield on the arm, and one that doesn't can.",
+    "class": "warlock",
+    "hero": {
+      "level": 1,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          }
+        ]
+      },
+      "holds": {"main_hand": "dagger", "off_hand": "shield"}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "greatsword"},
+        "refused": true,
+        "shows": [
+          {
+            "at": "answered.refused",
+            "equals": "That weapon needs both hands. Choose another, or take off your Shield first."
+          }
+        ]
+      },
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.weapon_sets.melee.off_hand", "equals": "shield"},
+          {"at": "hero.bonus_action", "equals": 0}
+        ]
+      }
+    ]
+  },
+  "pact_of_the_blade/nothing-to-change": {
+    "feature": "pact_of_the_blade",
+    "situation": "Without a pact weapon there is no damage to choose, and without a magic weapon in hand none to bond with.",
+    "class": "warlock",
+    "hero": {
+      "level": 1,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          }
+        ]
+      },
+      "holds": {"main_hand": "dagger", "off_hand": null}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "press": "pact_blade_damage",
+        "picks": {"pact_damage": "radiant"},
+        "refused": true,
+        "shows": [{"at": "answered.refused", "equals": "Conjure a pact weapon first."}]
+      },
+      {
+        "press": "pact_blade_bond",
+        "refused": true,
+        "shows": [{"at": "answered.refused", "equals": "Hold a magic Melee weapon first."}]
+      }
+    ]
+  },
+  "pact_of_the_blade/later-turn": {
+    "feature": "pact_of_the_blade",
+    "situation": "On the next turn it is still in hand, and deals what was chosen for it.",
+    "class": "warlock",
+    "hero": {
+      "level": 1,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100, "damage_vulnerabilities": ["radiant"]},
+    "rolls": [[20, 12], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "press": "pact_blade_damage",
+        "picks": {"pact_damage": "radiant"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "do": [{"ends_the_turn": true}, {"ends_the_turn": true}],
+        "shows": [{"at": "did.1.status", "equals": "action_committed"}]
+      },
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 86}]
+      }
+    ]
+  },
+  "thirsting_blade/pact-weapon-then-another": {
+    "feature": "thirsting_blade",
+    "situation": "After one attack with the pact weapon the other attack can't be made with anything else.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "thirsting_blade",
+            "name": "Thirsting Blade"
+          }
+        ]
+      },
+      "holds": {"main_hand": "sickle", "off_hand": "dagger"}
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 15], [8, 4], [20, 15], [8, 5]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 93}]
+      },
+      {
+        "do": [{"attacks": {"weapon": "dagger", "ability": "dexterity", "mode": "melee"}}],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}]
+      },
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 85}]
+      }
+    ]
+  },
+  "thirsting_blade/without-a-pact-weapon": {
+    "feature": "thirsting_blade",
+    "situation": "Without a pact weapon the Attack action has one attack.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "thirsting_blade",
+            "name": "Thirsting Blade"
+          }
+        ]
+      },
+      "holds": {"main_hand": "dagger", "off_hand": null}
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 15], [4, 2]],
+    "steps": [
+      {
+        "on_the_map": "attack-melee-dexterity",
+        "with": {"target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "do": [{"attacks": {"weapon": "dagger", "ability": "dexterity", "mode": "melee"}}],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}]
+      }
+    ]
+  },
+  "eldritch_smite/taken-back": {
+    "feature": "eldritch_smite",
+    "situation": "Pressed a second time it is no longer ready, and the hit is an ordinary one.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_smite",
+            "name": "Eldritch Smite"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 15], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {"press": "eldritch_smite", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "press": "eldritch_smite",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "answered.card.details.0.value", "equals": "Eldritch Smite is no longer ready."}
+        ]
+      },
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 93},
+          {"at": "hero.resources.spell_slot_3", "equals": 2},
+          {"at": "answered.context._mark_damage_text", "equals": null}
+        ]
+      }
+    ]
+  },
+  "eldritch_smite/a-miss-keeps-it": {
+    "feature": "eldritch_smite",
+    "situation": "A miss spends nothing, and it is still ready for an Opportunity Attack before the next turn.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_smite",
+            "name": "Eldritch Smite"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "before_the_fight": [
+      {
+        "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "wolf-1", "attitude": "hostile"}
+      }
+    ],
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 2], [20, 15], [8, 5], [8, 5], [8, 5], [8, 5], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {"press": "eldritch_smite", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 100},
+          {"at": "hero.resources.spell_slot_3", "equals": 2},
+          {"at": "hero.hit_extra_ready", "equals": "eldritch_smite"}
+        ]
+      },
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"move_srd_scene_creature": {"actor_state": "wolf-1", "destination": [30, 0, 0]}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "combat.opportunity_attack_pending", "equals": true}
+        ]
+      },
+      {
+        "do": [
+          {
+            "prepare_srd_coordinate_opportunity": {
+              "reactor_state": "hero",
+              "actor_can_see_target": true,
+              "target_can_see_actor": true,
+              "take_reaction": true,
+              "weapon": "flail",
+              "attack_ability": "strength"
+            }
+          },
+          {
+            "resolve_opportunity_attack": {
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "advantage": false,
+              "disadvantage": false
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 73},
+          {"at": "hero.resources.spell_slot_3", "equals": 1},
+          {"at": "wolf.conditions", "equals": ["prone"]}
+        ]
+      }
+    ]
+  },
+  "eldritch_smite/a-critical-hit": {
+    "feature": "eldritch_smite",
+    "situation": "A Critical Hit rolls the Force dice twice.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_smite",
+            "name": "Eldritch Smite"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 20], [8, 5], [8, 5], [8, 5], [8, 5], [8, 5], [8, 5], [8, 5], [8, 5], [8, 4], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {"press": "eldritch_smite", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 49},
+          {"at": "hero.resources.spell_slot_3", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "eldritch_smite/resisted-apart": {
+    "feature": "eldritch_smite",
+    "situation": "Resistance to the weapon's damage doesn't halve the Force damage.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_smite",
+            "name": "Eldritch Smite"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100, "damage_resistances": ["bludgeoning"]},
+    "rolls": [[20, 15], [8, 5], [8, 5], [8, 5], [8, 5], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {"press": "eldritch_smite", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "on_the_map": "attack-melee-strength",
+        "with": {"target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 77}]
+      }
+    ]
+  },
+  "eldritch_smite/no-slot": {
+    "feature": "eldritch_smite",
+    "situation": "With no Pact Magic slot left it can't be made ready.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_smite",
+            "name": "Eldritch Smite"
+          }
+        ]
+      },
+      "pools": {"spell_slot_3": [0, 2]}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {
+        "press": "eldritch_smite",
+        "refused": true,
+        "shows": [{"at": "answered.refused", "equals": "You have no Pact Magic spell slot left."}]
+      }
+    ]
+  },
+  "eldritch_smite/an-attack-in-two-steps": {
+    "feature": "eldritch_smite",
+    "situation": "An attack the Game Master begins and then completes spends the slot and adds the damage once.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 16, "strength": 10},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "pact_of_the_blade",
+            "name": "Pact of the Blade"
+          },
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_smite",
+            "name": "Eldritch Smite"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "wolf": {"hit_points": 100},
+    "rolls": [[20, 15], [8, 5], [8, 5], [8, 5], [8, 5], [8, 4]],
+    "steps": [
+      {
+        "press": "pact_of_the_blade",
+        "picks": {"pact_form": "flail"},
+        "shows": [{"at": "answered.status", "equals": "committed"}]
+      },
+      {"press": "eldritch_smite", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "do": [
+          {
+            "begin_srd_character_attack": {
+              "actor": "hero",
+              "target": "wolf-1",
+              "weapon": "flail",
+              "attack_sequence": "primary",
+              "use_graze_on_miss": false,
+              "attack_mode": "melee",
+              "attack_ability": "strength",
+              "mounted": false,
+              "circumstantial_modifier": 0,
+              "advantage": false,
+              "disadvantage": false,
+              "target_is_charmer": false,
+              "fear_source_in_sight": false,
+              "wielding_two_handed": false
+            }
+          },
+          {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 73},
+          {"at": "hero.resources.spell_slot_3", "equals": 1},
+          {"at": "hero.hit_other_damage", "equals": null}
+        ]
+      }
+    ]
   }
 }

@@ -14,4 +14,4 @@ No other spell of level 1 or higher can be cast on that turn, before or after, f
 included. A spell that already takes a Bonus Action is refused while the option is ready.
 
 A Sorcerer's level 2 offers it, and one who is past level 2 without it is asked on the "Choices to make"
-card (`a_sorcerers_level_2_offers_the_metamagic_option_that_works`).
+card (`a_sorcerers_level_2_offers_the_metamagic_options_that_work`).
