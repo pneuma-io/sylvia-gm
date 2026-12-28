@@ -24,8 +24,9 @@ This is the owner-selected gridless adaptation of the square combat spaces in
 [SRD 5.2.1, page 14](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=14).
 It does not describe physical body width or claim that circles equal tabletop squares.
 The centre is authoritative XY; elevation remains the saved base Z with a separate height label.
-Physical boxes, radii, facing and heights remain unchanged for walls, range and spell geometry.
-In an SRD Lite fight, a creature's round body is treated as a square of the same width.
+Physical boxes, radii, facing and heights remain unchanged for walls and spell geometry.
+In an SRD Lite fight, the distance between two creatures runs from the edge of one circle to the edge of
+the other's, and an area treats a creature's round body as a square of the same width.
 
 The neutral `circle_overlap` query accepts two active scene identities, their explicit
 positive radii and a destination. It returns the open overlap interval, source occupancy
@@ -37,6 +38,13 @@ A `body_proximity` query takes the same two radii, `moving_radius` and `fixed_ra
 optional. With them the distance runs from the edge of one creature's circle to the edge of the other's,
 0 when they touch, and counts a height gap as part of the straight line. A radius left out, or null, means
 the drawn body, for a thing that controls no more than it fills.
+An `area` query takes up to 256 optional `circles`, each with an `entity_id` and a `radius`: those creatures are
+in the area when any part of their circle is, touching included, and everything else counts as it is drawn. With
+a `destination`, and a `start` when the move doesn't begin where the creature stands, its result adds `entry`
+and `exit`, the parts of the move from 0 to 1 at which it first and last touches the area. A move is followed
+through boxes, cylinders and spheres, and may leave the map: a moving area's creatures are told against it. An
+area may reach past the map's edge. In place of `shape` a query may give `shapes`, up to 64; being in any of them
+counts.
 An optional `origin` prices or checks a later segment without relocating the mover.
 Within an action, an identical explicit-origin overlap can reuse its first proof when
 the fixed position and both body heights are unchanged. Current body admission runs
@@ -1220,8 +1228,9 @@ change to the panel. Such controls don't count towards the most a panel may decl
 
 A `use` may name an older control that its own takes the place of, on a panel that has both that one
 and a `per_feature` control: `use: {replaces: lamps, …}`. The feature's control then says `replaces:
-lamps`, and several features may name the same older control. The older one stays in the package, so
-a campaign that began with it still updates.
+lamps`, and several features may name the same older control. Name one that is used for a character:
+both would be shown beside one that isn't. The older one stays in the package, so a campaign that began
+with it still updates.
 
 The ruleset check reads a use as part of the tool that runs it, and reports a mistake at the
 feature. It also reports a feature the tool's input leaves out, a limit whose period doesn't exist

@@ -44,7 +44,9 @@
 //! `"also": {"class": "rogue", "level": 5}` is a second class of theirs, with its own `knows`.
 //!
 //! A feature used on somebody is given them as `"target_state": "wolf-1"`, or, beside `press`,
-//! `"on": "wolf-1"`: the player chooses them on the map. A play's fight is with a wolf, `at` so many
+//! `"on": "wolf-1"`: the player chooses them on the map.
+//! `{"on_the_map": "cast-spell", "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"}}` is any
+//! other button of the map, with what the player picks for it. A play's fight is with a wolf, `at` so many
 //! feet, whose stat block `wolf` changes; `others` are more creatures, each with its `creature_id` and
 //! where it stands (`"at": [0, 20]`), and with `"others_fight": true` they have turns too, in the order
 //! `initiative` rolls. `"ally": {"class": "fighter", "level": 1, ...}`, said as the
@@ -62,7 +64,7 @@
 //! first. In `every_class.json`, `"part": 1` is the second of the numbers the book gives; `"knows"`
 //! are spells the hero has for sure, by their source; `{"prepares": {"spells": 2}}` replaces two
 //! spells after a rest; and `"spells_counted"` counts the hero's spells of level 1 and higher,
-//! chosen and always prepared.
+//! chosen and always prepared, and `"cantrips_counted"` their cantrips.
 //!
 //! `plays/beside_the_book.json` holds plays of what the book has no number for, each with its
 //! `class` and `situation`. `"field"` there is the map: its size, `min` to `max`, its `walls`, its
@@ -281,7 +283,15 @@ fn learn(class: &str, hero: &J, data: &mut JsonMap, record: &J) {
     });
     let picked = picked.map(|(id, _)| json!(id));
     let has_one = automatic.iter().any(|source| of_ours(&sources[source.as_str().unwrap()]));
-    for source in automatic.iter().chain(picked.iter().filter(|_| !has_one)) {
+    // The spells that come with what they chose for their class: `"data": {"cleric_order": "thaumaturge"}`.
+    let chosen = hero["data"].as_object().into_iter().flat_map(JsonMap::values);
+    let chosen: Vec<J> = chosen
+        .filter(|one| {
+            one.as_str().is_some_and(|one| sources.get(one).is_some_and(|of| of["class_id"] == class))
+        })
+        .cloned()
+        .collect();
+    for source in automatic.iter().chain(picked.iter().filter(|_| !has_one)).chain(&chosen) {
         let policy = &sources[source.as_str().unwrap()];
         let ours = policy["subclass"] == "" || policy["subclass"] == subclass;
         if policy["minimum"].as_i64().unwrap() > level || !ours {
@@ -381,6 +391,18 @@ fn prepares(hero: &J, with: &J) -> Result<J, String> {
         inputs["spellbook_available"] = json!(true);
     }
     Ok(tool("prepare_srd_spells", inputs))
+}
+
+/// The cantrips a hero has of their class, whatever gives them.
+fn cantrips_counted(class: &str, hero: &J) -> JsonMap {
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let tables = &record["participant_artifacts"][0]["initial_state_validation"]["definitions"];
+    let grants = hero["data"]["spellcasting_grants"].as_array().unwrap().iter();
+    let of_class =
+        grants.filter(|grant| tables["spell_grants"][grant["source"].as_str().unwrap()]["class_id"] == class);
+    let spells = of_class.flat_map(|grant| grant["spells"].as_array().unwrap());
+    let cantrips = spells.filter(|spell| tables["spell_casting"][spell.as_str().unwrap()]["level"] == 0);
+    json!({"cantrips": cantrips.count()}).as_object().unwrap().clone()
 }
 
 /// The spells of level 1 and higher a hero has of their class: chosen, always prepared, and both.
@@ -498,9 +520,14 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
     if let Some(level) = case["inputs"].get(format!("{class}_level")) {
         assert_eq!(&hero["level"], level, "{id}: the hero's level");
     }
-    if let Some(also) = hero.get("also") {
-        let level = &case["inputs"][format!("{}_level", also["class"].as_str().unwrap())];
-        assert_eq!(&also["level"], level, "{id}: the hero's level in the other class");
+    // A play beside the book has no book's hero to be held to.
+    let in_the_book = case["inputs"].as_object().is_some_and(|inputs| !inputs.is_empty());
+    if let Some(also) = hero.get("also").filter(|_| in_the_book) {
+        // Where the book names no other class, the play says why its hero has one.
+        match case["inputs"].get(format!("{}_level", also["class"].as_str().unwrap())) {
+            Some(level) => assert_eq!(&also["level"], level, "{id}: the hero's level in the other class"),
+            None => assert!(also["why"].is_string(), "{id}: why the hero has a level in another class"),
+        }
     }
     for (short, ability) in ABILITIES {
         if let Some(score) = case["inputs"].get(short) {
@@ -519,8 +546,10 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         Err(refused) => return Ok(Some(format!("{id}: the hero can't be made: {refused}"))),
     };
     empty_places(play_of_it, &mut state);
-    if play_of_it["spells_counted"] == json!(true) {
-        let counted = spells_counted(class, &character);
+    if play_of_it["spells_counted"] == json!(true) || play_of_it["cantrips_counted"] == json!(true) {
+        let cantrips = play_of_it["cantrips_counted"] == json!(true);
+        let counted =
+            if cantrips { cantrips_counted(class, &character) } else { spells_counted(class, &character) };
         let against = expected.as_object().unwrap() != &counted;
         return Ok(against.then(|| format!("{id}: {}\n{counted:?}, not {expected}", case["situation"])));
     }
@@ -645,12 +674,14 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         }
         let mut replies = std::mem::take(&mut before);
         // What sets the play up has to work, or a refusal later in it would prove nothing.
-        let mut opening: Vec<J> = (0..replies.len())
+        // Where the fight's start itself asks, that call is still waiting for the answer.
+        let start_asks = one["asks"] == json!(true) && one["do"].as_array().is_none_or(Vec::is_empty);
+        let mut opening: Vec<J> = (0..replies.len().saturating_sub(usize::from(start_asks)))
             .map(|nth| {
                 json!({"subject": "tool_results", "path": [nth, "result", "status"], "equals": "action_committed"})
             })
             .collect();
-        if one["press"].is_string() && !replies.is_empty() {
+        if (one["press"].is_string() || one["on_the_map"].is_string()) && !replies.is_empty() {
             steps.push(step(
                 "I'm ready.",
                 std::mem::take(&mut replies),
@@ -712,6 +743,14 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             let looks = one["only_looks"] == json!(true);
             steps.push(json!({"kind": "player_action", "confirm": !looks, "preview_only": looks, "expect": expect,
                 "source": {"kind": "panel", "surface_id": surface, "action_id": format!("{control}.{feature}")},
+                "selection": selection}));
+            continue;
+        }
+        if let Some(control) = one["on_the_map"].as_str() {
+            let mut selection = json!({"map_revision": 1, "actor": HERO});
+            selection.as_object_mut().unwrap().extend(one["with"].as_object().unwrap().clone());
+            steps.push(json!({"kind": "player_action", "confirm": true, "expect": expect,
+                "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": control},
                 "selection": selection}));
             continue;
         }
@@ -822,12 +861,13 @@ fn never_happens(case: &J) -> bool {
 }
 
 /// The features all of whose cases have a play, by the last part of the book's name for them, and
-/// the ones a play uses.
+/// the ones a play uses or says it is of (`"feature": "thaumaturge"`).
 pub(super) fn features_played() -> std::collections::BTreeSet<String> {
     let mut found = std::collections::BTreeSet::new();
     for class in CLASSES {
         let plays = plays_of(class);
-        for step in plays.values().flat_map(|play| play["steps"].as_array().unwrap()) {
+        found.extend(plays.values().filter_map(|play| play["feature"].as_str().map(str::to_owned)));
+        for step in plays.values().flat_map(|play| play["steps"].as_array().into_iter().flatten()) {
             let done = step["do"].as_array().into_iter().flatten();
             found.extend(done.filter_map(|done| done.get("use").map(|with| used(with).0.to_owned())));
             found.extend(step["press"].as_str().map(str::to_owned));
@@ -841,6 +881,9 @@ pub(super) fn features_played() -> std::collections::BTreeSet<String> {
             }
         }
     }
+    let beside = read_json("crates/sylvia-owner/tests/srd_lite_features/plays/beside_the_book.json");
+    let of = |play: &J| play["feature"].as_str().map(str::to_owned);
+    found.extend(beside.as_object().unwrap().values().filter_map(of));
     found
 }
 

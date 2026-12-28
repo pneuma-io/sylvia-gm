@@ -40,7 +40,7 @@
   },
   "content_declarations": "content/content-declarations.json",
   "content_kind": "ruleset",
-  "content_sha256": "5e68819eb0f6f4d62ff5d5ff9874528e4ce5b6971284efb05ae6c071cb5e4b69",
+  "content_sha256": "b46788ba129af69e9d9becb797cbbf14c56d4dff8de220ff66277debb8301e3d",
   "dependencies": [
     {
       "content_sha256": "a5af232e51e11302b02874c85a289031380c5c03ea967851f63f3f99a79d7ef3",
@@ -72,9 +72,9 @@
       "sha256": "4dceabcd2e0baeac281f7124bb7e1b30bfb6c907e1a15ef05fc997fe28601445"
     },
     {
-      "bytes": 2426,
+      "bytes": 2543,
       "path": "LITE-ANCESTRY-ADAPTATIONS.md",
-      "sha256": "e5f80f788f71c32ff0190c94bf41081cbeea3c879dfd9524162ebcecf0aed317"
+      "sha256": "60281b2fa803e5fe44730ffd0ffc13cd36ec1dddac150134dd0dd2a9e7e9b217"
     },
     {
       "bytes": 1066,
@@ -92,9 +92,9 @@
       "sha256": "90814c9fff461ced5eeb91d19a1ff7255edc29d2a9fd1abdc719fe89d479269f"
     },
     {
-      "bytes": 45585,
+      "bytes": 46079,
       "path": "content/advancement-policy.schema.json",
-      "sha256": "e479f65269ae571e481764ea5930bd006f0bd33b7a639f48134a4e415a9117c6"
+      "sha256": "dfbc3b1e93927b17f10fcb910b3f0a8022aa458ea5f06bdde1170db85e948597"
     },
     {
       "bytes": 3127,
@@ -102,9 +102,9 @@
       "sha256": "43df1803786de700f1f389d14db9a365cd3555c16516f29aa14bac2e2ac1a444"
     },
     {
-      "bytes": 130789,
+      "bytes": 132945,
       "path": "content/character-creation-state.json",
-      "sha256": "016eefbb5cf6eaf3a898a74cf84aef5f7c2d4d7046cd54329766c811983316c1"
+      "sha256": "87f74067754c1d857c1292196806d80b95f2bc50651eb636178c9616a260435a"
     },
     {
       "bytes": 7155,
@@ -112,9 +112,9 @@
       "sha256": "b187be2db7ca92e9197cc49765132be100e7f03f8ee3f0d57b1b00ba69ddced1"
     },
     {
-      "bytes": 12300,
+      "bytes": 12441,
       "path": "content/content-declarations.json",
-      "sha256": "e23616110b397e624e5a961ccdb99476ed9bbc59be7fe93520b4d547e235e421"
+      "sha256": "8875283344cfb775b6c12c7e77adf6eca745a3ba98d8723b639229d1bebcdf0b"
     },
     {
       "bytes": 122286,
@@ -192,14 +192,14 @@
       "sha256": "4fadf1ea6f0f6a7862bbf3c242c2e98463a739348de93bb64cd9f8090955bf68"
     },
     {
-      "bytes": 1640,
+      "bytes": 1673,
       "path": "package-identity.json",
-      "sha256": "09b98a065358f9834cc677c93871aad0fe048fd2d637871948400482084e0d98"
+      "sha256": "95a528264f1a30632f5d69c70606e337fe01aed4a8acd088d9c832349cd93dd6"
     },
     {
-      "bytes": 28986,
+      "bytes": 28745,
       "path": "prompts/gm-operating-guide.md",
-      "sha256": "0851f8e44ade6349dd79a39d676ce8f8fcaa092cf325c3ae9e1ef69a67bcc655"
+      "sha256": "95f894579b66b41391eceb233c2af40e164fa2e3adca41d7d1302d908dd1ca99"
     },
     {
       "bytes": 753326,
@@ -217,9 +217,9 @@
       "sha256": "e99cb13cdf36dca41c67b9041bf91a536c8b49c730bb27a8909eb4385a8908e3"
     },
     {
-      "bytes": 15028255,
+      "bytes": 15797558,
       "path": "runtime/ruleset.yaml",
-      "sha256": "315bdaac45bf19a3a91bd0ecb0462a0a47c5b9d34d793f3ac97e9e0072caf751"
+      "sha256": "5182966aaa1e26cf9741e47a933d82c847b0e1035e368e59bcd9254f4b13f61c"
     },
     {
       "bytes": 59661,
@@ -227,9 +227,9 @@
       "sha256": "363223a289fb2aef7928e0ca2c283b854d2ff5c7c35a3bafe20abb943153211c"
     },
     {
-      "bytes": 293729,
+      "bytes": 272204,
       "path": "support/private-tool-descriptions.json",
-      "sha256": "219afde4e46725fcedcb63a17de687c498ffda8a9f4991259663919f58c50679"
+      "sha256": "a2023f8a975e2b2bb98e2324b935defefd310b6ce61987d64cdf6da2885b34af"
     }
   ],
   "id": "sylvia.srd-lite.bg3",
@@ -443,6 +443,15 @@
             "maximum": 3,
             "minimum": 0,
             "type": "integer"
+          },
+          "dropped_magic_items": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": "array"
           },
           "dropped_quantities": {
             "additionalProperties": {
@@ -658,6 +667,56 @@
               "object",
               "null"
             ]
+          },
+          "magic_items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "copy": {
+                  "maximum": 1000000000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "counted": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "item": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "weapon": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "copy",
+                "counted",
+                "item",
+                "name",
+                "weapon"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          },
+          "magic_items_to_tell": {
+            "items": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": "array"
           },
           "max_hp": {
             "minimum": 1,
@@ -11025,29 +11084,29 @@
             "wizard": []
           },
           "srd_species_ids": {
-            "dragonborn": "dragonborn",
             "Dragonborn": "dragonborn",
-            "dwarf": "dwarf",
-            "Dwarf": "dwarf",
-            "elf": "elf",
-            "Elf": "elf",
-            "gnome": "gnome",
-            "Gnome": "gnome",
-            "goliath": "goliath",
-            "Goliath": "goliath",
-            "halfling": "halfling",
-            "Halfling": "halfling",
-            "human": "human",
-            "Human": "human",
-            "orc": "orc",
-            "Orc": "orc",
-            "tiefling": "tiefling",
-            "Tiefling": "tiefling",
             "Drow": "elf",
-            "High Elf": "elf",
-            "Wood Elf": "elf",
+            "Dwarf": "dwarf",
+            "Elf": "elf",
             "Forest Gnome": "gnome",
-            "Rock Gnome": "gnome"
+            "Gnome": "gnome",
+            "Goliath": "goliath",
+            "Halfling": "halfling",
+            "High Elf": "elf",
+            "Human": "human",
+            "Orc": "orc",
+            "Rock Gnome": "gnome",
+            "Tiefling": "tiefling",
+            "Wood Elf": "elf",
+            "dragonborn": "dragonborn",
+            "dwarf": "dwarf",
+            "elf": "elf",
+            "gnome": "gnome",
+            "goliath": "goliath",
+            "halfling": "halfling",
+            "human": "human",
+            "orc": "orc",
+            "tiefling": "tiefling"
           },
           "srd_species_lineages": {
             "elf": [
@@ -14388,7 +14447,7 @@
         "type": "object"
       },
       "schema_id": "sylvia.srd-lite.bg3.player-character",
-      "schema_sha256": "940358544146628ece2ba1c1cd3d192a5d9d3205c85b595974443f76bfebdd3c"
+      "schema_sha256": "e7936c70e38004b2901359e8234b5cd4e4e05c8fd1a3ad4937baedf8711aaaa1"
     }
   ],
   "prompt_fragments": [
@@ -20645,7 +20704,7 @@
           "summon_distance": {
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -26446,7 +26505,7 @@
           "summon_distance": {
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -32075,7 +32134,7 @@
           "summon_distance": {
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -37304,7 +37363,7 @@
           "summon_distance": {
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -42337,7 +42396,7 @@
           "summon_distance": {
             "description": "Distance from the caster to the creature's unoccupied space in feet.",
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "summon_id": {
@@ -46651,6 +46710,7 @@
                           "wholeness_of_body",
                           "indomitable",
                           "rage",
+                          "innate_sorcery",
                           "sorcery_point",
                           "wild_shape",
                           "spell_slot_1",
@@ -47464,6 +47524,10 @@
             "type": "string",
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
+          },
+          "told_by_caller": {
+            "type": "boolean",
+            "x-sylvia-gm-model-hidden": true
           },
           "witness_state_ids": {
             "items": {
@@ -52718,7 +52782,7 @@
           "distance": {
             "maximum": 5,
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-fact": {
               "fact": "distance",
               "from": "actor",
@@ -53391,7 +53455,7 @@
           "flee_distance": {
             "maximum": 1000,
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "known_spell_effect": {
@@ -53532,7 +53596,7 @@
           "distance": {
             "maximum": 100000,
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "lasting_state": {
@@ -53898,7 +53962,7 @@
           "distance": {
             "maximum": 5,
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-fact": {
               "fact": "distance",
               "from": "actor",
@@ -54093,6 +54157,7 @@
               "focus_point",
               "hit_die",
               "indomitable",
+              "innate_sorcery",
               "lay_on_hands",
               "rage",
               "second_wind",
@@ -54767,6 +54832,7 @@
               "focus_point",
               "hit_die",
               "indomitable",
+              "innate_sorcery",
               "lay_on_hands",
               "rage",
               "second_wind",
@@ -55916,6 +55982,174 @@
       ]
     },
     {
+      "capability": "dnd.srd.5.2.1.action-economy",
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "ability": {
+            "enum": [
+              "strength",
+              "dexterity",
+              "constitution",
+              "intelligence",
+              "wisdom",
+              "charisma"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor": {
+            "description": "Exact authoritative entity ID of the creature taking this on its own turn, a character or any other creature; do not use its display name.",
+            "type": "string",
+            "x-sylvia-gm-reference": "entity",
+            "x-sylvia-gm-role": "choice"
+          },
+          "actor_state": {
+            "type": "string",
+            "x-sylvia-gm-derived": {
+              "kind": "copy",
+              "source": "actor"
+            },
+            "x-sylvia-gm-reference": "entity"
+          },
+          "advantage": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "circumstantial_modifier": {
+            "type": "integer",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "disadvantage": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "fear_source_in_sight": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "known_spell_effect": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "lasting_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "requires_sight": {
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "skill": {
+            "enum": [
+              "acrobatics",
+              "animal_handling",
+              "arcana",
+              "athletics",
+              "deception",
+              "history",
+              "insight",
+              "intimidation",
+              "investigation",
+              "medicine",
+              "nature",
+              "perception",
+              "performance",
+              "persuasion",
+              "religion",
+              "sleight_of_hand",
+              "stealth",
+              "survival"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "target_number": {
+            "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "ruling"
+          },
+          "time_stop_state": {
+            "type": "string",
+            "x-sylvia-gm-model-hidden": true,
+            "x-sylvia-gm-reference": "entity"
+          },
+          "tool": {
+            "enum": [
+              "alchemists_supplies",
+              "brewers_supplies",
+              "calligraphers_supplies",
+              "carpenters_tools",
+              "cartographers_tools",
+              "cobblers_tools",
+              "cooks_utensils",
+              "disguise_kit",
+              "forgery_kit",
+              "gaming_set_dice",
+              "gaming_set_dragonchess",
+              "gaming_set_playing_cards",
+              "gaming_set_three_dragon_ante",
+              "glassblowers_tools",
+              "herbalism_kit",
+              "jewelers_tools",
+              "leatherworkers_tools",
+              "masons_tools",
+              "musical_instrument_bagpipes",
+              "musical_instrument_drum",
+              "musical_instrument_dulcimer",
+              "musical_instrument_flute",
+              "musical_instrument_horn",
+              "musical_instrument_lute",
+              "musical_instrument_lyre",
+              "musical_instrument_pan_flute",
+              "musical_instrument_shawm",
+              "musical_instrument_viol",
+              "navigators_tools",
+              "painters_supplies",
+              "poisoners_kit",
+              "potters_tools",
+              "smiths_tools",
+              "thieves_tools",
+              "tinkers_tools",
+              "weavers_tools",
+              "woodcarvers_tools"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "uses_action": {
+            "default": true,
+            "description": "False only for a climb or a jump that is part of a move, or for something forced on the creature, also on another creature's turn. Forcing or breaking a door, picking a lock and anything done with a tool take the Action, also when the creature has none left. Only a Strength, Dexterity or Constitution check, with Athletics, Acrobatics or no skill, can be free.",
+            "type": "boolean",
+            "x-sylvia-gm-role": "ruling"
+          }
+        },
+        "required": [
+          "actor",
+          "actor_state",
+          "ability",
+          "target_number",
+          "circumstantial_modifier"
+        ],
+        "type": "object"
+      },
+      "name": "make_srd_check_action",
+      "state_predicates": [
+        {
+          "equals": true,
+          "key": "combat.encounter_active",
+          "namespace": "sylvia.srd-lite.bg3"
+        }
+      ],
+      "turn_statuses": [
+        "open"
+      ],
+      "writers": [
+        "dm"
+      ]
+    },
+    {
       "capability": "dnd.srd.5.2.1.combat-turn-core",
       "input_schema": {
         "additionalProperties": false,
@@ -56993,8 +57227,12 @@
               "tireless",
               "natures_veil",
               "magical_cunning",
+              "innate_sorcery",
+              "reckless_attack",
+              "steady_aim",
               "font_of_magic",
               "font_of_magic_slot",
+              "quickened_spell",
               "sorcerous_restoration",
               "dragon_wings",
               "dismiss_dragon_wings",
@@ -57006,7 +57244,18 @@
               "restore_intimidating_presence",
               "divine_sense",
               "divine_sense_again",
-              "fiendish_resilience"
+              "fiendish_resilience",
+              "patient_defense",
+              "step_of_the_wind"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "focus_use": {
+            "description": "Whether Patient Defense or Step of the Wind is used free or for 1 Focus Point.",
+            "enum": [
+              "free",
+              "spend"
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"
@@ -57015,32 +57264,6 @@
             "type": "string",
             "x-sylvia-gm-model-hidden": true,
             "x-sylvia-gm-reference": "entity"
-          },
-          "resistance_to": {
-            "description": "The damage type Fiendish Resilience guards against.",
-            "enum": [
-              "acid",
-              "bludgeoning",
-              "cold",
-              "fire",
-              "lightning",
-              "necrotic",
-              "piercing",
-              "poison",
-              "psychic",
-              "radiant",
-              "slashing",
-              "thunder"
-            ],
-            "type": "string",
-            "x-sylvia-gm-role": "choice"
-          },
-          "slot_level": {
-            "description": "The level of the spell slot the feature expends.",
-            "maximum": 9,
-            "minimum": 1,
-            "type": "integer",
-            "x-sylvia-gm-role": "choice"
           },
           "level_1_slots": {
             "description": "How many level 1 spell slots the feature brings back.",
@@ -57074,6 +57297,32 @@
             "description": "How many level 5 spell slots the feature brings back.",
             "maximum": 10,
             "minimum": 0,
+            "type": "integer",
+            "x-sylvia-gm-role": "choice"
+          },
+          "resistance_to": {
+            "description": "The damage type Fiendish Resilience guards against.",
+            "enum": [
+              "acid",
+              "bludgeoning",
+              "cold",
+              "fire",
+              "lightning",
+              "necrotic",
+              "piercing",
+              "poison",
+              "psychic",
+              "radiant",
+              "slashing",
+              "thunder"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "slot_level": {
+            "description": "The level of the spell slot the feature expends.",
+            "maximum": 9,
+            "minimum": 1,
             "type": "integer",
             "x-sylvia-gm-role": "choice"
           },

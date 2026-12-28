@@ -117,6 +117,31 @@ fn all_beside(directory: &Path, label: &str) -> Vec<J> {
     cards(directory).iter().filter_map(|card| beside(card, label)).collect()
 }
 
+/// Every line the rules wrote for the Game Master alone, as the Game Master was sent it.
+fn heard(directory: &Path) -> Vec<String> {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let mut messages = connection
+        .prepare("SELECT content_json FROM agent_session_messages ORDER BY session_id, sequence")
+        .unwrap();
+    let mut lines = Vec::new();
+    for content in messages.query_map([], |row| row.get::<_, String>(0)).unwrap() {
+        let content: J = serde_json::from_str(&content.unwrap()).unwrap();
+        for sent in rows(&content["results"]) {
+            let Some(sent) = sent["content"].as_str() else { continue };
+            let sent: J = serde_json::from_str(sent).unwrap();
+            for line in rows(&sent["result"]["narrative_directives"]) {
+                lines.push(line["text"].as_str().unwrap().to_owned());
+            }
+        }
+    }
+    lines
+}
+
+/// Those of them that hold `words`.
+fn heard_of(directory: &Path, words: &str) -> Vec<String> {
+    heard(directory).into_iter().filter(|line| line.contains(words)).collect()
+}
+
 const WHAT_IT_DOES: &str = "What the hit does";
 
 fn wolf_and_bard() -> Vec<J> {
@@ -364,6 +389,191 @@ fn a_ghoul_bites_with_two_kinds_of_damage_and_its_claw_paralyzes() {
     .play(json!([committed(4), holds("neri", "conditions", json!([]))]), |_| {});
 }
 
+/// The numbers of a book creature's attack are the book's, whatever the Game Master sends, and it is
+/// told so once. The name may be written small. The right numbers bring no note.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_book_attack_has_the_books_own_numbers() {
+    let told = |times: usize| {
+        move |directory: &Path| {
+            let line = "The stat block's own numbers were used for this attack, not the ones given.";
+            assert_eq!(heard_of(directory, "own numbers"), vec![line; times]);
+        }
+    };
+    let wrong = json!({"attack_name": "bite", "attack_modifier": 9, "damage_expression": "2d12",
+                       "damage_modifier": 7, "damage_type": "fire", "normal_range": 30, "long_range": 60});
+    let fight = |id: &str, turn| Fight {
+        id: id.into(),
+        prepared: vec![wolf()],
+        second: "neri",
+        bodies: wolf_and_bard(),
+        turn,
+        rolls: vec![d20(9), d6(2)],
+    };
+    // 9 + 4 is just the bard's Armor Class.
+    let hurt = || [holds("neri", "hp", json!(36)), holds("neri", "conditions", json!(["prone"]))];
+    let complete = || tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    let expect = |mut first: Vec<J>| {
+        first.extend(hurt());
+        json!(first)
+    };
+    fight("book-numbers", vec![wolf_attacks(wrong.clone())]).play_on(expect(vec![committed(2)]), told(1));
+    fight("book-numbers-two-steps", vec![wolf_bites(wrong), complete()])
+        .play_on(expect(vec![committed(2), committed(3)]), told(1));
+    fight("book-numbers-given", vec![wolf_attacks(json!({"damage_expression": "d6"}))])
+        .play_on(expect(vec![committed(2)]), told(0));
+}
+
+/// An attack the stat block doesn't have is the Game Master's. A name that could be more than one of
+/// the creature's own is refused with their names, and so is one that only holds such a name.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_attack_of_its_own_keeps_the_numbers_given() {
+    let fight = |id: &str, prepared, name: &str, rolls| Fight {
+        id: id.into(),
+        prepared: vec![prepared],
+        second: "neri",
+        bodies: wolf_and_bard(),
+        turn: vec![wolf_attacks(json!({"attack_name": name, "damage_type": "fire"}))],
+        rolls,
+    };
+    fight("own-attack", wolf(), "Ember Lash", vec![d20(15), d6(2)]).play(
+        json!([committed(2), holds("neri", "hp", json!(36)), holds("neri", "conditions", json!([]))]),
+        |_| {},
+    );
+    let ghoul = creature("wolf-1", "Hungry One", json!({"stat_block": "Ghoul", "creature_type": "undead"}));
+    fight("two-attacks-named", ghoul, "Bite and Claw", vec![]).play(
+        json!([refused(
+            2,
+            "This creature's attacks are Bite, Claw. Give 'attack_name' as one of them, or a name with none of \
+             them in it for an attack of the creature's own."
+        )]),
+        |_| {},
+    );
+    fight("one-attack-half-named", wolf(), "Flaming Bite", vec![]).play(
+        json!([refused(
+            2,
+            "This creature's attacks are Bite. Give 'attack_name' as one of them, or a name with none of them \
+             in it for an attack of the creature's own."
+        )]),
+        |_| {},
+    );
+}
+
+/// A Hill Giant reaches ten feet with its club though the Game Master says five, and a creature that
+/// reaches five doesn't reach ten though the Game Master says so.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_book_attack_reaches_as_far_as_the_book_says() {
+    let ten_feet_away =
+        || vec![body("wolf-1", [15.0, 0.0, 0.0], "giant"), body("neri", [0.0, 0.0, 0.0], "humanoid")];
+    let giant = creature("wolf-1", "Big Tam", json!({"stat_block": "Hill Giant", "creature_type": "giant"}));
+    Fight {
+        id: "book-reach".into(),
+        prepared: vec![giant],
+        second: "neri",
+        bodies: ten_feet_away(),
+        turn: vec![wolf_attacks(json!({"attack_name": "Tree Club"}))],
+        rolls: vec![d20(15), d8(1), d8(1), d8(1)],
+    }
+    .play(json!([committed(2), holds("neri", "hp", json!(32))]), |_| {});
+    Fight {
+        id: "book-reach-short".into(),
+        prepared: vec![wolf()],
+        second: "neri",
+        bodies: ten_feet_away(),
+        turn: vec![wolf_attacks(json!({"normal_range": 10, "long_range": 10}))],
+        rolls: vec![],
+    }
+    .play(
+        json!([
+            refused(2, "The target must be within this attack's declared reach or range."),
+            holds("neri", "hp", json!(40))
+        ]),
+        |_| {},
+    );
+}
+
+/// The bard, whose turn it is, steps out of `creature`'s reach, and it takes its Opportunity Attack
+/// with `weapon` and no numbers. The bard ends their own turn after it, and the creature Dodges.
+/// A move that the hit makes impossible (`held`) is over by itself; any other is ended first.
+fn the_bard_steps_away(id: &str, creature: J, weapon: J, rolls: Vec<J>, then: Vec<J>, does: J, held: bool) {
+    let (bard, state) = sturdy_bard(40);
+    let mut prepare = json!({
+        "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
+        "take_reaction": true});
+    prepare.as_object_mut().unwrap().extend(weapon.as_object().unwrap().clone());
+    let mut replies = vec![
+        tool("move_srd_scene_creature", json!({"actor_state": "neri", "destination": [-15, 0, 0]})),
+        tool("prepare_srd_coordinate_opportunity", prepare),
+        tool(
+            "resolve_opportunity_attack",
+            json!({
+                        "target_is_charmer": false, "fear_source_in_sight": false, "advantage": false,
+                        "disadvantage": false}),
+        ),
+        ends_the_turn(),
+        wolf_takes("take_dodge_action", json!({})),
+        ends_the_turn(),
+    ];
+    if !held {
+        replies.insert(3, tool("complete_srd_coordinate_movement", json!({"continue_movement": false})));
+    }
+    let mut expect = (0..4).map(committed).collect::<Vec<_>>();
+    expect.extend(then);
+    let result = play_then(
+        json!({
+            "id": id, "description": "The bard steps away from a creature.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [bard], "rolls": ([vec![d20(15), d20(5), d20(15)], rolls].concat()),
+            "steps": [
+                step("I face it.", vec![
+                    creature,
+                    hostile("wolf-1", "neri"),
+                    tool("start_combat_encounter_entities", json!({
+                        "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                        "second_surprised": false, "tie_winner": "first",
+                        "combat_scenes": [field(wolf_and_bard())]})),
+                ], json!([committed(2)])),
+                step("I step back from it.", replies, expect.into())
+            ]
+        }),
+        |directory| {
+            passes_startup_check(directory);
+            assert_eq!(all_beside(directory, WHAT_IT_DOES), [does]);
+        },
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A wolf's Opportunity Attack needs no numbers: its one melee attack is the book's, and its bite
+/// knocks the bard down as on its own turn.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_wolfs_opportunity_attack_is_its_own_bite() {
+    let then = vec![holds("neri", "hp", json!(36)), holds("neri", "conditions", json!(["prone"]))];
+    the_bard_steps_away("book-opportunity", wolf(), json!({}), vec![d6(2)], then, json!(["Prone"]), false);
+}
+
+/// An Otyugh's Bite and Tentacle have the same numbers. The Opportunity Attack does what the one
+/// named does: the Tentacle grapples, and only the Bite poisons.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_otyughs_opportunity_attack_is_the_one_named() {
+    let otyugh = creature("wolf-1", "Mirelurker", json!({"stat_block": "Otyugh"}));
+    let then = vec![holds("neri", "hp", json!(30)), holds("neri", "conditions", json!(["grappled"]))];
+    let named = json!({"weapon": "Tentacle"});
+    the_bard_steps_away(
+        "book-opportunity-named",
+        otyugh,
+        named,
+        vec![d8(3), d8(4)],
+        then,
+        json!(["Grappled (escape DC 13)"]),
+        true,
+    );
+}
+
 /// A Flying Snake's bite always deals 1 Piercing damage, and rolls its poison beside it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -541,6 +751,253 @@ fn a_spent_breath_waits_for_its_recharge() {
         ]),
         |_| {},
     );
+}
+
+/// An entry that names one creature reaches as far as the book says on the Combat map, and one that
+/// needs to see its target doesn't touch a creature its own can't see.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_entry_reaches_only_as_far_as_the_book_says_and_only_what_it_sees() {
+    let fight = |id: &str, block: &str, entry: &str, away: f64, unseen: bool, reason: &str| {
+        let mut bodies = wolf_and_bard();
+        bodies[0]["position"] = json!([away, 0.0, 0.0]);
+        bodies[1]["metadata"]["invisible"] = json!(unseen);
+        Fight {
+            id: id.into(),
+            prepared: vec![creature("wolf-1", "Stand-in", json!({"stat_block": block}))],
+            second: "neri",
+            bodies,
+            turn: vec![uses("wolf-1", entry, json!({"targets": ["neri"]}))],
+            rolls: vec![],
+        }
+        .play(json!([refused(2, reason), holds("neri", "hp", json!(40))]), |_| {});
+    };
+    fight(
+        "snake-too-far",
+        "Constrictor Snake",
+        "Constrict",
+        30.0,
+        false,
+        "That creature is 25 feet away and Constrict reaches 5 feet. Move closer first, or choose another target or \
+         action.",
+    );
+    fight(
+        "satyr-sees-nobody",
+        "Satyr",
+        "Mockery",
+        15.0,
+        true,
+        "Mockery needs a creature it can see, and it can't see that one. Choose another target or action.",
+    );
+}
+
+/// A breath the Game Master gave names for goes toward the first of them and burns what stands in it:
+/// a creature nobody named too, and not one behind the hound. One that doesn't reach is refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_breath_with_names_burns_what_stands_in_it() {
+    let hound_at = |feet: f64, turn: Vec<J>, id: &str, rolls: Vec<J>| Fight {
+        id: id.into(),
+        prepared: vec![
+            hound(),
+            creature("dog-1", "Soot", json!({})),
+            creature("horse-1", "Barley", json!({})),
+        ],
+        second: "neri",
+        bodies: vec![
+            body("hound-1", [feet, 0.0, 0.0], "fiend"),
+            body("neri", [0.0, 0.0, 0.0], "humanoid"),
+            body("dog-1", [-5.0, 5.0, 0.0], "beast"),
+            body("horse-1", [feet + 10.0, 0.0, 0.0], "beast"),
+        ],
+        turn,
+        rolls,
+    };
+    let named = || vec![uses("hound-1", "Fire Breath", json!({"targets": ["neri", "horse-1"]}))];
+    let burns = vec![d6(1), d6(2), d6(3), d6(4), d6(5), d20(2), d20(17)];
+    hound_at(5.0, named(), "breath-named", burns).play(
+        json!([
+            committed(4),
+            holds("neri", "hp", json!(25)),
+            holds("dog-1", "hp", json!(33)),
+            holds("horse-1", "hp", json!(40))
+        ]),
+        |_| {},
+    );
+    hound_at(30.0, named(), "breath-too-far", vec![]).play(
+        json!([
+            refused(
+                4,
+                "The first creature in 'targets' is 25 feet away and outside the area of Fire Breath, which is 15 \
+                 feet. Move first, or give another 'direction'."
+            ),
+            holds("neri", "hp", json!(40))
+        ]),
+        |_| {},
+    );
+}
+
+/// A Rakshasa's Baleful Command touches its enemies and leaves its ally alone, when the player can't see
+/// the Rakshasa and when the player can't see the ally.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_command_to_enemies_spares_an_ally_when_one_of_the_two_is_unseen() {
+    for unseen in 0..2 {
+        let mut bodies = vec![
+            body("wolf-1", [5.0, 0.0, 0.0], "fiend"),
+            body("guard-1", [10.0, 0.0, 0.0], "humanoid"),
+            body("neri", [0.0, 0.0, 0.0], "humanoid"),
+        ];
+        bodies[1 - unseen]["metadata"]["player"]["side"] = json!("enemy");
+        bodies[2]["metadata"]["player"]["side"] = json!("party");
+        bodies[unseen]["metadata"].as_object_mut().unwrap().remove("player");
+        let mut rolls = vec![d6(2); 8];
+        rolls.push(d20(2));
+        Fight {
+            id: format!("baleful-command-{unseen}"),
+            prepared: vec![
+                creature(
+                    "wolf-1",
+                    "Silk",
+                    json!({"stat_block": "Rakshasa", "creature_type": "fiend", "initiative_modifier": 9}),
+                ),
+                creature("guard-1", "Door Guard", json!({"creature_type": "humanoid"})),
+            ],
+            second: "guard-1",
+            bodies,
+            turn: vec![uses("wolf-1", "Baleful Command", json!({}))],
+            rolls,
+        }
+        .play(
+            json!([
+                committed(3),
+                holds("neri", "hp", json!(24)),
+                holds("guard-1", "hp", json!(40)),
+                holds("guard-1", "conditions", json!([]))
+            ]),
+            |directory| {
+                let cards = cards(directory);
+                let command = cards.iter().find(|card| card["title"] == "Baleful Command").unwrap();
+                assert!(beside(command, "Neri Vale").is_some(), "{command}");
+                assert_eq!(beside(command, "Door Guard"), None);
+            },
+        );
+    }
+}
+
+/// A mephit that dies leaves word for the Game Master that its Death Burst comes now, and the burst takes
+/// the word away. Nothing the player reads tells of it before, least of all for one never seen.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_death_reminds_the_game_master_of_the_burst() {
+    let word =
+        "Death Burst happens when this creature dies. Carry it out now with resolve_srd_creature_effect, \
+                and narrate it only then.";
+    for (id, seen, bursts) in
+        [("mephit-dies", true, false), ("mephit-dies-unseen", false, false), ("mephit-has-burst", true, true)]
+    {
+        let mut bodies = wolf_and_bard();
+        if !seen {
+            bodies[0]["metadata"].as_object_mut().unwrap().remove("player");
+        }
+        let mut turn = vec![tool(
+            "resolve_srd_creature_effect",
+            json!({
+            "entry": "Falling Rock", "targets": ["wolf-1"], "effect": [{
+                "cost": "none", "save_ability": "dexterity", "save_dc": 30,
+                "damage": [{"dice": "4d6", "damage_type": "force"}]}]}),
+        )];
+        let mut rolls = vec![d6(6), d6(6), d6(6), d6(6), d20(2)];
+        if bursts {
+            turn.push(uses("wolf-1", "Death Burst", json!({})));
+            rolls.extend([d4(2), d4(2), d20(2)]);
+        }
+        Fight {
+            id: id.into(),
+            prepared: vec![creature(
+                "wolf-1",
+                "Hot Wisp",
+                json!({"stat_block": "Steam Mephit", "hit_points": 20}),
+            )],
+            second: "neri",
+            bodies,
+            turn,
+            rolls,
+        }
+        .play(
+            json!([
+                committed(2),
+                holds("wolf-1", "is_alive", json!(false)),
+                holds("wolf-1", "due_at_death", if bursts { J::Null } else { json!(word) }),
+                holds("neri", "hp", json!(if bursts { 36 } else { 40 }))
+            ]),
+            |directory| {
+                // The Initiative card names everyone in the fight.
+                let mut shown = cards(directory);
+                shown.retain(|card| card["title"] != "Initiative");
+                let shown = serde_json::to_string(&shown).unwrap();
+                assert_eq!(shown.contains("Death Burst"), bursts, "{shown}");
+                assert_eq!(shown.contains("Hot Wisp"), seen, "{shown}");
+            },
+        );
+    }
+}
+
+/// The Game Master hears what the rules leave out: a creature's entries when it is prepared, and the part
+/// of an entry when that entry has just acted, in one step or two. A miss leaves nothing out.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_game_master_hears_what_the_rules_leave_out() {
+    Fight {
+        id: "spider-left-out".into(),
+        prepared: vec![creature("wolf-1", "Spinner", json!({"stat_block": "Giant Spider"}))],
+        second: "neri",
+        bodies: wolf_and_bard(),
+        turn: vec![],
+        rolls: vec![],
+    }
+    .play(json!([committed(0)]), |directory| {
+        assert_eq!(
+            heard_of(directory, "stat block"),
+            ["The rules can't carry out these entries of its stat block yet: Web Walker, Web. Choose another of \
+              its actions and don't narrate their effects."]
+        );
+    });
+    let ram = json!({"attack_name": "Ram", "attack_modifier": 2, "damage_expression": "fixed-1",
+                     "damage_modifier": 0, "damage_type": "bludgeoning"});
+    let complete = tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"}));
+    for (id, turn, roll, hp, times) in [
+        ("goat-rams", vec![wolf_attacks(ram.clone())], 15, 39, 1),
+        ("goat-rams-in-two-steps", vec![wolf_bites(ram.clone()), complete], 15, 39, 1),
+        ("goat-misses", vec![wolf_attacks(ram.clone())], 2, 40, 0),
+    ] {
+        Fight {
+            id: id.into(),
+            prepared: vec![creature("wolf-1", "Bramble", json!({"stat_block": "Goat"}))],
+            second: "neri",
+            bodies: wolf_and_bard(),
+            turn,
+            rolls: vec![d20(roll)],
+        }
+        .play(json!([committed(2), holds("neri", "hp", json!(hp))]), |directory| {
+            let line =
+                "The rules carried out only a part of Ram. Don't narrate what they left out: \"or 2 (1d4) \
+                        Bludgeoning damage if the goat moved 20+ feet straight toward the target immediately \
+                        before the hit\"";
+            assert_eq!(heard_of(directory, "left out"), vec![line; times]);
+        });
+    }
+    Fight {
+        id: "ravens-left-out".into(),
+        prepared: vec![creature("wolf-1", "The Flock", json!({"stat_block": "Swarm of Ravens"}))],
+        second: "neri",
+        bodies: wolf_and_bard(),
+        turn: vec![uses("wolf-1", "Cacophony", json!({"targets": ["neri"]}))],
+        rolls: vec![d20(2)],
+    }
+    .play(json!([committed(2), holds("neri", "conditions", json!(["deafened"]))]), |directory| {
+        assert_eq!(heard_of(directory, "left out").len(), 1);
+    });
 }
 
 /// An entry the rules can't carry out is refused, and so is one the stat block doesn't have.
@@ -915,7 +1372,7 @@ fn damage_ends_the_fear_of_a_nalfeshnee() {
         json!([
             committed(2),
             committed(3),
-            holds("neri", "hp", json!(26)),
+            holds("neri", "hp", json!(23)),
             holds("neri", "conditions", json!([]))
         ]),
         |_| {},

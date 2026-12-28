@@ -1,6 +1,6 @@
 {
   "package_id": "sylvia.srd-lite.bg3",
   "version": "0.3.41",
-  "archive_sha256": "4d8c1b590695d776b2819515358aacb9178d1690a2d60976c68916779ec05254",
-  "runtime_sha256": "315bdaac45bf19a3a91bd0ecb0462a0a47c5b9d34d793f3ac97e9e0072caf751"
+  "archive_sha256": "aeeb445c1db49dd925c67b8049070f4ed081518f0ac4c0b457442001e7c6b8ab",
+  "runtime_sha256": "5182966aaa1e26cf9741e47a933d82c847b0e1035e368e59bcd9254f4b13f61c"
 }

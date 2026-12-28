@@ -843,4 +843,10 @@ fn a_use_stands_in_for_an_older_control_beside_the_ones_for_each_feature() {
     let found = named("climb", &alone);
     let found: Vec<_> = found.into_iter().filter(|finding| finding.path.as_deref() == Some(at)).collect();
     only(&found, USE_INVALID, at, &["'climb'", "none for each feature"]);
+    // One nobody is chosen for stays beside the feature's own.
+    let climb = SOURCE.find("  - id: climb\n").unwrap();
+    let nobodys = SOURCE[climb..].replacen("courier: actor", "courier: party", 1);
+    let found = named("climb", &format!("{}{nobodys}", &SOURCE[..climb]));
+    let found: Vec<_> = found.into_iter().filter(|finding| finding.path.as_deref() == Some(at)).collect();
+    only(&found, USE_INVALID, at, &["'climb'", "isn't used for a character"]);
 }
