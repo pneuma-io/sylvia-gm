@@ -7,6 +7,7 @@
 use super::actions::ActionError;
 use crate::bundled_starter_characters::starter_file_prefixes;
 use crate::campaign_library_selection::character_state_reference;
+use serde_json::Number;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{CampaignState, Participant};
@@ -109,12 +110,21 @@ impl Origins {
     }
 }
 
+/// The namespace and dotted key the Ruleset keeps its characters' entities at.
+pub(super) type EntitiesAt = Option<(String, Vec<String>)>;
+
+pub(super) fn entities_at(store: &AuthorityStore, manifest: &PackageManifest) -> Outcome<EntitiesAt> {
+    let (id, version, sha256) = manifest.identity();
+    let reference = character_state_reference(store, id, version, sha256)?;
+    let text = |key: &str| Some(reference.as_ref()?.get(key)?.as_str()?.to_owned());
+    Ok(text("namespace").zip(text("key").map(|key| field_path(&key))))
+}
+
 /// A campaign's saved values while its corrections are worked out.
 struct Records {
     sheets: BTreeMap<String, Json>,
     state: JsonMap,
-    /// The namespace and dotted key the Ruleset keeps its characters' entities at.
-    entities: Option<(String, Vec<String>)>,
+    entities: EntitiesAt,
 }
 
 impl Records {
@@ -148,6 +158,31 @@ impl Records {
     fn held(&self, participant_id: &str, place: Place, field: &str) -> Option<&Json> {
         let (record, path) = self.locate(participant_id, place, field)?;
         value_at(self.record(&record)?, &path)
+    }
+
+    /// What `add` changes in one member's `field`: a missing or null value is 0, and what it is kept in
+    /// is made with it. `None` for a member without the record, or with something else there.
+    fn added(
+        &self,
+        participant_id: &str,
+        place: Place,
+        field: &str,
+        add: &Number,
+    ) -> Option<ValueCorrection> {
+        let (record, path) = self.locate(participant_id, place, field)?;
+        let kept = self.record(&record)?;
+        let own = path.len() - field_path(field).len();
+        let missing = (own + 1..=path.len())
+            .find(|end| value_at(kept, &path[..*end]).is_none_or(Json::is_null))
+            .unwrap_or(path.len());
+        value_at(kept, &path[..missing - 1])?.as_object()?;
+        let was = value_at(kept, &path[..missing]).cloned();
+        let now = with_added(value_at(kept, &path), add)?;
+        let now = path[missing..]
+            .iter()
+            .rev()
+            .fold(now, |inner, name| Json::Object(JsonMap::from_iter([(name.clone(), inner)])));
+        Some(ValueCorrection { record, path: path[..missing].to_vec(), was, now: Some(now) })
     }
 
     /// Whether one member holds everything `value`'s `while` asks for.
@@ -207,9 +242,6 @@ pub(super) fn correct_party(
         return Ok(corrected);
     }
     let origins = Origins::read(store, &campaign.campaign_id);
-    let (id, version, sha256) = prior.identity();
-    let reference = character_state_reference(store, id, version, sha256)?;
-    let text = |key: &str| Some(reference.as_ref()?.get(key)?.as_str()?.to_owned());
     let mut records = Records {
         sheets: campaign
             .participants
@@ -217,7 +249,7 @@ pub(super) fn correct_party(
             .map(|member| (member.participant_id().to_owned(), Json::Object(member.data().clone())))
             .collect(),
         state: campaign.state.clone(),
-        entities: text("namespace").zip(text("key").map(|key| field_path(&key))),
+        entities: entities_at(store, prior)?,
     };
     // What was already wrong with the saved state isn't a correction's doing.
     let known = fits.state(&records.state)?;
@@ -268,6 +300,37 @@ enum Decision {
     Change(Vec<ValueCorrection>),
 }
 
+/// Put `change` with `changes`. Two values added to one thing that wasn't there make it together.
+fn put_added(changes: &mut Vec<ValueCorrection>, change: ValueCorrection) {
+    let made = changes.iter_mut().find(|made| (&made.record, &made.path) == (&change.record, &change.path));
+    match made {
+        Some(made) => join(made.now.get_or_insert_default(), change.now.unwrap_or_default()),
+        None => changes.push(change),
+    }
+}
+
+fn join(into: &mut Json, more: Json) {
+    match (into, more) {
+        (Json::Object(into), Json::Object(more)) => {
+            for (name, value) in more {
+                join(into.entry(name).or_insert(Json::Null), value);
+            }
+        }
+        (into, more) => *into = more,
+    }
+}
+
+/// `held` with `add` more. `None` when `held` is something else than a number.
+fn with_added(held: Option<&Json>, add: &Number) -> Option<Json> {
+    let held = match held {
+        None | Some(Json::Null) => return Some(Json::Number(add.clone())),
+        Some(held) => held.as_number()?,
+    };
+    let whole = held.as_i64().zip(add.as_i64()).and_then(|(held, more)| held.checked_add(more));
+    let sum = whole.map(Number::from).or_else(|| Number::from_f64(held.as_f64()? + add.as_f64()?));
+    sum.map(Json::Number)
+}
+
 /// Every place the correction names and the member has must be as one of its values says, and all of
 /// them must hold the earlier value: then all of them change. Every place is read before any is
 /// written, so one place's new value is never another's earlier one.
@@ -279,21 +342,36 @@ fn decide(records: &Records, member_id: &str, correction: &CharacterCorrection) 
         if correction.values[..at].iter().any(|earlier| same(&earlier)) {
             continue;
         }
-        let Some(held) = records.held(member_id, value.place, &value.field) else {
+        let held = records.held(member_id, value.place, &value.field);
+        let holds =
+            correction.values[at..].iter().filter(same).find(|value| records.applies(member_id, value));
+        if let Some(add) = holds.and_then(|value| value.add.as_ref()) {
+            match records.added(member_id, value.place, &value.field, add) {
+                Some(change) => put_added(&mut changes, change),
+                None => return Decision::Leave(UNDESCRIBED),
+            }
+            continue;
+        }
+        if holds.is_some_and(|value| value.keep) {
+            continue;
+        }
+        let Some(held) = held else {
             if at == 0 {
                 return Decision::Leave(CHANGED_SINCE);
             }
             continue;
         };
-        let holds =
-            correction.values[at..].iter().filter(same).find(|value| records.applies(member_id, value));
         match holds {
-            Some(PlacedValue { keep: true, .. }) => {}
             Some(PlacedValue { was: Some(was), now: Some(now), .. }) if held == was => {
                 let Some((record, path)) = records.locate(member_id, value.place, &value.field) else {
                     continue;
                 };
-                changes.push(ValueCorrection { record, path, was: was.clone(), now: now.clone() });
+                changes.push(ValueCorrection {
+                    record,
+                    path,
+                    was: Some(was.clone()),
+                    now: Some(now.clone()),
+                });
             }
             Some(PlacedValue { now, .. }) if Some(held) == now.as_ref() => right += 1,
             _ => return Decision::Leave(if at == 0 { CHANGED_SINCE } else { UNDESCRIBED }),

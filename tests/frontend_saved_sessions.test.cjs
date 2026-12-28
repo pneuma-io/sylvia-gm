@@ -2599,6 +2599,25 @@ test('chat appears while game controls load, then panels load once and input bec
   assert.equal(h.node('send-btn').disabled, false);
 });
 
+test("a newer panel read that overtakes the opening's own is no failure, and the message box opens", async () => {
+  const h = harness();
+  configureGM(h);
+  const reads = [];
+  h.state.bridge.campaign_panels = () => { reads.push(deferred()); return reads.at(-1).promise; };
+  const projection = { campaign_id: 'campaign', ruleset_id: 'test', revision: 1, surfaces: [] };
+  const opening = h.openCampaign('campaign', 'gm');
+  await h.flush();
+  const newer = h.window.SylviaGamePanels.renderRulesetPanels('campaign', true);
+  await h.flush();
+  assert.equal(reads.length, 2);
+  reads[1].resolve(projection);
+  reads[0].resolve(projection);
+  assert.equal(await newer, true);
+  await opening;
+  assert.doesNotMatch(h.node('campaign-loading-status').innerHTML, /could not be loaded/);
+  assert.equal(h.node('send-btn').disabled, false);
+});
+
 test('leaving while snapshot loads skips its remaining panel work and preserves the new selection', async () => {
   const h = harness();
   configureGM(h);

@@ -54,9 +54,9 @@
 //! `elsewhere`, said the same way, is a character of the party who isn't in the fight.
 //! What is done `before_the_fight` is written as a step's `do` is.
 //!
-//! The game asks for a creature's action as long as its turn is open, so a step that ends on one ends
-//! as when the player stops the session. What its turn's start showed is read from the saved campaign:
-//! `saved.begin_combat_turn.1.card.details.0.value` is on the card of the second turn begun.
+//! The game asks for a creature's or a companion's action as long as its turn is open, so a step that
+//! ends on one ends as when the player stops the session. What its turn's start showed is read from the
+//! saved campaign: `saved.begin_combat_turn.1.card.details.0.value` is on the card of the second turn begun.
 //!
 //! What every caster's class has alike is in `plays/every_class.json`: a play for each case by the
 //! last part of its id, for the classes it names, with what differs (`"$cast"`) filled in from the
@@ -760,7 +760,7 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
             None if one["asks"] == json!(true) => {
                 json!({"kind": "gm_turn", "message": "I do it.", "replies": replies, "expect": expect})
             }
-            None if fighting && turn != 0 && (turn > 1 || ally.is_none()) => {
+            None if fighting && gms_turn(turn, hero, ally) => {
                 json!({"kind": "gm_turn", "message": "I do it.", "replies": replies, "expect": expect,
                        "stopped": true})
             }
@@ -807,6 +807,17 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
         let played = serde_json::to_string_pretty(&result).unwrap();
         format!("{id}: {}\n{}\n{played}", case["situation"], against.join("\n"))
     }))
+}
+
+/// Whether the turn is of somebody the Game Master plays: not the hero's nor their ally's, unless they
+/// are a companion.
+fn gms_turn(turn: usize, hero: &J, ally: Option<&J>) -> bool {
+    let of = match turn {
+        0 => Some(hero),
+        1 => ally,
+        _ => None,
+    };
+    of.is_none_or(|of| of["data"]["party_role"] == "companion")
 }
 
 /// What a creature of a play is called: its id and its name.

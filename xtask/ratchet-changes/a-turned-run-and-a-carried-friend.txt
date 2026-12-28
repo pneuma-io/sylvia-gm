@@ -1,0 +1,2 @@
+# Seven scenarios of a friend a Monk carries on the Combat map with Step of the Wind, with the ruleset's own names.
+ruleset-names crates/sylvia-owner +21
