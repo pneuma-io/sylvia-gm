@@ -407,9 +407,8 @@ fn sleep_resolves_with_the_ready_party_on_the_map() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A spell's range to a point counts squares too. The bard casts Sleep at a point 12
-/// squares away diagonally: 60 ft on the grid, Sleep's range, where the straight line (84.9 ft)
-/// refused it.
+/// A spell's range to a point runs from the caster's circle. The bard casts Sleep across the ruler's
+/// lines at a point 60 ft away, Sleep's range.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn sleep_reaches_a_point_at_its_range_diagonally() {
@@ -430,12 +429,12 @@ fn sleep_reaches_a_point_at_its_range_diagonally() {
                     "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
                     "second_surprised": false, "tie_winner": "first",
                     "combat_scenes": [field(vec![body("neri", [-30.0, -30.0, 0.0], "humanoid"),
-                                                 body("wolf-1", [30.0, 25.0, 0.0], "beast")])]})),
+                                                 body("wolf-1", [7.5, 15.0, 0.0], "beast")])]})),
                 tool("begin_srd_spell_action", json!({
                     "spell": "sleep", "caster": "neri", "caster_state": "neri",
                     "slot_resource": "spell_slot_1", "verbal_component_available": true,
                     "somatic_component_available": true, "material_component_available": true, "material_item_ids": ["lute"],
-                    "spell_arguments": {"environment_origin": [30, 30, 0]}})),
+                    "spell_arguments": {"environment_origin": [7.5, 20, 0]}})),
                 tool("complete_srd_pending_action", json!({"pending_action_id": "action-1"})),
                 tool("end_combat_encounter", json!({"end_reason": "fighting_stopped"})),
                 {"kind": "narration", "text": "Sleep drifts over the wolf."}
@@ -19881,7 +19880,7 @@ fn the_page_is_sent(directory: &Path, tool: &str) -> Vec<String> {
         if let Some(result) = item.safe_payload.get_mut("result").and_then(J::as_object_mut) {
             result.remove("spatial_evidence");
         }
-        J::Object(item.safe_payload).to_string()
+        sylvia_commands::owner_json::json_value(&J::Object(item.safe_payload)).unwrap().to_string()
     });
     sent.filter(|item| item.contains(tool)).collect()
 }
@@ -23429,4 +23428,204 @@ fn a_turn_the_rules_refuse_to_begin_leaves_every_message_answered() {
         ],
         0,
     );
+}
+
+/// Each area that acts at once hits the wolf when it touches the wolf's circle, however much narrower the
+/// wolf is drawn, and leaves it alone a fifth of a foot further off. Bram stands in the middle of each.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_area_catches_a_creature_whose_circle_it_touches() {
+    let at = |x: f64| json!({"aim_point": [x, 0, 0]});
+    let east = json!({"orientation": [1, 0]});
+    // The spell, its slot and aim, its damage, what a failed save leaves of 11 hit points, and the wolf's
+    // place inside and outside. The wolf's circle is 2.5 ft: Fireball's 20 ft from 25 end at 45.
+    let areas = [
+        (
+            "fireball",
+            "cast-point",
+            "spell_slot_3",
+            at(25.0),
+            rolled(6, &[1; 8]),
+            3,
+            [[47.4, 0.0, 0.0], [47.6, 0.0, 0.0]],
+        ),
+        (
+            "flame_strike",
+            "cast-point",
+            "spell_slot_5",
+            at(30.0),
+            rolled(6, &[1; 10]),
+            1,
+            [[42.4, 0.0, 0.0], [42.6, 0.0, 0.0]],
+        ),
+        (
+            "burning_hands",
+            "cast-direction",
+            "spell_slot_1",
+            east.clone(),
+            rolled(6, &[1; 3]),
+            8,
+            [[10.0, 7.4, 0.0], [10.0, 7.9, 0.0]],
+        ),
+        (
+            "lightning_bolt",
+            "cast-direction",
+            "spell_slot_3",
+            east,
+            rolled(6, &[1; 8]),
+            3,
+            [[30.0, 4.9, 0.0], [30.0, 5.1, 0.0]],
+        ),
+    ];
+    for (spell, action, slot, aim, damage, left, places) in areas {
+        for (caught, place) in [true, false].into_iter().zip(places) {
+            // Bram fails with a 1; the wolf, when it is asked, too.
+            let saves = if caught { rolled(20, &[1, 1]) } else { rolled(20, &[1]) };
+            let bram = if action == "cast-point" { aim["aim_point"][0].as_f64().unwrap() } else { 8.0 };
+            NeriCast { wolf_at: place, ..NeriCast::new(spell, action, slot, aim.clone()) }
+                .with_bram([bram, 0.0, 0.0])
+                .dice([damage.clone(), saves].concat())
+                .passes(
+                    &format!("area-touches-{spell}-{caught}"),
+                    json!([wolf_hp_is(if caught { left } else { 11 })]),
+                );
+        }
+    }
+}
+
+/// Mass Cure Wounds reaches a chosen creature whose circle its sphere touches: 32.4 ft from the centre. At
+/// 32.6 ft it is refused.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn mass_cure_wounds_reaches_a_creature_whose_circle_it_touches() {
+    let cures = |x: f64| {
+        let (_, mut oren) = rift_member(2, "oren", Some("companion"));
+        oren["hp"] = json!(1);
+        NeriCast::new("mass_cure_wounds", "cast-group", "spell_slot_5", json!({"targets": ["bram", "oren"]}))
+            .with("bram", [10.0, 5.0, 0.0], bram_wounded())
+            .with("oren", [x, 5.0, 0.0], oren)
+    };
+    cures(42.4)
+        .dice(rolled(8, &[1; 5]))
+        .passes("mass-cure-touches", json!([entity_is("oren", &["hp"], json!(7))]));
+    cures(42.6).is_refused_by_the_rules("mass-cure-short");
+}
+
+/// The range of an area's point is a straight line from the caster's circle: 60 ft for Sleep.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn an_area_is_placed_within_its_range_in_a_straight_line() {
+    for (name, point, allowed) in [("in", [37.5, 50.0, 0.0], true), ("out", [37.6, 50.1, 0.0], false)] {
+        let calls =
+            vec![neri_casts("sleep", "spell_slot_1", json!({"environment_origin": point})), ends_the_fight()];
+        let expect = if allowed {
+            json!([committed(0)])
+        } else {
+            json!([refused(0, "The actual area point is beyond this spell's range.")])
+        };
+        let (bard, state) = rift_member(0, "neri", None);
+        let result = play(json!({
+            "id": format!("area-range-{name}"), "description": "Sleep at the end of its range.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [bard], "rolls": rolled(20, &[15, 5]),
+            "steps": [
+                step("I face the wolf.", vec![wolf(), tool("start_combat_encounter_entities", json!({
+                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                    "second_surprised": false, "tie_winner": "first",
+                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                                 body("wolf-1", [-30.0, 0.0, 0.0], "beast")])]}))], json!([])),
+                step("I put them to sleep.", calls, expect)
+            ]
+        }));
+        assert!(passed(&result), "{name}: {}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// Fireball into eighteen wolves: every one of them is measured, and the thirteen it touches are hit.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_fireball_into_a_crowd_hits_those_it_touches() {
+    let (bard, bard_state) = NeriCast::new("fireball", "cast-point", "spell_slot_3", json!({})).caster(None);
+    let (mut gather, mut names) = (Vec::new(), vec!["neri".to_owned()]);
+    let mut bodies = vec![body("neri", [-20.0, 0.0, 0.0], "humanoid")];
+    // Six rows of three, 5 ft apart. The fire ends 20 ft from its middle, at 48: it touches four rows, and of
+    // the fifth, 22 ft away, only the wolf in the middle.
+    for index in 0..18usize {
+        let name = format!("wolf-{}", index + 1);
+        let mut prepared = wolf();
+        prepared["arguments"]["creature_id"] = json!(name);
+        gather.push(prepared);
+        let at = [30.0 + (index / 3) as f64 * 5.0, (index % 3) as f64 * 5.0 - 5.0, 0.0];
+        bodies.push(body(&name, at, "beast"));
+        names.push(name);
+    }
+    names.truncate(16);
+    let mut initiative = vec![20];
+    initiative.resize(names.len(), 2);
+    let dice = [rolled(20, &initiative), rolled(6, &[1; 8]), rolled(20, &[1; 13])].concat();
+    let hp = |wolf: usize, hp: i64| holds(&format!("wolf-{wolf}"), "hp", json!(hp));
+    let result = play(json!({
+        "id": "fireball-into-a-crowd", "description": "A pack in rows.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": dice,
+        "steps": [
+            step("They gather.", gather, json!([])),
+            step("I burn them.", vec![
+                tool("start_group_combat_encounter", json!({"combatants": names, "combat_scenes": [field(bodies)]})),
+                neri_casts("fireball", "spell_slot_3", json!({"environment_origin": [28, 0, 0],
+                    "material_item_ids": ["component_pouch"]})),
+                ends_the_fight()
+            ], json!([committed(0), committed(1), hp(1, 3), hp(12, 3), hp(13, 11), hp(14, 3), hp(18, 11)]))
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A wolf that hid is caught by its circle's edge, or stands out of the fire. The player is told the same
+/// both times, and never of a wolf.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_hidden_creature_at_an_areas_edge_is_not_given_away() {
+    let mut cards = Vec::new();
+    for (name, x, hp) in [("caught", 47.4, 3), ("missed", 47.6, 11)] {
+        let (bard, bard_state) =
+            NeriCast::new("fireball", "cast-point", "spell_slot_3", json!({})).caster(None);
+        let hides = wolf_takes(
+            "hide_srd_action",
+            json!({"heavily_obscured": true, "cover": "none", "outside_enemy_line_of_sight": true,
+                   "enemy_within_5_feet": false, "circumstantial_modifier": 0, "advantage": false,
+                   "disadvantage": false}),
+        );
+        let start = json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+            "second_surprised": false, "tie_winner": "first",
+            "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                         body("wolf-1", [x, 0.0, 0.0], "beast")])]});
+        let saves = if hp == 3 { rolled(20, &[1]) } else { vec![] };
+        let result = play_then(
+            json!({
+                "id": format!("hidden-at-the-edge-{name}"), "description": "Fire near a hidden wolf.", "covers": [],
+                "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+                "participants": [bard],
+                "rolls": ([rolled(20, &[15, 5, 18]), rolled(6, &[1; 8]), saves].concat()),
+                "steps": [step("Where did it go?", vec![
+                    wolf(), tool("start_combat_encounter_entities", start), ends_the_turn(), hides, ends_the_turn(),
+                    neri_casts("fireball", "spell_slot_3", json!({"environment_origin": [25, 0, 0],
+                        "material_item_ids": ["component_pouch"]})),
+                    ends_the_fight()
+                ], json!([committed(5), wolf_hp_is(hp)]))]
+            }),
+            |directory| {
+                let sent = the_page_is_sent(directory, "cast_spell");
+                assert_eq!(sent.len(), 1, "{sent:?}");
+                // What the reply shows and tells.
+                let mut told: J = serde_json::from_str(&sent[0]).unwrap();
+                told["result"].as_object_mut().unwrap().remove("context").expect("the working values");
+                assert!(!told.to_string().to_lowercase().contains("wolf"), "{name}: {told}");
+                let result = saved_results(directory, &["cast_spell"]);
+                cards.push(result[0]["result"]["result_card"].clone());
+            },
+        );
+        assert!(passed(&result), "{name}: {}", serde_json::to_string_pretty(&result).unwrap());
+    }
+    assert_eq!(cards.first(), cards.last(), "the card gives the wolf away");
 }

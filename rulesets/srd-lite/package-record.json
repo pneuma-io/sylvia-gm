@@ -19976,7 +19976,7 @@
           },
           "origin_distance": {
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "origin_has_clear_path": {
@@ -25667,7 +25667,7 @@
           },
           "origin_distance": {
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "origin_has_clear_path": {
@@ -31530,7 +31530,7 @@
           },
           "origin_distance": {
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "origin_has_clear_path": {
@@ -36638,7 +36638,7 @@
           },
           "origin_distance": {
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "origin_has_clear_path": {
@@ -41667,7 +41667,7 @@
           },
           "origin_distance": {
             "minimum": 0,
-            "type": "integer",
+            "type": "number",
             "x-sylvia-gm-role": "ruling"
           },
           "origin_has_clear_path": {

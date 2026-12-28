@@ -1,0 +1,2 @@
+# Plays of the areas that act at once, on SRD Lite's own spells, wolves and saved fight.
+ruleset-names crates/sylvia-owner +40

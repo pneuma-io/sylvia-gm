@@ -682,7 +682,7 @@ fn a_breath_burns_a_cone_and_never_tells_of_a_hidden_creature_in_it() {
                     .contains(&&json!("resolve_srd_creature_effect"))
                 {
                     records += 1;
-                    let page = sent.to_string();
+                    let page = sylvia_commands::owner_json::json_value(sent).unwrap().to_string();
                     assert!(!page.to_lowercase().contains("lurker"), "{page}");
                 }
             }
