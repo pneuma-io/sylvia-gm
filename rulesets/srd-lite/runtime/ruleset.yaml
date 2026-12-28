@@ -12373,10 +12373,15 @@ definitions:
   # One with `beside` may join another on the same spell. It costs nothing until it has something to do.
   srd_spell_options:
     quickened_spell: {name: Quickened Spell, points: 2}
+    distant_spell: {name: Distant Spell, points: 1}
+    extended_spell: {name: Extended Spell, points: 1}
     subtle_spell: {name: Subtle Spell, points: 1}
+    twinned_spell: {name: Twinned Spell, points: 1}
     empowered_spell: {name: Empowered Spell, points: 1, beside: true}
     seeking_spell: {name: Seeking Spell, points: 1, beside: true}
   srd_subtle_components: [verbal, somatic]
+  # 24 hours.
+  srd_longest_extended_rounds: 14400
   srd_advancement_subclass_features:
     berserker:
     - level: 3
@@ -20573,7 +20578,7 @@ definitions:
     hunters_prey: [colossus_slayer, horde_breaker]
     defensive_tactics: []
     elemental_affinity: []
-    metamagic: [empowered_spell, quickened_spell, seeking_spell, subtle_spell]
+    metamagic: [distant_spell, empowered_spell, extended_spell, quickened_spell, seeking_spell, subtle_spell, twinned_spell]
     weapon_mastery: [cleave, graze, push, sap, slow, topple, vex]
     class_option_sets: [wild_shape_forms]
   # The forms a class feature gives, by the name their record in `transformation_sources` has. Whoever takes one
@@ -52745,6 +52750,8 @@ state_kinds:
       spell_beside_turn: {type: [integer, 'null']}
       spell_option_cast: {type: [string, 'null']}
       spell_option_notes: {type: [array, 'null'], items: {type: object}}
+      # When the Concentration spell that was cast to last longer ends. Its saves have Advantage.
+      spell_extended_until: {type: [number, 'null']}
       spell_slot_cast_this_turn: {type: boolean}
       spell_slot_turn_sequence: {}
       spell_slow: {}
@@ -54243,6 +54250,78 @@ character_features:
           params:
             caster_state: '{_actor_state_id}'
             option: seeking_spell
+          export_context:
+            _spell_option_said: _spell_option_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _spell_option_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    distant_spell:
+      label: Distant Spell
+      text: For 1 Sorcery Point, your next spell reaches twice as far. One with a range of Touch reaches 30 feet. Press it
+        again to take it back.
+      held_by: {option: distant_spell}
+      use:
+        needs:
+        - condition: (actor_state.spell_option_ready == 'distant_spell' and actor_state.spell_option_turn == actor_state.turns_started) or actor_state.resources.sorcery_point >= definitions.srd_spell_options.distant_spell.points
+          reason: This takes 1 Sorcery Point.
+        steps:
+        - call: ready_srd_spell_option
+          params:
+            caster_state: '{_actor_state_id}'
+            option: distant_spell
+          export_context:
+            _spell_option_said: _spell_option_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _spell_option_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    extended_spell:
+      label: Extended Spell
+      text: For 1 Sorcery Point, your next spell that lasts 1 minute or longer lasts twice as long, up to 24 hours. You have
+        Advantage on saves to keep Concentration on it. Press it again to take it back.
+      held_by: {option: extended_spell}
+      use:
+        needs:
+        - condition: (actor_state.spell_option_ready == 'extended_spell' and actor_state.spell_option_turn == actor_state.turns_started) or actor_state.resources.sorcery_point >= definitions.srd_spell_options.extended_spell.points
+          reason: This takes 1 Sorcery Point.
+        steps:
+        - call: ready_srd_spell_option
+          params:
+            caster_state: '{_actor_state_id}'
+            option: extended_spell
+          export_context:
+            _spell_option_said: _spell_option_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _spell_option_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    twinned_spell:
+      label: Twinned Spell
+      text: For 1 Sorcery Point, your next spell counts as one level higher, if a higher slot would add a creature to it. Press
+        it again to take it back.
+      held_by: {option: twinned_spell}
+      use:
+        needs:
+        - condition: (actor_state.spell_option_ready == 'twinned_spell' and actor_state.spell_option_turn == actor_state.turns_started) or actor_state.resources.sorcery_point >= definitions.srd_spell_options.twinned_spell.points
+          reason: This takes 1 Sorcery Point.
+        steps:
+        - call: ready_srd_spell_option
+          params:
+            caster_state: '{_actor_state_id}'
+            option: twinned_spell
           export_context:
             _spell_option_said: _spell_option_said
         - list_push:
@@ -101009,6 +101088,9 @@ tools:
       - empowered_spell
       - seeking_spell
       - subtle_spell
+      - distant_spell
+      - extended_spell
+      - twinned_spell
       - sorcerous_restoration
       - wild_shape
       - leave_wild_shape
@@ -101207,6 +101289,9 @@ tools:
       enum_values:
       - quickened_spell
       - subtle_spell
+      - distant_spell
+      - extended_spell
+      - twinned_spell
       - empowered_spell
       - seeking_spell
   count_srd_level_spell:
@@ -101240,7 +101325,7 @@ tools:
     - set:
         field: _spell_option_patch
         value: null
-    - condition: casting_time != 'reaction'
+    - condition: record.casting_time != 'reaction'
       on_true:
       - set:
           field: caster_state.spell_option_cast
@@ -101254,12 +101339,12 @@ tools:
         field: _spell_option
         value: caster_state.spell_option_ready
       condition: caster_state.spell_option_ready != null and caster_state.spell_option_turn == caster_state.turns_started
-        and casting_time != 'reaction' and (combat.encounter_active != true or (combat.turn_active == true and combat.active_actor
-        == _caster_state_id and (casting_time == 'action' or casting_time == 'bonus_action')))
+        and record.casting_time != 'reaction' and (combat.encounter_active != true or (combat.turn_active == true and combat.active_actor
+        == _caster_state_id and (record.casting_time == 'action' or record.casting_time == 'bonus_action')))
     - condition: _spell_option == 'quickened_spell'
       on_true:
       - require:
-          condition: casting_time == 'action'
+          condition: record.casting_time == 'action'
           error: Quickened Spell is ready, but this spell isn't cast with an action. Use the feature again to take it
             back.
       - require:
@@ -101269,10 +101354,30 @@ tools:
           field: _spell_option_patch
           value:
             casting_time: "'bonus_action'"
+    - condition: _spell_option == 'distant_spell'
+      on_true:
+      - require:
+          condition: definitions.spell_casting[spell].range != 'Self'
+          error: Distant Spell is ready, but this spell's range is Self. Use the feature again to take it back.
+    - condition: _spell_option == 'extended_spell'
+      on_true:
+      - require:
+          condition: max(value_or(record.duration_rounds, 0), value_or(record.effect_rounds, 0), value_or(record.wonder_rounds,
+            0)) >= 10
+          error: Extended Spell is ready, but this spell lasts less than 1 minute. Use the feature again to take it back.
+    - condition: _spell_option == 'twinned_spell'
+      on_true:
+      - require:
+          condition: value_or(record.targets_per_slot_level, 0) > 0
+          error: Twinned Spell is ready, but a higher slot doesn't add a creature to this spell. Use the feature again to take
+            it back.
+      - require:
+          condition: slot_resource != 'spell_slot_9'
+          error: Twinned Spell can't raise a level 9 slot. Use the feature again to take it back, or choose a lower slot.
     - call: count_srd_level_spell
       params:
         caster_state: '{_caster_state_id}'
-        spell_level: '{spell_level}'
+        spell_level: '{record.base_level}'
     - condition: _spell_option != null
       on_true:
       - set:
@@ -101282,6 +101387,9 @@ tools:
       - set:
           field: _spell_option_cost
           value: definitions.srd_spell_options[_spell_option].points
+      - require:
+          condition: caster_state.resources.sorcery_point >= _spell_option_cost
+          error: There aren't enough Sorcery Points for the option you made ready. Use the feature again to take it back.
       - call: spend_srd_resource
         params:
           target: '{_caster_state_id}'
@@ -101301,10 +101409,75 @@ tools:
       visible_to_player: false
     parameters:
     - param_caster_state_5310b8b23a525eea
-    - name: casting_time
+    - name: spell
       type: string
-    - name: spell_level
-      type: integer
+    - name: record
+      type: object
+      from_state: state.spatial_scene
+    - name: slot_resource
+      type: string
+      required: false
+  change_srd_spell_record:
+    description: What the option a spell of caster_state's is cast with makes of the spell's record, how far it reaches and how
+      long it lasts. A range of Touch stays in the record, and whoever measures it allows 30 feet. A Reaction's record
+      stays as it is. Exports _changed_record.
+    effects:
+    - set:
+        field: _changed_record
+        value: record
+    - condition: caster_state.spell_option_cast == 'distant_spell' and record.casting_time != 'reaction'
+      on_true:
+      - condition: record.range_feet != null and record.range_kind != 'touch'
+        on_true:
+        - set:
+            field: _record_change
+            value:
+              range_feet: record.range_feet * 2
+        - set:
+            field: _changed_record
+            value: merge(_changed_record, _record_change)
+      - condition: record.base_range_feet != null
+        on_true:
+        - set:
+            field: _record_change
+            value:
+              base_range_feet: record.base_range_feet * 2
+              upgrade_range_feet_1: record.upgrade_range_feet_1 * 2
+              upgrade_range_feet_2: record.upgrade_range_feet_2 * 2
+              upgrade_range_feet_3: record.upgrade_range_feet_3 * 2
+        - set:
+            field: _changed_record
+            value: merge(_changed_record, _record_change)
+    - condition: caster_state.spell_option_cast == 'extended_spell' and record.casting_time != 'reaction'
+      on_true:
+      - condition: value_or(record.duration_rounds, 0) >= 10
+        on_true:
+        - set:
+            field: _record_change
+            value:
+              duration_rounds: max(record.duration_rounds, min(definitions.srd_longest_extended_rounds, record.duration_rounds
+                * 2))
+        - set:
+            field: _changed_record
+            value: merge(_changed_record, _record_change)
+      - condition: value_or(record.effect_rounds, 0) >= 10
+        on_true:
+        - set:
+            field: _record_change
+            value:
+              effect_rounds: max(record.effect_rounds, min(definitions.srd_longest_extended_rounds, record.effect_rounds *
+                2))
+        - set:
+            field: _changed_record
+            value: merge(_changed_record, _record_change)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: record
+      type: object
+      from_state: state.spatial_scene
   end_srd_feature_condition:
     description: Ends one condition a class feature ends, whatever put it on the creature.
     effects:
@@ -106623,7 +106796,7 @@ tools:
           value: min(30, max(10, damage_taken // 2))
       - set:
           field: _concentration_save_advantage
-          value: false
+          value: caster_state.spell_extended_until != null and caster_state.spell_extended_until == caster_state.concentration_expires_tick
       - set:
           field: _concentration_options
           value: caster_state.class_options
@@ -111843,6 +112016,30 @@ tools:
         'bonus_action') and caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
     effects:
     - set:
+        field: _spell_option
+        value: null
+    - set:
+        field: _spell_option_patch
+        value: null
+    - condition: caster_state.resource_maxima != null and caster_state.resource_maxima.sorcery_point != null and caster_state.pending_srd_completion_id
+        == null and casting_mode != 'ritual'
+      on_true:
+      - set:
+          field: _option_spell
+          value: if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)
+      - set:
+          field: _option_record
+          value: definitions.spells[_option_spell]
+      - call: apply_srd_spell_option
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_option_spell}'
+          record: '{_option_record}'
+          slot_resource: '{slot_resource}'
+        export_context:
+          _spell_option: _spell_option
+          _spell_option_patch: _spell_option_patch
+    - set:
         field: lasting_state.lasting_tick
         value: 0
       condition: lasting_state.lasting_tick == null
@@ -111961,11 +112158,14 @@ tools:
           condition: target == null and (targets == null or len(targets) == 0) and (attack_targets ==
             null or len(attack_targets) == 0)
           error: Choose one Fire Bolt creature or actual object, without fabricated recipients.
+      - set:
+          field: _option_reach
+          value: if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
       - call: qualify_srd_lite_fire_bolt_object
         params:
           caster_state: '{_caster_state_id}'
           object_id: '{object_target_id}'
-          max_range_feet: 120
+          max_range_feet: '{_option_reach}'
           lasting_state: '{_lasting_state_id}'
           fire_bolt_object_facts: '{fire_bolt_object_facts}'
         export_context:
@@ -112447,6 +112647,8 @@ tools:
           spell: '{_allocation_spell}'
         export_context:
           _spell_more_feet: _spell_more_feet
+          _spell_reach_times: _spell_reach_times
+          _spell_touch_feet: _spell_touch_feet
       - condition: _spell_more_feet > 0
         on_true:
         - set:
@@ -112456,6 +112658,13 @@ tools:
         - set:
             field: _allocation_profile
             value: merge(_allocation_profile, _longer_range)
+      - call: change_srd_spell_record
+        params:
+          caster_state: '{_caster_state_id}'
+          record: '{_allocation_profile}'
+        export_context:
+          _allocation_profile: _changed_record
+        condition: caster_state.spell_option_cast != null
       - set:
           field: _allocation_recipients
           value: []
@@ -112711,15 +112920,16 @@ tools:
           spell: '{_multi_spell}'
         export_context:
           _spell_more_feet: _spell_more_feet
+          _spell_reach_times: _spell_reach_times
+          _spell_touch_feet: _spell_touch_feet
       - set:
           field: _multi_range
-          value: _multi_range + _spell_more_feet
-        condition: _spell_more_feet > 0
+          value: (_multi_range + _spell_more_feet) * _spell_reach_times
       - condition: _multi_profile.range_kind == 'touch'
         on_true:
         - set:
             field: _multi_range
-            value: 5
+            value: _spell_touch_feet
       - call: initialize_srd_lite_constants_e8cb0c8351d0
         export_context: '*'
       - for_each:
@@ -112732,6 +112942,7 @@ tools:
               target_state: '{_multi_recipient}'
               lasting_state: '{_lasting_state_id}'
               range_feet: '{_multi_range}'
+              touch_feet: '{_spell_touch_feet}'
             export_context:
               _multi_item_target_distance: _coord_fact_target_distance
               _multi_item_caster_can_see_target: _coord_fact_caster_can_see_target
@@ -112857,21 +113068,23 @@ tools:
           spell: '{_coord_spell}'
         export_context:
           _spell_more_feet: _spell_more_feet
+          _spell_reach_times: _spell_reach_times
+          _spell_touch_feet: _spell_touch_feet
       - set:
           field: _coord_range
-          value: _coord_range + _spell_more_feet
-        condition: _spell_more_feet > 0
+          value: (_coord_range + _spell_more_feet) * _spell_reach_times
       - condition: definitions.spells[_coord_spell].range_kind == 'touch'
         on_true:
         - set:
             field: _coord_range
-            value: 5
+            value: _spell_touch_feet
       - call: project_srd_lite_combat_recipient
         params:
           caster_state: '{_caster_state_id}'
           target_state: '{_flame_dispatch__target_id}'
           lasting_state: '{_lasting_state_id}'
           range_feet: '{_coord_range}'
+          touch_feet: '{_spell_touch_feet}'
         export_context:
           _coord_fact_target_distance: _coord_fact_target_distance
           _coord_fact_caster_can_see_target: _coord_fact_caster_can_see_target
@@ -113460,25 +113673,10 @@ tools:
         required: true
         exact_selector: false
       store_as: _spell_definition
-    - condition: caster_state.resource_maxima != null and caster_state.resource_maxima.sorcery_point != null
-      on_true:
-      - set:
-          field: _spell_option
-          value: null
-      - condition: caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
-        on_true:
-        - call: apply_srd_spell_option
-          params:
-            caster_state: '{_caster_state_id}'
-            casting_time: '{_spell_definition.casting_time}'
-            spell_level: '{_spell_definition.base_level}'
-          export_context:
-            _spell_option: _spell_option
-            _spell_option_patch: _spell_option_patch
-        - set:
-            field: _spell_definition
-            value: merge(_spell_definition, _spell_option_patch)
-          condition: _spell_option_patch != null
+    - set:
+        field: _spell_definition
+        value: merge(_spell_definition, _spell_option_patch)
+      condition: _spell_option_patch != null
     - condition: _ms == 'misty_step'
       on_true:
       - require:
@@ -113645,6 +113843,8 @@ tools:
           spell: '{_ms}'
         export_context:
           _spell_more_feet: _spell_more_feet
+          _spell_reach_times: _spell_reach_times
+          _spell_touch_feet: _spell_touch_feet
       - condition: _spell_more_feet > 0
         on_true:
         - set:
@@ -113654,6 +113854,13 @@ tools:
         - set:
             field: _spell_definition
             value: merge(_spell_definition, _longer_range)
+      - call: change_srd_spell_record
+        params:
+          caster_state: '{_caster_state_id}'
+          record: '{_spell_definition}'
+        export_context:
+          _spell_definition: _changed_record
+        condition: caster_state.spell_option_cast != null
       - set:
           field: _casting_profile
           value:
@@ -113731,6 +113938,13 @@ tools:
           - set:
               field: _special_recipient_profile
               value: definitions.spells[_ms]
+          - call: change_srd_spell_record
+            params:
+              caster_state: '{_caster_state_id}'
+              record: '{_special_recipient_profile}'
+            export_context:
+              _special_recipient_profile: _changed_record
+            condition: caster_state.spell_option_cast != null
           - set:
               field: _special_recipient_range
               value: 0
@@ -113910,6 +114124,13 @@ tools:
           - set:
               field: _special_recipient_profile
               value: definitions.spells[_ms]
+          - call: change_srd_spell_record
+            params:
+              caster_state: '{_caster_state_id}'
+              record: '{_special_recipient_profile}'
+            export_context:
+              _special_recipient_profile: _changed_record
+            condition: caster_state.spell_option_cast != null
           - set:
               field: _special_recipient_range
               value: 0
@@ -114296,6 +114517,10 @@ tools:
     - require:
         condition: _slot_level >= _spell_definition.base_level
         error: The selected spell slot is below the spell's source level.
+    - set:
+        field: _slot_level
+        value: _slot_level + 1
+      condition: caster_state.spell_option_cast == 'twinned_spell' and _spell_definition.casting_time != 'reaction'
     - condition: _ms == 'fly'
       on_true:
       - set:
@@ -118663,6 +118888,17 @@ tools:
         - set:
             field: caster_state.spell_option_notes
             value: null
+    - condition: caster_state.spell_option_cast != null and _spell_definition.casting_time != 'reaction'
+      on_true:
+      - set:
+          field: caster_state.spell_extended_until
+          value: caster_state.concentration_expires_tick
+        condition: caster_state.spell_option_cast == 'extended_spell' and _spell_definition.concentration == true
+      - set:
+          field: caster_state.spell_option_cast
+          value: null
+        condition: _spell_hit_window_deferred != true and (lasting_state.pending_srd_action_stack == null or len(lasting_state.pending_srd_action_stack)
+          == 0)
     - call: settle_srd_fallen_feature_holders
       condition: state.has_turned_undead == true or state.has_divine_sense == true
     metadata:
@@ -118683,6 +118919,27 @@ tools:
         - set:
             field: _cast_quickly
             value: caster_state.spell_option_ready == 'quickened_spell' and caster_state.spell_option_turn == caster_state.turns_started
+        - set:
+            field: _cast_option
+            value: caster_state.spell_option_ready
+          condition: caster_state.spell_option_turn == caster_state.turns_started and _cast_time != 'reaction' and _alias_cast_time
+            != 'reaction' and (_cast_time != null or _alias_cast_time != null)
+        - set:
+            field: _cast_range
+            value: definitions.spell_casting[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].range
+          condition: _cast_option == 'distant_spell'
+        - set:
+            field: _cast_lasts
+            value: max(value_or(definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].duration_rounds,
+              0), value_or(definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].effect_rounds,
+              0), value_or(definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].wonder_rounds,
+              0))
+          condition: _cast_option == 'extended_spell'
+        - set:
+            field: _cast_more_creatures
+            value: value_or(definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].targets_per_slot_level,
+              0)
+          condition: _cast_option == 'twinned_spell'
         - set:
             field: _cast_level
             value: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].base_level
@@ -118710,6 +118967,16 @@ tools:
         - condition: _cast_quickly != true or _cast_time == 'reaction' or _alias_cast_time == 'reaction' or caster_state.level_spell_turn
             == null or caster_state.level_spell_turn != combat.turn_sequence
           reason: You have already cast a spell of level 1 or higher this turn.
+        - condition: _cast_range == null or _cast_range != 'Self'
+          reason: Distant Spell is ready, but this spell's range is Self.
+        - condition: _cast_lasts == null or _cast_lasts >= 10
+          reason: Extended Spell is ready, but this spell lasts less than 1 minute.
+        - condition: _cast_more_creatures == null or _cast_more_creatures > 0
+          reason: Twinned Spell is ready, but a higher slot doesn't add a creature to this spell.
+        - condition: _cast_more_creatures == null or slot_resource != 'spell_slot_9'
+          reason: Twinned Spell can't raise a level 9 slot.
+        - condition: _cast_option == null or _cast_option == 'quickened_spell' or caster_state.resources.sorcery_point >= 1
+          reason: This takes 1 Sorcery Point.
         - condition: _cast_level == null or _cast_level == 0 or caster_state.quickened_spell_turn == null or caster_state.quickened_spell_turn
             != combat.turn_sequence
           reason: You used Quickened Spell this turn, so you can't cast another spell of level 1 or higher.
@@ -121448,7 +121715,7 @@ tools:
         != null and caster_state.resources[slot_resource] > 0)
       error: The selected spell requires an available slot at or above its base level.
     - condition: family == 'multi_target_concentration_d20_modifier' and base_level == 1 and range_kind
-        == 'distance' and range_feet == 30 and duration_rounds == 10 and concentration == true and base_targets
+        == 'distance' and range_feet >= 30 and duration_rounds >= 10 and concentration == true and base_targets
         == 3 and targets_per_slot_level == 1 and trigger == 'attack_roll_or_saving_throw' and modifier_die
         == 'd4'
       error: The multi-target concentration D20 profile is incoherent.
@@ -121608,7 +121875,7 @@ tools:
       error: A target behind Total Cover cannot be targeted by this spell.
     - condition: target.is_alive == true and target.armor_class != null
       error: This spell requires a living creature with authoritative Armor Class.
-    - condition: concentration == true and duration_rounds == 100 and operation == 'add' and armor_class_bonus
+    - condition: concentration == true and duration_rounds >= 100 and operation == 'add' and armor_class_bonus
         == 2
       error: The concentration Armor Class spell profile is incoherent.
     effects:
@@ -121702,8 +121969,8 @@ tools:
       error: The selected creature is not willing to receive this spell.
     - condition: target.is_alive == true
       error: This concentration resistance spell requires a living creature.
-    - condition: concentration == true and ((base_level == 0 and duration_rounds == 10 and operation ==
-        'reduce_damage_roll') or (base_level > 0 and duration_rounds == 600 and operation == 'grant_resistance'))
+    - condition: concentration == true and ((base_level == 0 and duration_rounds >= 10 and operation ==
+        'reduce_damage_roll') or (base_level > 0 and duration_rounds >= 600 and operation == 'grant_resistance'))
       error: The concentration resistance spell profile is incoherent.
     - condition: (selection == 'none' and selected_damage_type == null) or (selection == 'damage_type'
         and selected_damage_type != null)
@@ -122507,6 +122774,13 @@ tools:
     - set:
         field: _mobility_definition
         value: definitions.spells[spell]
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_mobility_definition}'
+      export_context:
+        _mobility_definition: _changed_record
+      condition: caster_state.spell_option_cast != null
     - set:
         field: _mobility_effects
         value: []
@@ -122571,6 +122845,13 @@ tools:
     - set:
         field: _mobility_definition
         value: definitions.spells[spell]
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_mobility_definition}'
+      export_context:
+        _mobility_definition: _changed_record
+      condition: caster_state.spell_option_cast != null
     - require:
         condition: _mobility_definition.family == 'multi_target_timed_actor_mobility' and slot_level >=
           _mobility_definition.base_level
@@ -123373,7 +123654,7 @@ tools:
     - condition: target.is_alive == true
       error: The selected spell target must be a living creature.
     - condition: ((attack_kind == 'melee' and range_kind == 'touch' and range_feet == 0 and caster_state.melee_reach
-        != null and target_distance <= caster_state.melee_reach) or (attack_kind == 'ranged' and range_kind
+        != null and target_distance <= if(caster_state.spell_option_cast == 'distant_spell', 30, caster_state.melee_reach)) or (attack_kind == 'ranged' and range_kind
         == 'distance' and range_feet > 0 and target_distance <= range_feet)) or (force_source_id != ''
         and target_distance <= 5)
       error: The selected target is beyond the spell's range.
@@ -123495,7 +123776,7 @@ tools:
           _lite_attack_line_of_sight: _lite_attack_line_of_sight
       - require:
           condition: _lite_attack_same_plane == true and _lite_attack_line_of_sight == true and ((attack_kind
-            == 'melee' and range_kind == 'touch' and _lite_attack_distance <= caster_state.melee_reach)
+            == 'melee' and range_kind == 'touch' and _lite_attack_distance <= if(caster_state.spell_option_cast == 'distant_spell', 30, caster_state.melee_reach))
             or (attack_kind == 'ranged' and range_kind == 'distance' and _lite_attack_distance <= range_feet))
           error: The actual spell-attack target is beyond range or lacks a clear path on this plane.
       - set:
@@ -128544,7 +128825,7 @@ tools:
         <= range_feet and (area_shape == 'cube' or area_shape == 'sphere') and area_width_feet == 0)
       error: The authoritative area origin does not satisfy this spell definition.
     - condition: targeting_profile != 'chain' or (origin_kind == 'primary_target' and area_shape == 'chain'
-        and area_size_feet == 0 and area_width_feet == 0 and range_feet == 150 and origin_distance <=
+        and area_size_feet == 0 and area_width_feet == 0 and range_feet >= 150 and origin_distance <=
         range_feet and primary_target_id in targets and caster_can_see_target == true)
       error: The authoritative chain origin does not satisfy this spell definition.
     - condition: save_ability == 'dexterity' or (not half_cover_targets and not three_quarters_cover_targets)
@@ -129347,7 +129628,7 @@ tools:
       error: This family admits only ordinary Dexterity saves for half damage.
     - condition: (combat.encounter_active == true and spell == 'flame_strike') or (origin_kind == 'point'
         and origin_distance <= range_feet and ((area_shape == 'cylinder' and area_height_feet >= 1 and
-        area_point_count == 1) or (area_shape == 'multi_sphere' and range_feet == 5280 and area_radius_feet
+        area_point_count == 1) or (area_shape == 'multi_sphere' and range_feet >= 5280 and area_radius_feet
         == 40 and area_height_feet == 0 and area_point_count == 4)))
       error: The authoritative composite-area origin does not satisfy this spell definition.
     effects:
@@ -129390,7 +129671,7 @@ tools:
     - condition: combat.encounter_active == true and spell == 'flame_strike'
       on_true:
       - require:
-          condition: origin_kind == 'point' and area_shape == 'cylinder' and range_feet == 60 and area_radius_feet
+          condition: origin_kind == 'point' and area_shape == 'cylinder' and range_feet >= 60 and area_radius_feet
             == 10 and area_height_feet == 40 and area_point_count == 1
           error: Use Flame Strike's actual approved Cylinder at its chosen point.
       - require:
@@ -133423,6 +133704,13 @@ tools:
         key: spell
         required: true
       store_as: _defense_install_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_defense_install_profile}'
+      export_context:
+        _defense_install_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - set:
         field: _defense_install_magnitude
         value: _defense_target_ac
@@ -133524,6 +133812,13 @@ tools:
         key: spell
         required: true
       store_as: _defense_cast_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_defense_cast_profile}'
+      export_context:
+        _defense_cast_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - set:
         field: _defense_cast_targets
         value: []
@@ -135408,6 +135703,13 @@ tools:
         key: spell
         required: true
       store_as: _sense_install_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_sense_install_profile}'
+      export_context:
+        _sense_install_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - set:
         field: _sense_retained
         value: []
@@ -135478,6 +135780,13 @@ tools:
         key: spell
         required: true
       store_as: _sense_cast_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_sense_cast_profile}'
+      export_context:
+        _sense_cast_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - set:
         field: _sense_targets
         value: targets
@@ -136345,6 +136654,13 @@ tools:
     - set:
         field: _control_definition
         value: definitions.spells[spell]
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_control_definition}'
+      export_context:
+        _control_definition: _changed_record
+      condition: caster_state.spell_option_cast != null
     - require:
         condition: len(targets) <= _control_definition.base_targets
         error: Too many control spell targets.
@@ -138862,6 +139178,13 @@ tools:
         key: spell
         required: true
       store_as: _modifier_target_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_modifier_target_profile}'
+      export_context:
+        _modifier_target_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - condition: _modifier_target_profile.profile == 'shillelagh' and target_state.weapon_sets != null
         and target_state.weapon_sets.active_set != null and target_state.held_items == null
       on_true:
@@ -139124,6 +139447,13 @@ tools:
         key: spell
         required: true
       store_as: _modifier_cast_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_modifier_cast_profile}'
+      export_context:
+        _modifier_cast_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - require:
         condition: len(targets) >= 1 and len(targets) <= _modifier_cast_profile.base_targets + (slot_level
           - _modifier_cast_profile.base_level) * _modifier_cast_profile.targets_per_slot_level
@@ -145618,6 +145948,30 @@ tools:
         'quickened_spell' and caster_state.spell_option_turn == caster_state.turns_started, 'action',
         'bonus_action')
     effects:
+    - set:
+        field: _spell_option
+        value: null
+    - set:
+        field: _spell_option_patch
+        value: null
+    - condition: caster_state.resource_maxima != null and caster_state.resource_maxima.sorcery_point != null and caster_state.pending_srd_completion_id
+        == null and casting_mode != 'ritual'
+      on_true:
+      - set:
+          field: _option_spell
+          value: if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)
+      - set:
+          field: _option_record
+          value: definitions.spells[_option_spell]
+      - call: apply_srd_spell_option
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_option_spell}'
+          record: '{_option_record}'
+          slot_resource: '{slot_resource}'
+        export_context:
+          _spell_option: _spell_option
+          _spell_option_patch: _spell_option_patch
     - call: initialize_srd_lite_constants_67df34cdeb2e
       export_context: '*'
     - set:
@@ -145637,11 +145991,14 @@ tools:
           condition: target == null and (targets == null or len(targets) == 0) and (attack_targets ==
             null or len(attack_targets) == 0)
           error: Choose one Fire Bolt creature or actual object, without fabricated recipients.
+      - set:
+          field: _option_reach
+          value: if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
       - call: qualify_srd_lite_fire_bolt_object
         params:
           caster_state: '{_caster_state_id}'
           object_id: '{object_target_id}'
-          max_range_feet: 120
+          max_range_feet: '{_option_reach}'
           lasting_state: '{_lasting_state_id}'
           fire_bolt_object_facts: '{fire_bolt_object_facts}'
         export_context:
@@ -146041,6 +146398,8 @@ tools:
           spell: '{_allocation_spell}'
         export_context:
           _spell_more_feet: _spell_more_feet
+          _spell_reach_times: _spell_reach_times
+          _spell_touch_feet: _spell_touch_feet
       - condition: _spell_more_feet > 0
         on_true:
         - set:
@@ -146050,6 +146409,13 @@ tools:
         - set:
             field: _allocation_profile
             value: merge(_allocation_profile, _longer_range)
+      - call: change_srd_spell_record
+        params:
+          caster_state: '{_caster_state_id}'
+          record: '{_allocation_profile}'
+        export_context:
+          _allocation_profile: _changed_record
+        condition: caster_state.spell_option_cast != null
       - set:
           field: _allocation_recipients
           value: []
@@ -146305,15 +146671,16 @@ tools:
           spell: '{_multi_spell}'
         export_context:
           _spell_more_feet: _spell_more_feet
+          _spell_reach_times: _spell_reach_times
+          _spell_touch_feet: _spell_touch_feet
       - set:
           field: _multi_range
-          value: _multi_range + _spell_more_feet
-        condition: _spell_more_feet > 0
+          value: (_multi_range + _spell_more_feet) * _spell_reach_times
       - condition: _multi_profile.range_kind == 'touch'
         on_true:
         - set:
             field: _multi_range
-            value: 5
+            value: _spell_touch_feet
       - call: initialize_srd_lite_constants_e8cb0c8351d0
         export_context: '*'
       - for_each:
@@ -146326,6 +146693,7 @@ tools:
               target_state: '{_multi_recipient}'
               lasting_state: '{_lasting_state_id}'
               range_feet: '{_multi_range}'
+              touch_feet: '{_spell_touch_feet}'
             export_context:
               _multi_item_target_distance: _coord_fact_target_distance
               _multi_item_caster_can_see_target: _coord_fact_caster_can_see_target
@@ -146468,21 +146836,23 @@ tools:
           spell: '{_coord_spell}'
         export_context:
           _spell_more_feet: _spell_more_feet
+          _spell_reach_times: _spell_reach_times
+          _spell_touch_feet: _spell_touch_feet
       - set:
           field: _coord_range
-          value: _coord_range + _spell_more_feet
-        condition: _spell_more_feet > 0
+          value: (_coord_range + _spell_more_feet) * _spell_reach_times
       - condition: definitions.spells[_coord_spell].range_kind == 'touch'
         on_true:
         - set:
             field: _coord_range
-            value: 5
+            value: _spell_touch_feet
       - call: project_srd_lite_combat_recipient
         params:
           caster_state: '{_caster_state_id}'
           target_state: '{_flame_dispatch__target_id}'
           lasting_state: '{_lasting_state_id}'
           range_feet: '{_coord_range}'
+          touch_feet: '{_spell_touch_feet}'
         export_context:
           _coord_fact_target_distance: _coord_fact_target_distance
           _coord_fact_caster_can_see_target: _coord_fact_caster_can_see_target
@@ -147018,25 +147388,10 @@ tools:
         required: true
         exact_selector: false
       store_as: _spell_definition
-    - condition: caster_state.resource_maxima != null and caster_state.resource_maxima.sorcery_point != null
-      on_true:
-      - set:
-          field: _spell_option
-          value: null
-      - condition: caster_state.pending_srd_completion_id == null and casting_mode != 'ritual'
-        on_true:
-        - call: apply_srd_spell_option
-          params:
-            caster_state: '{_caster_state_id}'
-            casting_time: '{_spell_definition.casting_time}'
-            spell_level: '{_spell_definition.base_level}'
-          export_context:
-            _spell_option: _spell_option
-            _spell_option_patch: _spell_option_patch
-        - set:
-            field: _spell_definition
-            value: merge(_spell_definition, _spell_option_patch)
-          condition: _spell_option_patch != null
+    - set:
+        field: _spell_definition
+        value: merge(_spell_definition, _spell_option_patch)
+      condition: _spell_option_patch != null
     - condition: _ms == 'misty_step'
       on_true:
       - require:
@@ -147201,6 +147556,8 @@ tools:
           spell: '{_ms}'
         export_context:
           _spell_more_feet: _spell_more_feet
+          _spell_reach_times: _spell_reach_times
+          _spell_touch_feet: _spell_touch_feet
       - condition: _spell_more_feet > 0
         on_true:
         - set:
@@ -147210,6 +147567,13 @@ tools:
         - set:
             field: _spell_definition
             value: merge(_spell_definition, _longer_range)
+      - call: change_srd_spell_record
+        params:
+          caster_state: '{_caster_state_id}'
+          record: '{_spell_definition}'
+        export_context:
+          _spell_definition: _changed_record
+        condition: caster_state.spell_option_cast != null
       - set:
           field: _casting_profile
           value:
@@ -147287,6 +147651,13 @@ tools:
           - set:
               field: _special_recipient_profile
               value: definitions.spells[_ms]
+          - call: change_srd_spell_record
+            params:
+              caster_state: '{_caster_state_id}'
+              record: '{_special_recipient_profile}'
+            export_context:
+              _special_recipient_profile: _changed_record
+            condition: caster_state.spell_option_cast != null
           - set:
               field: _special_recipient_range
               value: 0
@@ -147455,6 +147826,13 @@ tools:
           - set:
               field: _special_recipient_profile
               value: definitions.spells[_ms]
+          - call: change_srd_spell_record
+            params:
+              caster_state: '{_caster_state_id}'
+              record: '{_special_recipient_profile}'
+            export_context:
+              _special_recipient_profile: _changed_record
+            condition: caster_state.spell_option_cast != null
           - set:
               field: _special_recipient_range
               value: 0
@@ -147875,6 +148253,10 @@ tools:
     - require:
         condition: _slot_level >= _spell_definition.base_level
         error: The selected spell slot is below the spell's source level.
+    - set:
+        field: _slot_level
+        value: _slot_level + 1
+      condition: caster_state.spell_option_cast == 'twinned_spell' and _spell_definition.casting_time != 'reaction'
     - require:
         condition: (_spell_definition.family != 'multi_target_concentration_ability_advantage' and _spell_definition.family
           != 'multi_target_concentration_d20_modifier' and _spell_definition.family != 'multi_target_timed_repeating_save_condition'
@@ -157183,6 +157565,13 @@ tools:
         key: spell
         required: true
       store_as: _install_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_install_profile}'
+      export_context:
+        _install_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - set:
         field: lasting_state.lasting_tick
         value: 0
@@ -157241,6 +157630,10 @@ tools:
             field: _information_touch_reach
             value: caster_state.melee_reach
           condition: caster_state.melee_reach != null
+        - set:
+            field: _information_touch_reach
+            value: 30
+          condition: caster_state.spell_option_cast == 'distant_spell'
         - require:
             condition: _scene_distance <= _information_touch_reach and _scene_same_plane == true and _scene_line_of_sight
               == true
@@ -161914,6 +162307,13 @@ tools:
     - set:
         field: _order_definition
         value: definitions.spells[spell]
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_order_definition}'
+      export_context:
+        _order_definition: _changed_record
+      condition: caster_state.spell_option_cast != null
     - for_each:
         collection: activity_words
         as: _activity_word
@@ -162715,6 +163115,13 @@ tools:
     - set:
         field: _affliction_definition
         value: definitions.spells[spell]
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_affliction_definition}'
+      export_context:
+        _affliction_definition: _changed_record
+      condition: caster_state.spell_option_cast != null
     - set:
         field: _affliction_range
         value: _affliction_definition.range_feet
@@ -166024,6 +166431,13 @@ tools:
         key: spell
         required: true
       store_as: _divination_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_divination_profile}'
+      export_context:
+        _divination_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - set:
         field: _caster_id
         value: null
@@ -172903,6 +173317,13 @@ tools:
           key: spell
           required: true
         store_as: _installed_form_profile
+      - call: change_srd_spell_record
+        params:
+          caster_state: '{_caster_state_id}'
+          record: '{_installed_form_profile}'
+        export_context:
+          _installed_form_profile: _changed_record
+        condition: caster_state.spell_option_cast != null
       - set:
           field: _installed_form_ticks
           value: _installed_form_profile.duration_rounds * 2
@@ -173883,6 +174304,13 @@ tools:
         key: spell
         required: true
       store_as: _cast_form_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_cast_form_profile}'
+      export_context:
+        _cast_form_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - set:
         field: _cast_form_targets
         value: targets
@@ -176708,6 +177136,13 @@ tools:
           - set:
               field: _recovery_definition
               value: definitions.spells[spell]
+          - call: change_srd_spell_record
+            params:
+              caster_state: '{_caster_state_id}'
+              record: '{_recovery_definition}'
+            export_context:
+              _recovery_definition: _changed_record
+            condition: caster_state.spell_option_cast != null
           - require:
               condition: _recovery_definition.range_kind == 'self' or spell == 'prayer_of_healing' or
                 target_distance <= _recovery_definition.range_feet or (spell == 'true_resurrection' and
@@ -177040,11 +177475,14 @@ tools:
                 value: _spell_target_detail
           - condition: spell == 'dispel_magic' and recovery_choice == 'object_content'
             on_true:
+            - set:
+                field: _option_reach
+                value: if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
             - call: resolve_srd_object_content_geometry
               params:
                 caster_state: '{_caster_state_id}'
                 object_id: '{recovery_item}'
-                range_feet: 120
+                range_feet: '{_option_reach}'
                 requires_sight: false
               export_context:
                 _object_scene: _object_scene
@@ -180432,6 +180870,13 @@ tools:
         key: spell
         required: true
       store_as: _environment_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_environment_profile}'
+      export_context:
+        _environment_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - require:
         condition: _environment_profile.family == 'spell_environment' and slot_level >= _environment_profile.base_level
           and slot_level <= 9
@@ -185308,6 +185753,13 @@ tools:
         key: spell
         required: true
       store_as: _light_install_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_light_install_profile}'
+      export_context:
+        _light_install_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - set:
         field: _light_expiry
         value: null
@@ -185417,6 +185869,10 @@ tools:
         field: _invis_touch_reach
         value: caster_state.melee_reach
       condition: caster_state.melee_reach != null
+    - set:
+        field: _invis_touch_reach
+        value: 30
+      condition: caster_state.spell_option_cast == 'distant_spell'
     - require:
         condition: _scene_distance <= _invis_touch_reach and _scene_same_plane == true and _scene_line_of_sight
           == true
@@ -185869,6 +186325,13 @@ tools:
           key: spell
           required: true
         store_as: _light_profile
+      - call: change_srd_spell_record
+        params:
+          caster_state: '{_caster_state_id}'
+          record: '{_light_profile}'
+        export_context:
+          _light_profile: _changed_record
+        condition: caster_state.spell_option_cast != null
       - set:
           field: lasting_state.lasting_tick
           value: 0
@@ -185992,6 +186455,13 @@ tools:
           key: spell
           required: true
         store_as: _light_profile
+      - call: change_srd_spell_record
+        params:
+          caster_state: '{_caster_state_id}'
+          record: '{_light_profile}'
+        export_context:
+          _light_profile: _changed_record
+        condition: caster_state.spell_option_cast != null
       - set:
           field: lasting_state.lasting_tick
           value: 0
@@ -186161,6 +186631,10 @@ tools:
               field: _light_cast_range
               value: caster_state.melee_reach
             condition: caster_state.melee_reach != null
+          - set:
+              field: _light_cast_range
+              value: 30
+            condition: caster_state.spell_option_cast == 'distant_spell'
         - require:
             condition: _light_cast_distance <= _light_cast_range
             error: The actual source is outside this spell's range.
@@ -187783,7 +188257,7 @@ tools:
         _scene_same_plane: _scene_same_plane
         _scene_line_of_sight: _scene_line_of_sight
     - require:
-        condition: _scene_same_plane == true and _scene_distance <= 120 and _scene_line_of_sight == true
+        condition: _scene_same_plane == true and _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120) and _scene_line_of_sight == true
         error: The actual used component is outside Dispel Magic's range or clear path.
     metadata:
       category: internal
@@ -187829,7 +188303,7 @@ tools:
           _scene_line_of_sight: _scene_line_of_sight
       - require:
           condition: _prison_source.imprisonment_prison_entity_id == _scene_target_entity_id and _scene_same_plane
-            == true and _scene_distance <= 120 and _scene_line_of_sight == true
+            == true and _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120) and _scene_line_of_sight == true
           error: The anchored prison is outside Dispel Magic's range or clear path.
     - set:
         field: _dispel_succeeded
@@ -189119,7 +189593,7 @@ tools:
           ongoing_duration: spell_cast_id != ''
           created_tick: lasting_state.lasting_tick
           return_plane: _travel_phase_entity.metadata.plane
-          expires_tick: lasting_state.lasting_tick + 9600
+          expires_tick: lasting_state.lasting_tick + 9600 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
     - set:
         field: target_state.travel_ethereal.source_caster_id
         value: _spell_cast_owner_id
@@ -190588,7 +191062,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected effect is beyond Dispel Magic's range.
     - call: srd_information_barriers
       params:
@@ -192004,6 +192478,13 @@ tools:
         key: spell
         required: true
       store_as: _guardian_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_guardian_profile}'
+      export_context:
+        _guardian_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - require:
         condition: spell == 'guardian_of_faith'
         error: This owner creates Guardian of Faith.
@@ -195041,6 +195522,13 @@ tools:
           key: spell
           required: true
         store_as: _world_profile
+      - call: change_srd_spell_record
+        params:
+          caster_state: '{_caster_state_id}'
+          record: '{_world_profile}'
+        export_context:
+          _world_profile: _changed_record
+        condition: caster_state.spell_option_cast != null
       - call: read_srd_lite_exploration_object
         params:
           object_id: '{object_id}'
@@ -195195,6 +195683,13 @@ tools:
           key: spell
           required: true
         store_as: _world_profile
+      - call: change_srd_spell_record
+        params:
+          caster_state: '{_caster_state_id}'
+          record: '{_world_profile}'
+        export_context:
+          _world_profile: _changed_record
+        condition: caster_state.spell_option_cast != null
       - set:
           field: _world_range
           value: _world_profile.range_feet
@@ -195206,6 +195701,10 @@ tools:
           field: _world_range
           value: caster_state.melee_reach
         condition: _world_profile.range_kind == 'touch' and caster_state.melee_reach != null
+      - set:
+          field: _world_range
+          value: 30
+        condition: caster_state.spell_option_cast == 'distant_spell' and _world_profile.range_kind == 'touch'
       - set:
           field: _world_requires_sight
           value: spell == 'knock' or spell == 'fabricate'
@@ -204069,6 +204568,13 @@ tools:
           key: spell
           required: true
         store_as: _minor_profile
+      - call: change_srd_spell_record
+        params:
+          caster_state: '{_caster_state_id}'
+          record: '{_minor_profile}'
+        export_context:
+          _minor_profile: _changed_record
+        condition: caster_state.spell_option_cast != null
       - require:
           condition: _minor_profile.family == 'minor_world_spell'
           error: Use an actual minor world source profile.
@@ -206927,7 +207433,7 @@ tools:
           _scene_actor_position: _scene_actor_position
           _scene_target_position: _scene_target_position
       - require:
-          condition: _scene_same_plane == true and _scene_distance <= 120
+          condition: _scene_same_plane == true and _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
           error: Dispel Magic needs this actual Ethereal recipient on the caster's plane and within 120
             feet.
       - call: srd_information_scene_entity
@@ -207745,7 +208251,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The actual illusion effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -208374,11 +208880,14 @@ tools:
       on_false:
       - condition: _minor_dispel_object != ''
         on_true:
+        - set:
+            field: _option_reach
+            value: if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         - call: resolve_srd_object_content_geometry
           params:
             caster_state: '{_caster_state_id}'
             object_id: '{_minor_dispel_object}'
-            range_feet: 120
+            range_feet: '{_option_reach}'
             requires_sight: false
           export_context:
             _object_scene: _object_scene
@@ -208434,7 +208943,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The actual minor effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -213043,12 +213552,15 @@ tools:
           caster_state: '{_caster_state_id}'
           actor_id: '{created_individual_id}'
           spell: find_steed
+    - set:
+        field: _option_reach
+        value: if(caster_state.spell_option_cast == 'distant_spell', 60, 30)
     - call: create_srd_source_actor_scene
       params:
         caster_state: '{_caster_state_id}'
         summon_id: '{created_individual_id}'
         spell: find_steed
-        range_feet: 30
+        range_feet: '{_option_reach}'
         half_extent: 5
         creature_type: '{created_creature_type}'
         requires_sight: false
@@ -255780,6 +256292,13 @@ tools:
         key: spell
         required: true
       store_as: _ward_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_ward_profile}'
+      export_context:
+        _ward_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - require:
         condition: _ward_profile.family == 'actor_spell_ward' and slot_level >= _ward_profile.base_level
           and slot_level <= 9
@@ -265596,6 +266115,13 @@ tools:
     - set:
         field: _dialogue_profile
         value: definitions.spells[spell]
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_dialogue_profile}'
+      export_context:
+        _dialogue_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - set:
         field: _dialogue_save_ability
         value: _dialogue_profile.save_ability
@@ -265624,11 +266150,14 @@ tools:
         - _target_state_id
     - condition: spell == 'zone_of_truth'
       on_true:
+      - set:
+          field: _option_reach
+          value: if(caster_state.spell_option_cast == 'distant_spell', 120, 60)
       - call: resolve_srd_object_content_point
         params:
           caster_state: '{_caster_state_id}'
           point: '{dialogue_position}'
-          range_feet: 60
+          range_feet: '{_option_reach}'
         export_context:
           _world_plane: _world_plane
       - call: install_srd_timed_condition_source
@@ -267238,11 +267767,14 @@ tools:
           == source_id and _jar_dispel_source.spell == 'magic_jar' and _jar_dispel_source.dispel_ongoing
           == true
         error: Select this container's exact actual ongoing Magic Jar casting.
+    - set:
+        field: _option_reach
+        value: if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
     - call: resolve_srd_object_content_geometry
       params:
         caster_state: '{_caster_state_id}'
         object_id: '{object_id}'
-        range_feet: 120
+        range_feet: '{_option_reach}'
         requires_sight: false
     - call: resolve_srd_dispel_source_check
       params:
@@ -267501,7 +268033,7 @@ tools:
             turn: 0
             active: true
             started_tick: _object_now
-            expires_tick: _object_now + 20
+            expires_tick: _object_now + 20 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
             started_turn: _force_turn
             dispel_ongoing: true
             force_id: output_id
@@ -267778,7 +268310,7 @@ tools:
             turn: 0
             active: true
             started_tick: _object_now
-            expires_tick: _object_now + 20
+            expires_tick: _object_now + 20 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
             started_turn: _force_turn
             dispel_ongoing: true
             force_id: output_id
@@ -271458,6 +271990,13 @@ tools:
         key: spell
         required: true
       store_as: _rider_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_rider_profile}'
+      export_context:
+        _rider_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - require:
         condition: _rider_profile.family == 'attack_rider_spell' and slot_level >= _rider_profile.base_level
         error: Use the actual rider spell and its paid slot.
@@ -271623,12 +272162,12 @@ tools:
           _scene_can_see: _scene_can_see
           _scene_line_of_sight: _scene_line_of_sight
       - require:
-          condition: _scene_same_plane == true and _scene_distance <= 90 and _scene_can_see == true and
+          condition: _scene_same_plane == true and _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 180, 90) and _scene_can_see == true and
             _scene_line_of_sight == true
           error: The new creature must actually be visible and within90 feet on this plane.
       on_false:
       - require:
-          condition: target_distance <= 90 and caster_can_see_target == true
+          condition: target_distance <= if(caster_state.spell_option_cast == 'distant_spell', 180, 90) and caster_can_see_target == true
           error: The new creature must actually be visible and within90 feet.
     - call: install_srd_attack_rider_source
       params:
@@ -278272,8 +278811,8 @@ tools:
       export_context:
         _solid_wall_range: _scene_distance
     - require:
-        condition: _solid_wall_range <= 120
-        error: The actual source point is beyond 120 feet.
+        condition: _solid_wall_range <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
+        error: This point is beyond the spell's range.
     - call: srd_information_barriers
       params:
         start: '{_solid_wall_caster_body.position}'
@@ -278435,7 +278974,7 @@ tools:
           serial: lasting_state.lasting_serial
           installed: true
           started_tick: lasting_state.lasting_tick
-          expires_tick: lasting_state.lasting_tick + 200
+          expires_tick: lasting_state.lasting_tick + 200 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
           plane: _solid_wall_plane
           axis: axis
           panel_ids: []
@@ -278559,7 +279098,7 @@ tools:
         value: lasting_state.lasting_tick
     - set:
         field: caster_state.concentration_expires_tick
-        value: lasting_state.lasting_tick + 200
+        value: lasting_state.lasting_tick + 200 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
     - set:
         field: caster_state.concentration_started_round
         value: combat.round
@@ -293642,7 +294181,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -293832,7 +294371,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -293995,7 +294534,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -294138,7 +294677,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -294335,7 +294874,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -294495,11 +295034,14 @@ tools:
     - param_cast_id_349afd29ed6e27fa
   dispel_srd_supply_owned_source:
     effects:
+    - set:
+        field: _option_reach
+        value: if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
     - call: resolve_srd_object_content_geometry
       params:
         caster_state: '{_caster_state_id}'
         object_id: '{object_id}'
-        range_feet: 120
+        range_feet: '{_option_reach}'
         requires_sight: false
     - call: read_srd_supply_source
       params:
@@ -294558,11 +295100,14 @@ tools:
     - param_casting_ability_4f7c91e80cfaaddf
   dispel_srd_object_utility_owned_source:
     effects:
+    - set:
+        field: _option_reach
+        value: if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
     - call: resolve_srd_object_content_geometry
       params:
         caster_state: '{_caster_state_id}'
         object_id: '{object_id}'
-        range_feet: 120
+        range_feet: '{_option_reach}'
         requires_sight: false
     - call: read_srd_object_utility_source
       params:
@@ -294621,11 +295166,14 @@ tools:
     - param_casting_ability_4f7c91e80cfaaddf
   dispel_srd_heat_metal_owned_source:
     effects:
+    - set:
+        field: _option_reach
+        value: if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
     - call: resolve_srd_object_content_geometry
       params:
         caster_state: '{_caster_state_id}'
         object_id: '{object_id}'
-        range_feet: 120
+        range_feet: '{_option_reach}'
         requires_sight: false
     - call: read_srd_heat_metal_source
       params:
@@ -294776,7 +295324,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -295074,7 +295622,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -295212,7 +295760,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -295343,7 +295891,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -295461,7 +296009,7 @@ tools:
         export_context:
           _scene_distance: _grid_distance
       - require:
-          condition: _scene_distance <= 120
+          condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
           error: The selected spell effect is beyond Dispel range.
       - call: srd_information_barriers
         params:
@@ -295672,7 +296220,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -295905,7 +296453,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -296092,7 +296640,7 @@ tools:
     - condition: failed_save_delayed_damage_dice == 0 or (targeting_profile == 'area' and save_ability
         == 'dexterity')
       error: This delayed damage requires a Dexterity-save area spell.
-    - condition: spell == 'sunburst' and range_feet == 150 and area_shape == 'sphere' and area_size_feet
+    - condition: spell == 'sunburst' and range_feet >= 150 and area_shape == 'sphere' and area_size_feet
         == 60
       error: This source owner only admits Sunburst's printed Sphere.
     effects:
@@ -305304,7 +305852,7 @@ tools:
       export_context:
         _tp_active: _tp_active
     - require:
-        condition: _tp_active == true and target_distance >= 0 and target_distance <= 120
+        condition: _tp_active == true and target_distance >= 0 and target_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: Select an actual ongoing source within Dispel Magic range.
     - condition: _tp_dispel_source.scene_id != ''
       on_true:
@@ -305355,7 +305903,7 @@ tools:
         export_context:
           _scene_distance: _grid_distance
       - require:
-          condition: _scene_distance <= 120
+          condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
           error: The actual Source is beyond Dispel range.
       - call: srd_information_barriers
         params:
@@ -306205,7 +306753,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120 and _sim_dispel_caster.metadata.plane != null and _sim_dispel_caster.metadata.plane
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120) and _sim_dispel_caster.metadata.plane != null and _sim_dispel_caster.metadata.plane
           == _sim_dispel_target.metadata.plane
         error: The actual magical effect must be within Dispel Magic's range on this plane.
     - call: srd_information_barriers
@@ -313875,7 +314423,7 @@ tools:
         value: lasting_state.lasting_tick
     - set:
         field: caster_state.concentration_expires_tick
-        value: lasting_state.lasting_tick + 20
+        value: lasting_state.lasting_tick + 20 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
     - set:
         field: caster_state.concentration_save_modifier
         value: concentration_save_modifier
@@ -313900,7 +314448,7 @@ tools:
           active: true
           suppressed: false
           created_tick: lasting_state.lasting_tick
-          expires_tick: lasting_state.lasting_tick + 20
+          expires_tick: lasting_state.lasting_tick + 20 * if(caster_state.spell_option_cast == 'extended_spell', 2, 1)
           slot_level: slot_level
           casting_ability: casting_ability
           cast_id: spell_cast_id
@@ -313951,6 +314499,10 @@ tools:
           field: _breath_touch_reach
           value: caster_state.melee_reach
         condition: caster_state.melee_reach != null
+      - set:
+          field: _breath_touch_reach
+          value: 30
+        condition: caster_state.spell_option_cast == 'distant_spell'
       - require:
           condition: _breath_touch_reach > 0 and _scene_distance <= _breath_touch_reach and _scene_same_plane
             == true and _scene_line_of_sight == true
@@ -316151,7 +316703,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -316413,7 +316965,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 120
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
         error: The selected spell effect is beyond Dispel range.
     - call: srd_information_barriers
       params:
@@ -324282,7 +324834,7 @@ tools:
   cast_srd_disintegrate_force_source:
     effects:
     - require:
-        condition: source_id != '' and target_distance <= 60 and caster_can_see_target == true
+        condition: source_id != '' and target_distance <= if(caster_state.spell_option_cast == 'distant_spell', 120, 60) and caster_can_see_target == true
         error: Select a visible actual force source within60feet.
     - set:
         field: _disintegrate_source
@@ -350377,7 +350929,7 @@ tools:
         _scene_actor_entity: _scene_actor_entity
         _scene_exposure: _scene_exposure
     - require:
-        condition: _scene_distance <= 5 and _scene_same_plane == true
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 30, 5) and _scene_same_plane == true
         error: Darkvision needs actual touch range and a clear shared plane.
     - set:
         field: _darkvision_touch_from
@@ -350493,7 +351045,7 @@ tools:
       export_context:
         _scene_distance: _grid_distance
     - require:
-        condition: _scene_distance <= 30
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 60, 30)
         error: The Arcane Eye origin is outside the actual 30-foot range.
     metadata:
       category: internal
@@ -350601,7 +351153,7 @@ tools:
         export_context:
           _scene_distance: _grid_distance
       - require:
-          condition: _scene_distance <= 120
+          condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
           error: The actual Dispel target is outside 120 feet.
       - call: srd_information_barriers
         params:
@@ -350616,7 +351168,7 @@ tools:
           error: A solid barrier blocks the actual Dispel path.
       on_false:
       - require:
-          condition: target_distance != null and target_distance >= 0 and target_distance <= 120
+          condition: target_distance != null and target_distance >= 0 and target_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
           error: Establish the ordinary Dispel recipient's current same-plane range within 120 feet.
       - require:
           condition: cover != null and cover != 'total'
@@ -350843,7 +351395,7 @@ tools:
         export_context:
           _scene_distance: _grid_distance
       - require:
-          condition: _scene_distance <= 120
+          condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
           error: The actual Dispel target is outside 120 feet.
       - call: srd_information_barriers
         params:
@@ -350858,7 +351410,7 @@ tools:
           error: A solid barrier blocks the actual Dispel path.
       on_false:
       - require:
-          condition: origin_distance != null and origin_distance >= 0 and origin_distance <= 120
+          condition: origin_distance != null and origin_distance >= 0 and origin_distance <= if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
           error: Establish the selected Light source's current same-plane range within 120 feet.
       - require:
           condition: origin_has_clear_path == true
@@ -351091,8 +351643,8 @@ tools:
         _scene_actor_entity: _scene_actor_entity
         _scene_exposure: _scene_exposure
     - require:
-        condition: _scene_distance <= 5 and _scene_same_plane == true
-        error: Touch needs actual range within 5 feet on the same plane.
+        condition: _scene_distance <= if(caster_state.spell_option_cast == 'distant_spell', 30, 5) and _scene_same_plane == true
+        error: The target is beyond touch, or on another plane.
     - set:
         field: _physical_touch_origin
         value:
@@ -354605,8 +355157,8 @@ tools:
             _mass_cure_nearest: _mass_cure_nearest
             _mass_cure_distance_squared: _mass_cure_distance_squared
         - require:
-            condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_fire_cube.origin[0] - _mass_cure_nearest[0]), abs(_fire_cube.origin[1] - _mass_cure_nearest[1]), abs(_fire_cube.origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= 150
-            error: An actual Fire Storm cube origin exceeds 150 feet.
+            condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_fire_cube.origin[0] - _mass_cure_nearest[0]), abs(_fire_cube.origin[1] - _mass_cure_nearest[1]), abs(_fire_cube.origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= if(caster_state.spell_option_cast == 'distant_spell', 300, 150)
+            error: One of Fire Storm's cubes is beyond the spell's range.
         - set:
             field: _fire_storm_distance
             value: max(_fire_storm_distance, lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_fire_cube.origin[0] - _mass_cure_nearest[0]), abs(_fire_cube.origin[1] - _mass_cure_nearest[1]), abs(_fire_cube.origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001))
@@ -355032,6 +355584,13 @@ tools:
         key: spell
         required: true
       store_as: _environment_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_environment_profile}'
+      export_context:
+        _environment_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - require:
         condition: _environment_profile.family == 'spell_environment' and slot_level >= _environment_profile.base_level
           and slot_level <= 9
@@ -376182,11 +376741,26 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
   read_srd_spell_reach:
-    description: How many feet further than its own range caster_state's `spell` reaches. Exports _spell_more_feet.
+    description: How many feet further than its own range caster_state's `spell` reaches, how many times that is for the option it is cast
+      with, and how far a touch goes. Exports _spell_more_feet, _spell_reach_times and _spell_touch_feet.
     effects:
     - set:
         field: _spell_more_feet
         value: 0
+    - set:
+        field: _spell_reach_times
+        value: 1
+    - set:
+        field: _spell_touch_feet
+        value: 5
+    - condition: caster_state.spell_option_cast == 'distant_spell' and definitions.spells[spell].casting_time != 'reaction'
+      on_true:
+      - set:
+          field: _spell_reach_times
+          value: 2
+      - set:
+          field: _spell_touch_feet
+          value: 30
     - condition: caster_state.creature_kind == 'character'
       on_true:
       - moment:
@@ -376512,10 +377086,15 @@ tools:
         spell: '{spell}'
       export_context:
         _spell_more_feet: _spell_more_feet
+        _spell_reach_times: _spell_reach_times
+        _spell_touch_feet: _spell_touch_feet
     - set:
         field: _lite_cantrip_range
-        value: _lite_cantrip_range + _spell_more_feet
-      condition: _spell_more_feet > 0
+        value: (_lite_cantrip_range + _spell_more_feet) * _spell_reach_times
+    - set:
+        field: _lite_cantrip_range
+        value: max(caster_state.melee_reach, _spell_touch_feet)
+      condition: definitions.spells[spell].range_kind == 'touch'
     metadata:
       category: internal
       visible_to_player: false
@@ -381597,6 +382176,13 @@ tools:
     - set:
         field: _instant_profile
         value: definitions.spells[spell]
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_instant_profile}'
+      export_context:
+        _instant_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - require:
         condition: _instant_profile.family == 'instantaneous_area_save_damage'
         error: Use the approved immediate area profile.
@@ -381838,7 +382424,7 @@ tools:
         value: _scene_can_hear
     - set:
         field: _coord_fact_caster_can_touch_target
-        value: _grid_distance <= 5
+        value: _grid_distance <= touch_feet
     - set:
         field: _coord_fact_cover
         value: '''none'''
@@ -381860,6 +382446,11 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
     - param_range_feet_abfa7b7836146760
+    - name: touch_feet
+      description: How far a touch goes.
+      type: number
+      required: false
+      default: 5
   qualify_srd_lite_flame_strike_combat_cylinder:
     effects:
     - call: initialize_srd_lite_constants_67df34cdeb2e
@@ -381872,6 +382463,13 @@ tools:
           == 'cylinder' and _flame_profile.range_feet == 60 and _flame_profile.area_radius_feet == 10
           and _flame_profile.area_height_feet == 40
         error: Use the approved Flame Strike Cylinder profile.
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_flame_profile}'
+      export_context:
+        _flame_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - call: qualify_srd_retained_ice_storm_geometry
       params:
         caster_state: '{_caster_state_id}'
@@ -381911,6 +382509,13 @@ tools:
           == 30) or (spell == 'sleep' and _control_area_profile.behavior == 'sleep' and _control_area_profile.range_feet
           == 60 and _control_area_profile.area_feet == 5))
         error: Use the approved Fear Cone or Sleep Sphere profile.
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_control_area_profile}'
+      export_context:
+        _control_area_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - condition: spell == 'fear'
       on_true:
       - call: collect_srd_cone_creature_targets
@@ -384191,11 +384796,14 @@ tools:
           field: _spell_damage_dice
           value: _spell_damage_dice + _fire_object_cantrip_upgrade_dice
         condition: _fire_object_scaling_mode == 'caster_level' and casting_scaling_level >= _fire_object_upgrade_level_3
+      - set:
+          field: _option_reach
+          value: if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
       - call: qualify_srd_lite_fire_bolt_object
         params:
           caster_state: '{_caster_state_id}'
           object_id: '{object_id}'
-          max_range_feet: 120
+          max_range_feet: '{_option_reach}'
           lasting_state: '{_lasting_state_id}'
           fire_bolt_object_facts: '{fire_bolt_object_facts}'
         export_context:
@@ -384211,6 +384819,9 @@ tools:
       - set:
           field: _fire_attack_disadvantage
           value: disadvantage == true or _fire_object_enemy == true
+      - set:
+          field: _option_reach
+          value: if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
       - call: resolve_srd_lite_fire_bolt_object_attack
         params:
           caster_state: '{_caster_state_id}'
@@ -384220,7 +384831,7 @@ tools:
           damage_die: d10
           dice_count: '{_spell_damage_dice}'
           damage_type: fire
-          max_range_feet: 120
+          max_range_feet: '{_option_reach}'
           advantage: '{advantage}'
           disadvantage: '{_fire_attack_disadvantage}'
           lasting_state: '{_lasting_state_id}'
@@ -386426,6 +387037,13 @@ tools:
         key: spell
         required: true
       store_as: _minor_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_minor_profile}'
+      export_context:
+        _minor_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - require:
         condition: _minor_profile.family == 'minor_world_spell'
         error: Use an actual minor world source profile.
@@ -386663,6 +387281,13 @@ tools:
         key: spell
         required: true
       store_as: _minor_profile
+    - call: change_srd_spell_record
+      params:
+        caster_state: '{_caster_state_id}'
+        record: '{_minor_profile}'
+      export_context:
+        _minor_profile: _changed_record
+      condition: caster_state.spell_option_cast != null
     - require:
         condition: _minor_profile.family == 'minor_world_spell'
         error: Use an actual minor world source profile.
@@ -395183,7 +395808,7 @@ tools:
         != null and caster_state.resources[slot_resource] > 0)
       error: Enhance Ability requires an available slot at or above level 2.
     - condition: family == 'multi_target_concentration_ability_advantage' and base_level == 2 and range_kind
-        == 'touch' and range_feet == 0 and requires_willing == true and duration_rounds == 600 and concentration
+        == 'touch' and range_feet == 0 and requires_willing == true and duration_rounds >= 600 and concentration
         == true and base_targets == 1 and targets_per_slot_level == 1 and trigger == 'ability_check' and
         selection == 'ability_per_target' and operation == 'grant_advantage'
       error: The Enhance Ability profile is incoherent.
