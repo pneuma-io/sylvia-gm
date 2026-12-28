@@ -307,13 +307,12 @@ fn oversized_runtime_is_refused_before_parsing() {
     );
 }
 
-/// The package runtime's node cap (`differences.md` D34): admission counts the nodes of the
-/// runtime with its parameter declarations resolved, and admits at most 600,000 (0.4.1 admitted
-/// at most 501,000). The signal-and-static fixture is padded with a `narrative` list to exactly
+/// The package runtime's node cap (`differences/larger-rulesets-install.md`): admission counts the
+/// nodes of the runtime with its parameter declarations resolved, and admits at most 1,200,000. The signal-and-static fixture is padded with a `narrative` list to exactly
 /// the cap, then to one node more.
 #[test]
 fn a_runtime_at_the_node_cap_is_admitted_and_one_node_more_is_refused() {
-    const CAP: usize = 600_000;
+    const CAP: usize = 1_200_000;
     let vectors = vectors();
     let fixture = vectors["shipped"]
         .as_array()
