@@ -57271,6 +57271,8 @@ tools:
       type: integer
     - name: subclass
       type: string
+      required: false
+      default: ''
   keep_srd_built_options:
     description: The options of one list that the rules carry out, by definitions.srd_built_options, and any of them
       the character has already. A list that isn't named there is kept whole. It changes nothing. Exports
