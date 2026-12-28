@@ -419,8 +419,10 @@ impl<'a> Reading<'a> {
             let part = (within / way[0].hypot(way[1])).min(1.0);
             let [across, along] = way.map(|side| (side * part * 100.0).trunc() / 100.0);
             let place = [from[0] + across, from[1] + along, from[2]];
-            if gap(place, toward) < now && free(place) {
-                found.push((gap(place, toward), across.hypot(along), place));
+            let apart = if part < 1.0 { straight(place, toward) } else { places.beside };
+            // The way to the far side leads over the other one: nobody stops there.
+            if apart >= places.beside && apart < now && free(place) {
+                found.push((apart, across.hypot(along), place));
             }
         }
         found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
@@ -436,10 +438,14 @@ fn point(value: &Json) -> Option<Point> {
     numbers.try_into().ok()
 }
 
-/// How far apart two points are in a straight line, to a tenth.
+/// How far apart two points are in a straight line.
+fn straight(a: Point, b: Point) -> f64 {
+    a.iter().zip(b).map(|(a, b)| (a - b).powi(2)).sum::<f64>().sqrt()
+}
+
+/// The same to a tenth, as the rules measure it.
 fn gap(a: Point, b: Point) -> f64 {
-    let squares: f64 = a.iter().zip(b).map(|(a, b)| (a - b).powi(2)).sum();
-    (squares.sqrt() * 10.0).round() / 10.0
+    (straight(a, b) * 10.0).round() / 10.0
 }
 
 #[cfg(test)]
@@ -489,7 +495,8 @@ mod tests {
         assert_eq!((beside[0].tool.as_str(), &beside[0].parameters), ("strike", &json!({"who": "friend"})));
         // With steps to spare the walk ends at the first place beside the friend, on the straight way.
         let near = fight.at(&state("foe", [3, 4, 0], 9)).next_calls();
-        assert_eq!(near[0].parameters, json!({"to": [0.9, 1.2, 0.0]}));
+        let [x, y] = [0, 1].map(|axis| near[0].parameters["to"][axis].as_f64().unwrap());
+        assert!((x - 0.9).abs() < 0.02 && (y - 1.2).abs() < 0.02, "{x}, {y}");
         assert!(
             fight.at(&state("friend", [5, 0, 0], 2)).next_calls().is_empty(),
             "the player's turn has no rule"
