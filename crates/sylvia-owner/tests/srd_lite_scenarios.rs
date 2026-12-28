@@ -22205,19 +22205,28 @@ impl SavedFight {
     }
 
     fn said_on(&self, fight: &OpenFight, queue: &[J]) -> Option<String> {
-        use sylvia_app::authority::direct_actions::player_action_availability;
-        let (step, ahead) = queue.split_last().unwrap();
-        let (step, ahead) = (json!([step]), json!(ahead));
-        let asked = player_action_availability(fight.store(), FIGHT, fight.revision, &step, &ahead);
-        let answer = self.runtime.block_on(asked).unwrap();
-        let result = &answer["results"][0];
+        let result = self.answer_on(fight, queue);
         let reason = result["reason"].as_str().map(str::to_owned);
         assert_eq!(result["available"] == true, reason.is_none(), "{result:#}");
         reason
     }
 
+    /// All the page is told of `queue`'s last step: whether it can be queued, why not, and what the map
+    /// draws of it.
+    fn answer_on(&self, fight: &OpenFight, queue: &[J]) -> J {
+        use sylvia_app::authority::direct_actions::player_action_availability;
+        let (step, ahead) = queue.split_last().unwrap();
+        let (step, ahead) = (json!([step]), json!(ahead));
+        let asked = player_action_availability(fight.store(), FIGHT, fight.revision, &step, &ahead);
+        self.runtime.block_on(asked).unwrap()["results"][0].clone()
+    }
+
     /// The same queue run whole: how each step ended (its status, then its error).
     fn ran(&self, queue: &[J]) -> Vec<(String, String)> {
+        self.ran_on(&self.copy(|_| {}), queue)
+    }
+
+    fn ran_on(&self, fight: &OpenFight, queue: &[J]) -> Vec<(String, String)> {
         use sylvia_app::action_sequences::{
             compose_action_sequence, execute_action_sequence, ComposeRequest, ExecuteRequest,
         };
@@ -22230,7 +22239,6 @@ impl SavedFight {
                 step
             })
             .collect();
-        let fight = self.copy(|_| {});
         let queue = self.runtime.block_on(async {
             let store = fight.store();
             let owner =
@@ -22549,6 +22557,98 @@ fn a_queue_never_tells_what_the_player_does_not_know() {
         assert_eq!(fight.said(&queues[1])[0], None);
         let ran = fight.ran(&queues[1]);
         assert_eq!((ran[0].0.as_str(), ran[1].0.as_str()), ("committed", "pending"));
+    });
+}
+
+/// Something solid, on the player's map as `label` or, without one, only on the Game Master's.
+fn standing(id: &str, label: Option<&str>, shape: J) -> J {
+    json!({"id": id, "map_id": "field", "active": true, "movement": "blocking", "visibility": "opaque", "occupies_cells": true,
+           "metadata": label.map_or(json!({}), |label| json!({"player": {"label": label, "kind": "object"}})),
+           "volume": shape,
+           "destroyed": {"active": false, "movement": "passable", "visibility": "clear"}})
+}
+
+fn block(min: [f64; 3], max: [f64; 3]) -> J {
+    json!({"kind": "box", "min": min, "max": max})
+}
+
+/// A fight saved with Bram, 5 ft wide, overlapping something solid goes on: he walks away over open
+/// floor, and never through the thing or to the far side of a wall. The refusal names the thing only
+/// when his map shows it: before the click, and after it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_creature_stuck_in_something_solid_walks_out_of_it() {
+    let post = block([2.0, -0.5, 0.0], [3.0, 0.5, 8.0]);
+    // What he overlaps, where he can go and where he can't.
+    let cases = [
+        // A lever a foot wide, a foot into where he stands.
+        (
+            "Lever",
+            block([1.5, -0.5, 0.0], [2.5, 0.5, 4.0]),
+            vec![[-10.0, 0.0], [0.0, 20.0], [0.0, -20.0]],
+            vec![[10.0, 0.0], [1.0, 0.0]],
+        ),
+        (
+            "Chest",
+            block([2.0, -1.0, 0.0], [5.0, 1.0, 2.0]),
+            vec![[-10.0, 0.0], [0.0, 20.0]],
+            vec![[10.0, 0.0]],
+        ),
+        ("Post", post, vec![[-10.0, 0.0], [0.0, 20.0]], vec![[10.0, 0.0]]),
+        // A wall a foot off his middle, and one he stands in, nearer its west side.
+        (
+            "Wall",
+            block([1.0, -40.0, 0.0], [2.0, 40.0, 10.0]),
+            vec![[-10.0, 0.0], [-10.0, 15.0]],
+            vec![[10.0, 0.0], [10.0, 15.0]],
+        ),
+        (
+            "Inner wall",
+            block([-0.4, -40.0, 0.0], [0.6, 40.0, 10.0]),
+            vec![[-10.0, 0.0], [-10.0, 15.0]],
+            vec![[10.0, 0.0], [10.0, 15.0], [0.0, 15.0]],
+        ),
+    ];
+    let far = [40.0, 0.0, 0.0];
+    in_a_saved_fight("stuck-in-a-solid", bram(), far, vec![], vec![], vec![], |fight| {
+        let among = |solid: Option<J>| {
+            fight.copy(|connection| {
+                change_saved(connection, "state", |state| {
+                    let scene = &mut state["spatial_scene"];
+                    scene["entities"][0]["footprint"] = square(2.5);
+                    if let Some(solid) = solid {
+                        scene["geometry"].as_array_mut().unwrap().push(solid);
+                    }
+                });
+            })
+        };
+        let open_floor = among(None);
+        for (label, shape, free, shut) in cases {
+            let seen = || among(Some(standing("solid-1", Some(label), shape.clone())));
+            let hidden = || among(Some(standing("a-secret-thing", None, shape.clone())));
+            let (shown, unknown) = (seen(), hidden());
+            for [x, y] in free {
+                let queue = [walk("bram", x, y)];
+                assert_eq!(fight.said_on(&shown, &queue), None, "{label}, to {x}, {y}");
+                for there in [seen(), hidden()] {
+                    let ran = fight.ran_on(&there, &queue);
+                    assert_eq!(ran[0], ("committed".to_owned(), String::new()), "{label}, to {x}, {y}");
+                }
+            }
+            for [x, y] in shut {
+                let queue = [walk("bram", x, y)];
+                let told = format!("In the way: {label}. Choose another spot.");
+                assert_eq!(fight.said_on(&shown, &queue).as_ref(), Some(&told), "{label}, to {x}, {y}");
+                assert_eq!(fight.ran_on(&seen(), &queue)[0].1, told, "{label}, to {x}, {y}");
+                // Of one he doesn't know, the map says what it says of open floor, and the walk is
+                // refused in the words for any place with no way to it.
+                let known = fight.answer_on(&open_floor, &queue);
+                assert_eq!(fight.answer_on(&unknown, &queue), known, "{label}, to {x}, {y}");
+                let (status, told) = fight.ran_on(&hidden(), &queue).remove(0);
+                assert_ne!(status, "committed", "{label}, to {x}, {y}");
+                assert_eq!(told, "The rules can't find a way there. Choose a nearer spot.");
+            }
+        }
     });
 }
 

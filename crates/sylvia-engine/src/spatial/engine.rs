@@ -1498,21 +1498,80 @@ pub(crate) fn sweep_enters_solid(
     }
     let start = [0, 1].map(|i| origin[i] + near * (destination[i] - origin[i]));
     let end = [0, 1].map(|i| origin[i] + far * (destination[i] - origin[i]));
-    let (lower, upper, radius) = if solid.kind == ShapeKind::Box {
-        ([solid.lower[0], solid.lower[1]], [solid.upper[0], solid.upper[1]], mover.radius())
+    let (lower, upper, radius) = kept_out_of(mover, solid, half);
+    swept_footprint_hits_box(start, end, lower, upper, [0.0, 0.0], Some(radius))
+}
+
+/// Where the mover's middle can't be without its body entering `solid`, seen from above: a box, and
+/// everything nearer to it than the radius.
+fn kept_out_of(mover: &Shape, solid: &Shape, half: V2) -> (V2, V2, f64) {
+    let round = |shape: &Shape| if shape.kind == ShapeKind::Box { 0.0 } else { shape.radius() };
+    let (lower, upper) = if solid.kind == ShapeKind::Box {
+        ([solid.lower[0], solid.lower[1]], [solid.upper[0], solid.upper[1]])
     } else {
         let center = solid.center();
-        if mover.kind == ShapeKind::Box {
-            (
-                [center[0] - half[0], center[1] - half[1]],
-                [center[0] + half[0], center[1] + half[1]],
-                solid.radius(),
-            )
-        } else {
-            ([center[0], center[1]], [center[0], center[1]], solid.radius() + mover.radius())
-        }
+        ([center[0], center[1]], [center[0], center[1]])
     };
-    swept_footprint_hits_box(start, end, lower, upper, [0.0, 0.0], Some(radius))
+    let half = if mover.kind == ShapeKind::Box { half } else { [0.0, 0.0] };
+    (
+        [0, 1].map(|axis| lower[axis] - half[axis]),
+        [0, 1].map(|axis| upper[axis] + half[axis]),
+        round(solid) + round(mover),
+    )
+}
+
+/// Whether a body that already overlaps `solid` where it is only comes out of it on this way: the
+/// overlap grows at no point of it. How far a body is from the nearest way out of a convex solid can't
+/// first shrink and then grow along a straight line, so how the way begins tells the whole of it.
+///
+/// A body whose middle is inside comes out on the nearest side only; of sides equally near it is the
+/// first of west, east, south and north. Up or down is a way out only of something at least as wide as
+/// the body, such as a floor drawn a little high: nobody crosses a low wall by standing in it.
+fn only_comes_out(mover: &Shape, solid: &Shape, origin: V3, destination: V3, half: V2, height: f64) -> bool {
+    let way = [0, 1, 2].map(|axis| destination[axis] - origin[axis]);
+    let (rise, drop) = (solid.upper[2] - origin[2], origin[2] + height - solid.lower[2]);
+    let (lower, upper, radius) = kept_out_of(mover, solid, half);
+    let nearest = [0, 1].map(|axis| origin[axis].clamp(lower[axis], upper[axis]));
+    let off = [0, 1].map(|axis| origin[axis] - nearest[axis]);
+    let gap = hypot(&off);
+    // Each side it may come out on: how far that is, and which way.
+    let sides: Vec<(f64, V2)> = if gap > 0.0 {
+        vec![(radius - gap, off.map(|part| part / gap))]
+    } else {
+        vec![
+            (radius + origin[0] - lower[0], [-1.0, 0.0]),
+            (radius + upper[0] - origin[0], [1.0, 0.0]),
+            (radius + origin[1] - lower[1], [0.0, -1.0]),
+            (radius + upper[1] - origin[1], [0.0, 1.0]),
+        ]
+    };
+    let least = min_first(sides.iter().map(|(depth, _)| *depth));
+    if hypot(&way) <= EPSILON || least <= 0.0 || rise <= 0.0 || drop <= 0.0 {
+        return false;
+    }
+    if min_first([rise, drop]) < least - TOUCH {
+        let worse = if rise <= drop { way[2] < -TOUCH } else { way[2] > TOUCH };
+        if worse {
+            return false;
+        }
+        if (0..2).all(|axis| solid.upper[axis] - solid.lower[axis] >= 2.0 * half[axis] - TOUCH) {
+            return true;
+        }
+    }
+    let along = |side: &V2| way[0] * side[0] + way[1] * side[1];
+    let middle_inside = if solid.kind == ShapeKind::Box {
+        (0..2)
+            .all(|axis| solid.lower[axis] + TOUCH < origin[axis] && origin[axis] < solid.upper[axis] - TOUCH)
+    } else {
+        let center = solid.center();
+        hypot(&[origin[0] - center[0], origin[1] - center[1]]) < solid.radius() - TOUCH
+    };
+    let mut near = sides.iter().filter(|(depth, _)| *depth <= least + TOUCH).map(|(_, side)| along(side));
+    if middle_inside {
+        near.next().is_some_and(|on| on > TOUCH)
+    } else {
+        near.any(|on| on >= -TOUCH)
+    }
 }
 
 fn entity_row<'p>(scene: &'p CompiledScene, id: &str) -> &'p Json {
@@ -1744,7 +1803,10 @@ fn sweep(scene: &CompiledScene, query: &SweepQuery<'_>, start: Option<V3>) -> Js
     }
     let mut blockers: Vec<(ObjectKind, &str)> = selected
         .iter()
-        .filter(|item| sweep_enters_solid(&mover.shape, &item.shape, origin, destination, half, height))
+        .filter(|item| {
+            sweep_enters_solid(&mover.shape, &item.shape, origin, destination, half, height)
+                && !only_comes_out(&mover.shape, &item.shape, origin, destination, half, height)
+        })
         .map(|item| (item.kind, item.id.as_str()))
         .collect();
     blockers.sort();

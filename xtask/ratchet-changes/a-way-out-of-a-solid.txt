@@ -1,0 +1,2 @@
+# A new played fight: the line that says check.sh runs it names the ruleset, as every such line does.
+ruleset-names crates/sylvia-owner +1
