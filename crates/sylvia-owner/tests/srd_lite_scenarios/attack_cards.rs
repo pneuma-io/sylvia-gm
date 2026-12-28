@@ -25,13 +25,13 @@ fn at(id: &str, x: f64, seen: bool) -> J {
     stands
 }
 
-/// Neri, changed by `neri`, meets `wolves` and acts first. The fight ends once `replies` are done; `saved`
-/// reads the campaign.
+/// Neri, changed by `neri`, meets `wolves` and acts first. `replies` may open with who is hostile to whom, which
+/// is recorded before the fight starts, and they end the fight; `saved` reads the campaign.
 fn meets(
     id: &str,
     neri: impl FnOnce(&mut J, &mut J),
     wolves: Vec<J>,
-    replies: Vec<J>,
+    mut replies: Vec<J>,
     rolls: Vec<J>,
     expect: J,
     saved: impl FnOnce(&Path),
@@ -48,6 +48,9 @@ fn meets(
     }
     let initiative: Vec<i64> = (0..order.len() as i64).map(|place| 20 - 6 * place).collect();
     let bodies = [vec![body("neri", [0.0, 0.0, 0.0], "humanoid")], wolves].concat();
+    let recorded = hostile("", "")["tool"].take();
+    let foes = replies.iter().take_while(|reply| reply["tool"] == recorded).count();
+    all.extend(replies.drain(..foes));
     all.push(if let [first, second] = order.as_slice() {
         tool(
             "start_combat_encounter_entities",
@@ -83,7 +86,7 @@ fn is_private(directory: &Path, tool: &str, words: &str) {
 }
 
 /// Nothing saved or sent of the calls of `tool` has a wolf's name or id in it, apart from what the map told
-/// the rules, which no card is drawn from.
+/// the rules, which no card is drawn from. No saved card has a sum, which would give the wolf's roll.
 fn names_no_wolf(directory: &Path, tool: &str) {
     let mut told = the_page_is_sent(directory, tool);
     for told in &mut told {
@@ -94,6 +97,7 @@ fn names_no_wolf(directory: &Path, tool: &str) {
         *told = sent.to_string();
     }
     for mut saved in saved_results(directory, &[tool]) {
+        assert_eq!(saved["result"]["result_card"]["equation"], J::Null, "{tool}");
         for raw in ["spatial_evidence", "derived_facts"] {
             saved["result"].as_object_mut().unwrap().remove(raw);
         }
@@ -186,12 +190,7 @@ fn an_unseen_creatures_opportunity_attack_has_only_its_outcome_and_damage() {
         vec![at("wolf-1", 5.0, false)],
         neri_walks_off(true),
         vec![d20(15), json!({"sides": 4, "value": 1}), json!({"sides": 4, "value": 1})],
-        json!([
-            no_card(4),
-            card_summary(5, rows),
-            card(5, "details", json!([])),
-            card(5, "equation", J::Null)
-        ]),
+        json!([no_card(4), card_summary(5, rows), card(5, "details", json!([]))]),
         |directory| {
             is_private(directory, "prepare_srd_coordinate_opportunity", "the player is shown nothing of it");
             names_no_wolf(directory, "resolve_opportunity_attack");
@@ -213,9 +212,11 @@ fn a_players_character_is_offered_the_reaction() {
             ends_the_turn(),
             wolf_moves_to(45.0),
             reactor_strikes("neri", "dagger"),
+            the_opportunity_attack_resolves(),
+            the_waiting_move(false),
             ends_the_fight(),
         ],
-        vec![],
+        vec![d20(1)],
         json!([
             card(5, "title", json!("Opportunity Attack available")),
             card_summary(
@@ -255,8 +256,7 @@ fn an_unseen_creatures_bite_has_only_its_outcome_and_damage() {
                     row("Damage", json!(3), true)
                 ])
             ),
-            card(3, "details", json!([])),
-            card(3, "equation", J::Null)
+            card(3, "details", json!([]))
         ]),
         |directory| names_no_wolf(directory, bites),
     );
@@ -377,6 +377,7 @@ fn a_finesse_weapon_strikes_back_with_the_better_ability() {
                 wolf_moves_to(45.0),
                 strikes,
                 the_opportunity_attack_resolves(),
+                the_waiting_move(false),
                 ends_the_fight(),
             ],
             vec![d20(12), json!({"sides": die, "value": 4})],
