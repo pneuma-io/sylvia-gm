@@ -9,7 +9,7 @@
 A Druid of level 2 or higher picks one of the forms on their sheet and becomes that Beast, for half their
 Druid level in hours. They have the Beast's Armor Class, Speed, senses and physical scores, keep their own
 Hit Points, mind, languages, feats and class features, and use the better of the two for each saving
-throw and skill. They gain Temporary Hit Points equal to their Druid level.
+throw and skill. How far they jump goes by the Beast's Strength. They gain Temporary Hit Points equal to their Druid level.
 
 On the map "Attack in this form" has the Beast's own attacks, with everything its stat block adds. An
 Opportunity Attack is made with them too. Weapons and spells are off and say why. A spell the Druid

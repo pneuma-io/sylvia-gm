@@ -54912,7 +54912,9 @@ character_features:
       held_by: {subclass: thief, level: 3}
       answers:
         at: body
-        changes: {climbs: true, jump_score: actor.data.abilities.dexterity}
+        changes:
+          climbs: true
+          jump_score: if(actor_state.form_statistics_replaced == true, actor_state.form_ability_scores.dexterity, actor.data.abilities.dexterity)
     mindless_rage:
       label: Mindless Rage
       text: While your Rage is active you are immune to the Charmed and Frightened conditions, and entering it
@@ -130584,7 +130586,7 @@ tools:
       store_as: _jumper
     - set:
         field: _jump_score
-        value: actor.data.abilities.strength
+        value: if(actor_state.form_statistics_replaced == true, actor_state.form_ability_scores.strength, actor.data.abilities.strength)
     - set:
         field: _jump_score
         value: max(_jump_score, _jumper.jump_score)
