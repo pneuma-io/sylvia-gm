@@ -21500,8 +21500,8 @@ definitions:
       entries:
         "Lightning Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "line", "feet": 90, "wide": 5}}, "save": {"ability": "dexterity", "dc": 19}, "failure": {"damage": [{"dice": "10d10", "count": 10, "die": "10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 12, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 7, "damage_type": "slashing"}, {"dice": "d10", "count": 1, "die": "10", "modifier": 0, "damage_type": "lightning"}]}}
-        "Repulsion Breath": {"usable": false, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 19}}], "not_built": ["Failure: The target is pushed up to 60 feet straight away from the dragon and has the Prone condition"]}
-      not_built: ["Legendary Resistance", "Repulsion Breath", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)", "Thunderclap (Legendary Action)"]
+        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 19}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 60}}}]}
+      not_built: ["Legendary Resistance", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)", "Thunderclap (Legendary Action)"]
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Adult Copper Dragon":
@@ -21607,7 +21607,7 @@ definitions:
       recharges: ["Whirlwind"]
       entries:
         "Thunderous Slam": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 8, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 5, "damage_type": "thunder"}]}}
-        "Whirlwind": {"usable": true, "cost": "action", "recharge": 4, "effects": [{"only": {}, "targets": {"one": true, "area": {"shape": "own_space", "feet": 0}, "max_size_rank": 2}, "save": {"ability": "strength", "dc": 13}, "failure": {"damage": [{"dice": "4d10", "count": 4, "die": "10", "modifier": 2, "damage_type": "thunder"}]}, "half_on_success": true}], "not_built": ["the target is pushed up to 20 feet straight away from the elemental and has the Prone condition"]}
+        "Whirlwind": {"usable": true, "cost": "action", "recharge": 4, "effects": [{"only": {}, "targets": {"one": true, "area": {"shape": "own_space", "feet": 0}, "max_size_rank": 2}, "save": {"ability": "strength", "dc": 13}, "failure": {"damage": [{"dice": "4d10", "count": 4, "die": "10", "modifier": 2, "damage_type": "thunder"}], "conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 20}}, "half_on_success": true}]}
       not_built: ["Air Form"]
       no_rule_needed: []
       elsewhere: ["Multiattack"]
@@ -21684,8 +21684,8 @@ definitions:
       entries:
         "Lightning Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "line", "feet": 120, "wide": 10}}, "save": {"ability": "dexterity", "dc": 23}, "failure": {"damage": [{"dice": "15d10", "count": 15, "die": "10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 16, "reach": 15}, "hit": {"damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 9, "damage_type": "slashing"}, {"dice": "2d8", "count": 2, "die": "8", "modifier": 0, "damage_type": "lightning"}]}}
-        "Repulsion Breath": {"usable": false, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 23}}], "not_built": ["Failure: The target is pushed up to 60 feet straight away from the dragon and has the Prone condition"]}
-      not_built: ["Legendary Resistance", "Repulsion Breath", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)", "Thunderclap (Legendary Action)"]
+        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 23}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 60}}}]}
+      not_built: ["Legendary Resistance", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)", "Thunderclap (Legendary Action)"]
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack", "Spellcasting"]
     "Ancient Copper Dragon":
@@ -22273,8 +22273,8 @@ definitions:
       entries:
         "Lightning Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "line", "feet": 40, "wide": 5}}, "save": {"ability": "dexterity", "dc": 12}, "failure": {"damage": [{"dice": "3d10", "count": 3, "die": "10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d10", "count": 1, "die": "10", "modifier": 3, "damage_type": "slashing"}]}}
-        "Repulsion Breath": {"usable": false, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 12}}], "not_built": ["Failure: The target is pushed up to 30 feet straight away from the dragon and has the Prone condition"]}
-      not_built: ["Repulsion Breath"]
+        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 12}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 30}}}]}
+      not_built: []
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack"]
     "Brown Bear":
@@ -22687,7 +22687,7 @@ definitions:
       entries:
         "Create Whirlwind": {"usable": false, "cost": "action", "not_built": ["The djinni conjures a whirlwind at a point it can see within 120 feet.", "The whirlwind fills a 20-foot-radius, 60-foot-high Cylinder centered on that point.", "The whirlwind lasts until the djinni\u2019s Concentration on it ends.", "The djinni can move the whirlwind up to 20 feet at the start of each of its turns.", "Whenever the whirlwind enters a creature\u2019s space or a creature enters the whirlwind, that creature is subjected to the following effect.", "Strength Saving Throw: DC 17 (a creature makes this save only once per turn, and the djinni is unaffected).", "Failure: While in the whirlwind, the target has the Restrained condition and moves with the whirlwind.", "At the start of each of its turns, the Restrained target takes 21 (6d6) Thunder damage.", "At the end of each of its turns, the target repeats the save, ending the effect on itself on a success."]}
         "Storm Blade": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "count": 2, "die": "6", "modifier": 5, "damage_type": "slashing"}, {"dice": "2d6", "count": 2, "die": "6", "modifier": 0, "damage_type": "lightning"}]}}
-        "Storm Bolt": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 9, "reach": 5}, "hit": {"damage": [{"dice": "3d8", "count": 3, "die": "8", "modifier": 0, "damage_type": "thunder"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "prone", "ends": {}}]}}], "not_built": ["range 120 feet."]}
+        "Storm Bolt": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 9, "reach": 5, "range": 120, "long_range": 120}, "hit": {"damage": [{"dice": "3d8", "count": 3, "die": "8", "modifier": 0, "damage_type": "thunder"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "prone", "ends": {}}]}}]}
       not_built: ["Magic Resistance", "Wishes", "Create Whirlwind"]
       no_rule_needed: ["Elemental Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
@@ -22956,7 +22956,7 @@ definitions:
       recharges: []
       entries:
         "Flame Sword": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 11, "reach": 10}, "hit": {"damage": [{"dice": "4d6", "count": 4, "die": "6", "modifier": 7, "damage_type": "slashing"}, {"dice": "3d6", "count": 3, "die": "6", "modifier": 0, "damage_type": "fire"}]}}
-        "Hammer Throw": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 11, "reach": 5, "range": 60, "long_range": 240}, "hit": {"damage": [{"dice": "3d10", "count": 3, "die": "10", "modifier": 7, "damage_type": "bludgeoning"}, {"dice": "d8", "count": 1, "die": "8", "modifier": 0, "damage_type": "fire"}]}, "not_built": ["the target is pushed up to 15 feet straight away from the giant and has Disadvantage on the next attack roll it makes before the end of its next turn"]}
+        "Hammer Throw": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 11, "reach": 5, "range": 60, "long_range": 240}, "hit": {"damage": [{"dice": "3d10", "count": 3, "die": "10", "modifier": 7, "damage_type": "bludgeoning"}, {"dice": "d8", "count": 1, "die": "8", "modifier": 0, "damage_type": "fire"}], "moves": {"toward": false, "feet": 15}}, "not_built": ["has Disadvantage on the next attack roll it makes before the end of its next turn"]}
       not_built: []
       no_rule_needed: []
       elsewhere: ["Multiattack"]
@@ -23103,7 +23103,7 @@ definitions:
       at_death: []
       recharges: ["Boulder Toss"]
       entries:
-        "Boulder Toss": {"usable": true, "cost": "action", "recharge": 6, "effects": [{"only": {}, "targets": {"area": {"shape": "sphere", "feet": 5}}, "save": {"ability": "dexterity", "dc": 17}, "failure": {"damage": [{"dice": "7d6", "count": 7, "die": "6", "modifier": 0, "damage_type": "bludgeoning"}]}, "failure_also": [{"only": {"max_size_rank": 3}, "outcome": {"conditions": [{"condition": "prone", "ends": {}}]}}], "half_on_success": true}], "not_built": ["The ape hurls a boulder at a point it can see within 90 feet."]}
+        "Boulder Toss": {"usable": true, "cost": "action", "recharge": 6, "effects": [{"only": {}, "targets": {"area": {"shape": "sphere", "feet": 5, "within": 90}}, "save": {"ability": "dexterity", "dc": 17}, "failure": {"damage": [{"dice": "7d6", "count": 7, "die": "6", "modifier": 0, "damage_type": "bludgeoning"}]}, "failure_also": [{"only": {"max_size_rank": 3}, "outcome": {"conditions": [{"condition": "prone", "ends": {}}]}}], "half_on_success": true}]}
         "Fist": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 10}, "hit": {"damage": [{"dice": "3d10", "count": 3, "die": "10", "modifier": 6, "damage_type": "bludgeoning"}]}}
       not_built: ["Leap"]
       no_rule_needed: []
@@ -24166,7 +24166,7 @@ definitions:
       recharges: []
       entries:
         "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 3, "damage_type": "slashing"}, {"dice": "2d6", "count": 2, "die": "6", "modifier": 0, "damage_type": "psychic"}]}}
-        "Corrupting Touch": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 5, "seen": true}, "save": {"ability": "wisdom", "dc": 13}, "failure": {"damage": [{"dice": "3d8", "count": 3, "die": "8", "modifier": 0, "damage_type": "psychic"}]}}], "not_built": ["the target is cursed for 1 hour", "Until the curse ends, the target has the Charmed and Poisoned conditions."]}
+        "Corrupting Touch": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"one": true, "within": 5, "seen": true}, "save": {"ability": "wisdom", "dc": 13}, "failure": {"damage": [{"dice": "3d8", "count": 3, "die": "8", "modifier": 0, "damage_type": "psychic"}], "conditions": [{"condition": "charmed", "ends": {"rounds": 600}}, {"condition": "poisoned", "ends": {"rounds": 600}}]}}], "not_built": ["the target is cursed"]}
       not_built: ["Leap"]
       no_rule_needed: []
       elsewhere: ["Multiattack", "Spellcasting"]
@@ -24383,15 +24383,15 @@ definitions:
       challenge_rating: "2"
       condition_immunities: ["prone"]
       pack_tactics: false
-      attacks: ["Pseudopod"]
-      spelled: {"Pseudopod": "Pseudopod", "pseudopod": "Pseudopod"}
-      spellings: ["Pseudopod", "pseudopod"]
+      attacks: ["Bite", "Pseudopod"]
+      spelled: {"Bite": "Bite", "Pseudopod": "Pseudopod", "bite": "Bite", "pseudopod": "Pseudopod"}
+      spellings: ["Bite", "Pseudopod", "bite", "pseudopod"]
       at_death: []
       recharges: []
       entries:
-        "Bite": {"usable": false, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5, "advantage_if": "held"}, "not_built": ["7 (1d8 + 3) Piercing damage\u2014or 12 (2d8 + 3) Piercing damage if the target is Grappled by the mimic\u2014plus 4 (1d8) Acid damage"]}
+        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5, "advantage_if": "held"}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 3, "damage_type": "piercing"}, {"dice": "d8", "count": 1, "die": "8", "modifier": 0, "damage_type": "acid"}], "held_damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 3, "damage_type": "piercing"}]}}
         "Pseudopod": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 3, "damage_type": "bludgeoning"}, {"dice": "d8", "count": 1, "die": "8", "modifier": 0, "damage_type": "acid"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}}]}}], "not_built": ["Ability checks made to escape this grapple have Disadvantage."]}
-      not_built: ["Adhesive", "Bite", "Shape-Shift"]
+      not_built: ["Adhesive", "Shape-Shift"]
       no_rule_needed: []
       elsewhere: []
     "Minotaur Skeleton":
@@ -25570,14 +25570,14 @@ definitions:
       challenge_rating: "2"
       condition_immunities: ["charmed", "frightened", "grappled", "paralyzed", "petrified", "prone", "restrained", "stunned"]
       pack_tactics: false
-      attacks: []
-      spelled: {}
-      spellings: []
+      attacks: ["Bites"]
+      spelled: {"Bites": "Bites", "bites": "Bites"}
+      spellings: ["Bites", "bites"]
       at_death: []
       recharges: []
       entries:
-        "Bites": {"usable": false, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "not_built": ["8 (1d8 + 4) Piercing damage\u2014or 6 (1d4 + 4) Piercing damage if the swarm is Bloodied\u2014plus 10 (3d6) Poison damage"]}
-      not_built: ["Swarm", "Bites"]
+        "Bites": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 4, "damage_type": "piercing"}, {"dice": "3d6", "count": 3, "die": "6", "modifier": 0, "damage_type": "poison"}], "bloodied_damage": [{"dice": "d4", "count": 1, "die": "4", "modifier": 4, "damage_type": "piercing"}]}}
+      not_built: ["Swarm"]
       no_rule_needed: []
       elsewhere: []
     "Tarrasque":
@@ -25590,7 +25590,7 @@ definitions:
       at_death: []
       recharges: []
       entries:
-        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 19, "reach": 15}, "hit": {"damage": [{"dice": "4d12", "count": 4, "die": "12", "modifier": 10, "damage_type": "piercing"}], "conditions": [{"condition": "grappled", "ends": {"escape_dc": 20}}]}, "not_built": ["Until the grapple ends, the target has the Restrained condition and can\u2019t teleport."]}
+        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 19, "reach": 15}, "hit": {"damage": [{"dice": "4d12", "count": 4, "die": "12", "modifier": 10, "damage_type": "piercing"}], "conditions": [{"condition": "grappled", "ends": {"escape_dc": 20}}, {"condition": "restrained", "ends": {"with": "grappled"}}]}, "not_built": ["Until the grapple ends, the target can\u2019t teleport."]}
         "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 19, "reach": 15}, "hit": {"damage": [{"dice": "4d8", "count": 4, "die": "8", "modifier": 10, "damage_type": "slashing"}]}}
         "Swallow": {"usable": false, "cost": "bonus_action", "not_built": ["Strength Saving Throw: DC 27, one Large or smaller creature Grappled by the tarrasque (it can have up to six creatures swallowed at a time).", "Failure: The target is swallowed, and the Grappled condition ends.", "A swallowed creature has the Blinded and Restrained conditions and can\u2019t teleport, it has Total Cover against attacks and other effects outside the tarrasque, and it takes 56 (16d6) Acid damage at the start of each of the tarrasque\u2019s turns.", "If the tarrasque takes 60 damage or more on a single turn from a creature inside it, the tarrasque must succeed on a DC 20 Constitution saving throw at the end of that turn or regurgitate all swallowed creatures, each of which falls in a space within 10 feet of the tarrasque and has the Prone condition.", "If the tarrasque dies, any swallowed creature no longer has the Restrained condition and can escape from the corpse using 20 feet of movement, exiting Prone."]}
         "Tail": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 19, "reach": 30}, "hit": {"damage": [{"dice": "3d8", "count": 3, "die": "8", "modifier": 10, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 4}, "always": {"conditions": [{"condition": "prone", "ends": {}}]}}]}
@@ -25899,7 +25899,7 @@ definitions:
       recharges: ["Whelm"]
       entries:
         "Slam": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 7, "reach": 5}, "hit": {"damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 4, "damage_type": "bludgeoning"}]}, "effects": [{"only": {"max_size_rank": 2}, "always": {"conditions": [{"condition": "prone", "ends": {}}]}}]}
-        "Whelm": {"usable": true, "cost": "action", "recharge": 4, "effects": [{"only": {}, "targets": {"area": {"shape": "own_space", "feet": 0}}, "save": {"ability": "strength", "dc": 15}, "failure": {"damage": [{"dice": "4d8", "count": 4, "die": "8", "modifier": 4, "damage_type": "bludgeoning"}]}, "failure_also": [{"only": {"max_size_rank": 3}, "outcome": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}}]}}], "half_on_success": true}], "not_built": ["Until the grapple ends, the target has the Restrained condition, is suffocating unless it can breathe water, and takes 9 (2d8) Bludgeoning damage at the start of each of the elemental\u2019s turns.", "The elemental can grapple one Large creature or up to two Medium or smaller creatures at a time with Whelm.", "As an action, a creature within 5 feet of the elemental can pull a creature out of it by succeeding on a DC 14 Strength (Athletics) check."]}
+        "Whelm": {"usable": true, "cost": "action", "recharge": 4, "effects": [{"only": {}, "targets": {"area": {"shape": "own_space", "feet": 0}}, "save": {"ability": "strength", "dc": 15}, "failure": {"damage": [{"dice": "4d8", "count": 4, "die": "8", "modifier": 4, "damage_type": "bludgeoning"}]}, "failure_also": [{"only": {"max_size_rank": 3}, "outcome": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 14}}, {"condition": "restrained", "ends": {"with": "grappled"}}]}}], "half_on_success": true}], "not_built": ["Until the grapple ends, the target is suffocating unless it can breathe water, and takes 9 (2d8) Bludgeoning damage at the start of each of the elemental\u2019s turns.", "The elemental can grapple one Large creature or up to two Medium or smaller creatures at a time with Whelm.", "As an action, a creature within 5 feet of the elemental can pull a creature out of it by succeeding on a DC 14 Strength (Athletics) check."]}
       not_built: ["Freeze", "Water Form"]
       no_rule_needed: []
       elsewhere: ["Multiattack"]
@@ -26188,8 +26188,8 @@ definitions:
       entries:
         "Lightning Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "line", "feet": 60, "wide": 5}}, "save": {"ability": "dexterity", "dc": 15}, "failure": {"damage": [{"dice": "9d10", "count": 9, "die": "10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 8, "reach": 10}, "hit": {"damage": [{"dice": "2d10", "count": 2, "die": "10", "modifier": 5, "damage_type": "slashing"}]}}
-        "Repulsion Breath": {"usable": false, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 15}}], "not_built": ["Failure: The target is pushed up to 40 feet straight away from the dragon and has the Prone condition"]}
-      not_built: ["Repulsion Breath"]
+        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 15}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 40}}}]}
+      not_built: []
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack"]
     "Young Copper Dragon":
@@ -46642,6 +46642,7 @@ definitions:
     hold_monster: {"action": "cast-group", "limits": {"spell_slot_5": 1, "spell_slot_6": 2, "spell_slot_7": 3, "spell_slot_8": 4, "spell_slot_9": 5}}
     hold_person: {"action": "cast-group", "limits": {"spell_slot_2": 1, "spell_slot_3": 2, "spell_slot_4": 3, "spell_slot_5": 4, "spell_slot_6": 5, "spell_slot_7": 6, "spell_slot_8": 7, "spell_slot_9": 8}}
     hunters_mark: {"action": "cast-spell"}
+    ice_knife: {"action": "cast-spell"}
     ice_storm: {"action": "cast-point", "shape": "cylinder", "size": 20}
     lightning_bolt: {"action": "cast-direction", "shape": "line", "size": 100}
     longstrider: {"action": "cast-group", "limits": {"spell_slot_1": 1, "spell_slot_2": 2, "spell_slot_3": 3, "spell_slot_4": 4, "spell_slot_5": 5, "spell_slot_6": 6, "spell_slot_7": 7, "spell_slot_8": 8, "spell_slot_9": 9}}
@@ -46871,7 +46872,6 @@ definitions:
       - enhance_ability
       - hold_monster
       - hold_person
-      - ice_knife
       - longstrider
       - mass_cure_wounds
       - mass_healing_word
@@ -47084,6 +47084,7 @@ action_guarantees:
     lifetime: turn_bound
 character_building:
   participant_kind: player_character
+  after_update: settle_srd_character
   advancement:
     level: character.data.level
     maximum_level: '20'
@@ -49005,6 +49006,7 @@ state_kinds:
                 memory_event_id: {}
                 memory_mode: {}
                 message_words: {}
+                meteor_swarm_points: {}
                 minor_color: {}
                 minor_cube_face: {}
                 minor_description: {}
@@ -50554,6 +50556,7 @@ state_kinds:
             control_profile: {}
             creature_entry: {}
             creature_sequence: {}
+            first_save_turn: {}
             creature_source_id: {}
             ends_owner: {}
             ends_phase: {}
@@ -56635,6 +56638,181 @@ tools:
       category: internal
       visible_to_player: false
       costs_action: false
+  preview_srd_creature_space_route:
+    description: The route a move takes, and the creatures on the player's map that may make an Opportunity
+      Attack on the way.
+    parameters:
+    - name: actor_state
+      kind: creature
+      resolve: entity
+      required: true
+      type: string
+    - name: destination
+      type: array
+      items:
+        type: number
+      min_items: 3
+      max_items: 3
+      required: true
+    - name: mode
+      type: enum
+      required: false
+      enum_values:
+      - walk
+      - fly
+      - climb
+      - swim
+      default: walk
+    - name: difficult_terrain
+      type: boolean
+      required: false
+      default: false
+    - name: lasting_state
+      kind: state
+      required: false
+      default: state
+      resolve: entity
+      model_hidden: true
+      type: string
+    - name: levitate_source_id
+      required: false
+      default: ''
+      model_hidden: true
+      type: string
+    - name: witness_state_ids
+      type: array
+      items:
+        type: string
+      required: false
+    - name: known_spell_effect
+      type: boolean
+      required: false
+      default: false
+    effects:
+    - call: qualify_srd_creature_space_route
+      params:
+        actor_state: '{_actor_state_id}'
+        destination: '{destination}'
+        mode: '{mode}'
+        difficult_terrain: '{difficult_terrain}'
+        lasting_state: '{_lasting_state_id}'
+        levitate_source_id: '{levitate_source_id}'
+        witness_state_ids: '{witness_state_ids}'
+        known_spell_effect: '{known_spell_effect}'
+      export_context: '*'
+    - set:
+        field: _reach_warning
+        value: null
+    - set:
+        field: _reach_names
+        value: []
+    - set:
+        field: _reach_left
+        value: []
+    - set:
+        field: _reach_bodies
+        value: []
+    - set:
+        field: _reach_scene_bodies
+        value: lasting_state.spatial_scene.entities
+    - for_each:
+        collection: _reach_scene_bodies
+        as: _reach_body
+        do:
+        - condition: _reach_body.active == true and _reach_body.metadata.player != null and _reach_body.metadata.participant_ref
+            != null and _reach_body.metadata.creature_type != null and _reach_body.metadata.participant_ref
+            != _actor_state_id
+          on_true:
+          - list_push:
+              list: _reach_bodies
+              value: _reach_body
+    - set:
+        field: _reach_places
+        value: _detour_route.points
+    - set:
+        field: _reach_from
+        value: _detour_route.points[0]
+    - for_each:
+        collection: _reach_places
+        as: _reach_to
+        do:
+        - condition: _reach_to[0] != _reach_from[0] or _reach_to[1] != _reach_from[1] or _reach_to[2] !=
+            _reach_from[2]
+          on_true:
+          - set:
+              field: _reach_mover
+              value:
+                id: _detour_mover.id
+                position: _reach_from
+                footprint: _detour_mover.footprint
+                metadata: _detour_mover.metadata
+          - for_each:
+              collection: _reach_bodies
+              as: _reach_body
+              do:
+              - condition: _reach_body.metadata.participant_ref not in _reach_left
+                on_true:
+                - set:
+                    field: _reach_pair
+                    value:
+                    - _reach_mover
+                    - _reach_body
+                - call: qualify_srd_coordinate_opportunity_reactor
+                  params:
+                    mover_state: '{_actor_state_id}'
+                    reactor_state: '{_reach_body.metadata.participant_ref}'
+                    destination: '{_reach_to}'
+                    bodies: '{_reach_pair}'
+                    as_shown: true
+                  export_context:
+                    _coordinate_reactor: _coordinate_reactor
+                - condition: _coordinate_reactor != null
+                  on_true:
+                  - list_push:
+                      list: _reach_left
+                      value: _reach_body.metadata.participant_ref
+                  - list_push:
+                      list: _reach_names
+                      value: _reach_body.metadata.player.label
+          - set:
+              field: _reach_from
+              value: _reach_to
+    - condition: len(_reach_names) > 0
+      on_true:
+      - set:
+          field: _reach_index
+          value: 0
+      - for_each:
+          collection: _reach_names
+          as: _reach_name
+          do:
+          - set:
+              field: _reach_index
+              value: _reach_index + 1
+          - set:
+              field: _reach_warning
+              value: _reach_warning + ', ' + _reach_name
+            condition: _reach_index > 1 and _reach_index < len(_reach_names)
+          - set:
+              field: _reach_warning
+              value: _reach_warning + ' and ' + _reach_name
+            condition: _reach_index > 1 and _reach_index == len(_reach_names)
+          - set:
+              field: _reach_warning
+              value: _reach_name
+            condition: _reach_index == 1
+      - set:
+          field: _reach_warning
+          value: _reach_warning + ' may attack as you leave its reach'
+        condition: len(_reach_names) == 1
+      - set:
+          field: _reach_warning
+          value: _reach_warning + ' may attack as you leave their reach'
+        condition: len(_reach_names) > 1
+    metadata:
+      category: internal
+      visible_to_player: false
+      costs_action: false
   plan_srd_creature_space_route:
     description: Select a bounded physical route around forbidden creature spaces.
     parameters:
@@ -58568,6 +58746,38 @@ tools:
           - sleight_of_hand
           - stealth
           - survival
+  settle_srd_character:
+    description: What a rules update moves on a saved character - the class options its recorded levels chose go
+      into the list the rules read, so a feature that needs one works at once. A character that has the list, or
+      whose levels chose none, stays as it is.
+    effects:
+    - condition: character_state.class_options == null
+      on_true:
+      - call: read_srd_class_options
+        params:
+          character: '{_character_id}'
+          character_state: '{_character_state_id}'
+        export_context:
+          _held_options: _held_options
+      - call: split_srd_class_options
+        params:
+          options: '{_held_options}'
+        export_context:
+          _listed_options: _listed_options
+      - set:
+          field: '{_character_state_id}.class_options'
+          value: _listed_options
+        condition: len(_listed_options) > 0
+      on_false: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: character
+      resolve: participant
+    - name: character_state
+      kind: creature
+      resolve: entity
   record_srd_class_options:
     description: Record what a character's class levels already gave them when the sheet doesn't have it, such as
       an Eldritch Invocation, a Druid's Wild Shape forms or an Elf's spellcasting lineage. The player's card
@@ -62738,7 +62948,8 @@ tools:
                       - set:
                           field: _named
                           value: _named + _feature.choice + ' '
-                        condition: _feature.id == _option.id or (_feature.id == _set.id and _option.name in _feature.choice)
+                        condition: _feature.id == _option.id or (_feature.id == _set.id and (_option.name in _feature.choice
+                          or _option.id in _feature.choice))
                   - condition: _named != ''
                     on_true:
                     - set:
@@ -81437,13 +81648,12 @@ tools:
         condition: _equipped_two_handed == false or 'versatile' in _reaction_weapon.properties or 'two_handed'
           in _reaction_weapon.properties or 'two_handed_unless_mounted' in _reaction_weapon.properties
         error: This weapon has no two-handed attack mode.
-    - set:
-        field: _reaction_reach
-        value: 5
-    - set:
-        field: _reaction_reach
-        value: 10
-      condition: '''reach'' in _reaction_weapon.properties'
+    - call: read_srd_opportunity_reach
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+      export_context:
+        _reaction_reach: _opportunity_reach
     - require:
         condition: attack_distance <= _reaction_reach
         error: The target is beyond the selected melee weapon reach.
@@ -88875,6 +89085,49 @@ tools:
     parameters:
     - param_actor_state_d3c054b169a46c77
     - param_lasting_state_7bff8d20c3cf7d0f
+  keep_srd_area_rows:
+    description: 'What an area did to one creature, as its card may show it. Exports _kept_summary_rows and
+      _kept_detail_rows: the rows given, or none when the player can''t see the creature. The Game Master is then
+      told what they say, without a name.'
+    effects:
+    - set:
+        field: _kept_summary_rows
+        value: summary_rows
+    - set:
+        field: _kept_detail_rows
+        value: detail_rows
+    - condition: unseen == true
+      on_true:
+      - for_each:
+          collection: detail_rows
+          as: _unseen_area_row
+          do:
+          - narrate:
+              text: 'The player can''t see one creature this reached, and isn''t shown it. Do not tell the player. {_unseen_area_row.value}'
+              style: system
+            condition: _unseen_area_row.equation == null
+      - set:
+          field: _kept_summary_rows
+          value: []
+      - set:
+          field: _kept_detail_rows
+          value: []
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: unseen
+      type: boolean
+      required: false
+      default: false
+    - name: summary_rows
+      type: array
+      items:
+        type: object
+    - name: detail_rows
+      type: array
+      items:
+        type: object
   read_srd_shown_armor_class:
     description: 'The Armor Class an attack''s card may show. Exports _shown_armor_class: null when the player can''t
       see the target. The Game Master is then told the number instead.'
@@ -92370,6 +92623,7 @@ tools:
           ends_owner: _held_owner
           ends_phase: _held_phase
           over_at_turn: _held_turn
+          first_save_turn: null
           tied_to: _row_given.ends.with
           second_failure: _held_second
           wakes: _row_given.ends.wakes == true
@@ -93347,6 +93601,12 @@ tools:
         field: _settled_second
         value: _settled.second_failure
     - set:
+        field: _settled_sequence
+        value: _settled.sequence
+    - set:
+        field: _settled_at_turn_end
+        value: _settled.ends_phase == 'end' and _settled.ends_owner == _target_state_id and target_state.turns_started != null
+    - set:
         field: _creature_condition_row
         value: null
     - call: retire_srd_timed_condition_source
@@ -93394,6 +93654,23 @@ tools:
             entry_name: '{_settled.creature_entry}'
           export_context:
             _settled_texts: _outcome_texts
+        - condition: _settled_at_turn_end == true and target_state.timed_condition_source_ids != null
+          on_true:
+          - set:
+              field: _settled_new_ids
+              value: target_state.timed_condition_source_ids
+          - for_each:
+              collection: _settled_new_ids
+              as: _settled_new_id
+              do:
+              - set:
+                  field: _settled_new
+                  value: lasting_state.timed_condition_sources[_settled_new_id]
+              - set:
+                  field: lasting_state.timed_condition_sources.{_settled_new_id}.first_save_turn
+                  value: target_state.turns_started + 1
+                condition: _settled_new.installed == true and _settled_new.creature_sequence == _settled_new.sequence and _settled_new.sequence
+                  > _settled_sequence and _settled_new.repeat_save_timing == 'end_of_target_turn'
         - set:
             field: _creature_condition_short
             value: '''Still '' + _settled_name'
@@ -93846,6 +94123,13 @@ tools:
           - set:
               field: _printed_damage
               value: value_or(_printed_entry.hit.damage[0], null)
+          - set:
+              field: _printed_damage
+              value:
+                dice: ''''''
+                modifier: 0
+                damage_type: damage_type
+            condition: _printed_damage == null and _printed_entry.attack != null
           - condition: _printed_damage != null
             on_true:
             - set:
@@ -94105,6 +94389,14 @@ tools:
         field: _reach_most
         value: 5
       condition: _reach_given.area.shape == 'own_space'
+    - set:
+        field: _reach_word
+        value: if(_reach_given.held_by_source == true, 'it has ', 'that is ') + definitions.srd_condition_names[_reach_given.has_condition]
+      condition: _reach_given.has_condition != null
+    - require:
+        condition: _reach_given.has_condition == null or (_reach_given.has_condition in target_state.conditions and (_reach_given.held_by_source
+          != true or target_state.grappled_by == _actor_state_id))
+        error: '{entry_name} needs a creature {_reach_word}. Choose another target or action.'
     - call: find_srd_scene_body
       params:
         subject: '{_actor_state_id}'
@@ -94266,6 +94558,15 @@ tools:
           - set:
               field: _creature_modifier_shift
               value: _creature_attack_entry.hit.bloodied_damage[0].modifier - _creature_attack_entry.hit.damage[0].modifier
+        - condition: _creature_attack_entry.hit.held_damage != null and target_state.grappled_by == _actor_state_id
+            and damage_expression != 'fixed-1' and _creature_attack_entry.hit.held_damage[0].dice != ''
+          on_true:
+          - set:
+              field: _creature_damage_dice
+              value: _creature_attack_entry.hit.held_damage[0].dice
+          - set:
+              field: _creature_modifier_shift
+              value: _creature_attack_entry.hit.held_damage[0].modifier - _creature_attack_entry.hit.damage[0].modifier
     metadata:
       category: internal
       visible_to_player: false
@@ -94868,7 +95169,7 @@ tools:
           as: _area_row
           do:
           - condition: _area_row.active == true and _area_row.metadata.participant_ref != null and _area_row.metadata.is_object
-              != true and _area_row.metadata.participant_ref != _actor_state_id and _area_row.metadata.plane == _area_source.metadata.plane
+              != true and _area_row.metadata.creature_type != 'object' and _area_row.metadata.participant_ref != _actor_state_id and _area_row.metadata.plane == _area_source.metadata.plane
             on_true:
             - set:
                 field: _area_bodies
@@ -94891,7 +95192,7 @@ tools:
           value:
           - (_area_low[0] + _area_high[0]) * 0.5
           - (_area_low[1] + _area_high[1]) * 0.5
-          - (_area_low[2] + _area_high[2]) * 0.5
+          - (_area_low[2] + _area_high[2] + _area_first.height) * 0.5
       - condition: _area_given.within != null
         on_true:
         - set:
@@ -94919,22 +95220,39 @@ tools:
           as: _area_row
           do:
           - condition: _area_row.active == true and _area_row.metadata.participant_ref != null and _area_row.metadata.is_object
-              != true and _area_row.metadata.plane == _area_source.metadata.plane
+              != true and _area_row.metadata.creature_type != 'object' and _area_row.metadata.plane == _area_source.metadata.plane
             on_true:
-            - set:
-                field: _area_bodies
-                value:
-                - _area_row
-            - call: measure_srd_point_grid_distance
+            - call: derive_srd_point_area_body_nearest
               params:
-                bodies: '{_area_bodies}'
+                body: '{_area_row}'
                 point: '{_area_point}'
               export_context:
-                _area_distance: _grid_distance
+                _area_squared: _mass_cure_distance_squared
             - list_push:
                 list: _creature_area_targets
                 value: _area_row.metadata.participant_ref
-              condition: _area_distance <= _area_given.feet and _area_row.metadata.participant_ref not in _creature_area_targets
+              condition: _area_squared <= _area_given.feet ** 2 and _area_row.metadata.participant_ref not in _creature_area_targets
+    - condition: _creature_area_targets != null and (_area_given.shape == 'sphere' or _area_given.shape == 'emanation')
+      on_true:
+      - set:
+          field: _area_from
+          value:
+          - _area_source.position[0]
+          - _area_source.position[1]
+          - _area_source.position[2] + _area_source.height * 0.5
+      - set:
+          field: _area_from
+          value: _area_point
+        condition: _area_given.shape == 'sphere'
+      - call: collect_srd_sunburst_cover_targets
+        params:
+          source_state: '{_actor_state_id}'
+          targets: '{_creature_area_targets}'
+          origin: '{_area_from}'
+        export_context:
+          _creature_area_targets: _srd_area_targets
+          _creature_area_half: _srd_area_half_cover
+          _creature_area_three_quarters: _srd_area_three_quarters
     - condition: _creature_area_targets != null
       on_true:
       - condition: _area_first != null and _area_first.metadata.participant_ref not in _creature_area_targets
@@ -94952,7 +95270,7 @@ tools:
         - require:
             condition: _area_first.metadata.participant_ref in _creature_area_targets
             error: The first creature in 'targets' is {_area_distance} feet away and outside the area of {entry_name}, which is {_area_given.feet}
-              feet. Move first, or give another 'direction'.
+              feet, or behind something solid. Move first, or give another 'direction'.
       - for_each:
           collection: _area_unmapped
           as: _area_named
@@ -95644,7 +95962,11 @@ tools:
             collection: _effect_ids
             as: _effect_target_id
             do:
+            - set:
+                field: _effect_allowed
+                value: false
             - call: check_srd_creature_effect_target
+              condition: _effect_target_id != _effect_source_id
               params:
                 target_state: '{_effect_target_id}'
                 source_state_id: '{_effect_source_id}'
@@ -102249,6 +102571,10 @@ tools:
       - set:
           field: target.timed_condition_unowned_paralyzed
           value: true
+    - set:
+        field: target.timed_condition_unowned_petrified
+        value: true
+      condition: condition == 'petrified'
     - condition: condition == 'restrained'
       on_true:
       - set:
@@ -103892,6 +104218,11 @@ tools:
         collection: _srd_area_targets
         as: _breath_target
         do:
+        - call: read_srd_player_sight
+          params:
+            actor_state: '{_breath_target}'
+          export_context:
+            _area_unseen: _player_cannot_see
         - call: resolve_srd_dragon_breath_target
           params:
             spell: '{actor_state.summon_spell_id}'
@@ -103906,9 +104237,19 @@ tools:
             three_quarters_cover_targets: '{_srd_area_three_quarters}'
             source_state_id: '{_actor_state_id}'
             witness_state_ids: '{witness_state_ids}'
-            prior_rows: '{_summon_breath_rows}'
+            prior_rows: []
           export_context:
-            _summon_breath_rows: _spell_detail_rows
+            _breath_target_rows: _spell_detail_rows
+        - call: keep_srd_area_rows
+          params:
+            unseen: '{_area_unseen}'
+            summary_rows: []
+            detail_rows: '{_breath_target_rows}'
+          export_context:
+            _breath_target_rows: _kept_detail_rows
+        - set:
+            field: _summon_breath_rows
+            value: _summon_breath_rows + _breath_target_rows
     - call: finish_srd_shared_action_settlements
       params:
         lasting_state: '{_lasting_state_id}'
@@ -108839,7 +109180,10 @@ tools:
           - condition: _timed_condition_end_turn_source.installed == true and _timed_condition_end_turn_source.target_state_id
               == _target_state_id and _timed_condition_end_turn_source.repeat_save_timing == 'end_of_target_turn'
               and (_timed_condition_end_turn_source.spell_id != 'power_word_stun' or _timed_condition_end_turn_source_id
-              == _power_word_stun_source_id)
+              == _power_word_stun_source_id) and (_timed_condition_end_turn_source.creature_sequence !=
+              _timed_condition_end_turn_source.sequence or _timed_condition_end_turn_source.first_save_turn
+              == null or target_state.turns_started == null or _timed_condition_end_turn_source.first_save_turn
+              <= target_state.turns_started)
             on_true:
             - set:
                 field: _timed_save_modifier
@@ -111911,8 +112255,8 @@ tools:
       - set:
           field: _coord_spell
           value: definitions.srd_lite_aliases[spell]
-    - condition: combat.encounter_active == true and _flame_dispatch__target_id != null and _coord_spell
-        in definitions.srd_lite_scalar_geometry_spells
+    - condition: combat.encounter_active == true and _flame_dispatch__target_id != null and (_coord_spell
+        in definitions.srd_lite_scalar_geometry_spells or _coord_spell == 'ice_knife')
       on_true:
       - set:
           field: _coord_range
@@ -112055,6 +112399,51 @@ tools:
         - set:
             field: _instant_cast_three_quarters_cover_targets
             value: _instant_three_quarters
+    - require:
+        condition: spell != 'meteor_swarm' or combat.encounter_active != true or caster_state.pending_srd_completion_id
+          != null or (meteor_swarm_points != null and len(meteor_swarm_points) == 4)
+        error: Missing input 'meteor_swarm_points'. Choose the four points Meteor Swarm falls on; the map finds
+          the creatures in its spheres.
+    - condition: combat.encounter_active == true and (spell == 'ice_knife' or (spell == 'meteor_swarm' and
+        meteor_swarm_points != null and len(meteor_swarm_points) > 0))
+      on_true:
+      - condition: spell == 'ice_knife'
+        on_true:
+        - require:
+            condition: _instant_cast__target_id != null
+            error: Ice Knife needs the creature it is thrown at. Check input 'target'.
+        - call: collect_srd_ice_knife_burst
+          params:
+            caster_state: '{_caster_state_id}'
+            target_state: '{_instant_cast__target_id}'
+            burst_feet: '{definitions.spells.ice_knife.area_size_feet}'
+          export_context:
+            _instant_targets: _instant_targets
+            _instant_half_cover: _instant_half_cover
+            _instant_three_quarters: _instant_three_quarters
+            _instant_origin_distance: _instant_origin_distance
+        on_false:
+        - call: collect_srd_meteor_swarm
+          params:
+            caster_state: '{_caster_state_id}'
+            meteor_swarm_points: '{meteor_swarm_points}'
+          export_context:
+            _instant_targets: _instant_targets
+            _instant_half_cover: _instant_half_cover
+            _instant_three_quarters: _instant_three_quarters
+            _instant_origin_distance: _instant_origin_distance
+      - set:
+          field: _instant_cast_targets
+          value: _instant_targets
+      - set:
+          field: _instant_cast_half_cover_targets
+          value: _instant_half_cover
+      - set:
+          field: _instant_cast_three_quarters_cover_targets
+          value: _instant_three_quarters
+      - set:
+          field: _instant_cast_origin_distance
+          value: _instant_origin_distance
     - set:
         field: _ms
         value: spell
@@ -116590,7 +116979,7 @@ tools:
           family: '{_spell_definition.family}'
           caster_state: '{_caster_state_id}'
           target: '{_scalar_target_id}'
-          targets: '{targets}'
+          targets: '{_instant_cast_targets}'
           half_cover_targets: '{_half_cover_targets}'
           three_quarters_cover_targets: '{_three_quarters_cover_targets}'
           slot_resource: '{_cast_resource}'
@@ -116612,7 +117001,7 @@ tools:
           area_size_feet: '{_spell_definition.area_size_feet}'
           primary_must_be_affected: '{_spell_definition.primary_must_be_affected}'
           construct_save_disadvantage: '{_spell_definition.construct_save_disadvantage}'
-          target_distance: '{target_distance}'
+          target_distance: '{_cantrip_fact_target_distance}'
           caster_can_see_target: '{_caster_can_see_target}'
           advantage: '{_one_attack_advantage}'
           disadvantage: '{_spell_disadvantage}'
@@ -118248,6 +118637,7 @@ tools:
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_divination_contact_target_c9185b6df8590d6a
     - param_fire_storm_cubes_4ee536fedde24624
+    - param_meteor_swarm_points_51c0a7e2d94b6f38
     - param_environment_web_layer_205f8aeed8658d04
     - param_environment_web_anchor_ids_bc3401c98564d630
     - param_known_area_3dff5d014f012262
@@ -119158,6 +119548,7 @@ tools:
         disintegrate_source_id: '{disintegrate_source_id}'
         divination_contact_target: '{divination_contact_target}'
         fire_storm_cubes: '{fire_storm_cubes}'
+        meteor_swarm_points: '{meteor_swarm_points}'
         environment_web_layer: '{environment_web_layer}'
         environment_web_anchor_ids: '{environment_web_anchor_ids}'
         known_area: '{known_area}'
@@ -119913,6 +120304,7 @@ tools:
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_divination_contact_target_c9185b6df8590d6a
     - param_fire_storm_cubes_4ee536fedde24624
+    - param_meteor_swarm_points_51c0a7e2d94b6f38
     - param_environment_web_layer_205f8aeed8658d04
     - param_environment_web_anchor_ids_bc3401c98564d630
     - param_known_area_3dff5d014f012262
@@ -127025,6 +127417,11 @@ tools:
         != null
       error: The affected target lacks an authoritative saving-throw modifier.
     effects:
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_target_id}'
+      export_context:
+        _area_unseen: _player_cannot_see
     - set:
         field: _visual_damage_spell_name
         value: definitions.srd_lite_spell_display_names[spell]
@@ -127276,6 +127673,14 @@ tools:
               roll: _area_target_concentration_save_roll.total
               modifier: _area_target_concentration_save_modifier
               total: _area_concentration_total
+    - call: keep_srd_area_rows
+      params:
+        unseen: '{_area_unseen}'
+        summary_rows: '{_spell_summary_rows}'
+        detail_rows: '{_spell_detail_rows}'
+      export_context:
+        _spell_summary_rows: _kept_summary_rows
+        _spell_detail_rows: _kept_detail_rows
     narrative:
       on_success: The shared area damage is resolved for one affected creature.
       on_failure: The area spell cannot resolve this affected creature.
@@ -127544,6 +127949,7 @@ tools:
               _spell_area_last_damage_amount: _spell_damage_amount
               _nested_spell_summary_rows: _spell_summary_rows
               _nested_spell_detail_rows: _spell_detail_rows
+              _area_unseen: _area_unseen
               _spell_area_last_concentration_save_dc: _area_target_concentration_save_dc
               _spell_area_last_concentration_save_outcome: _area_target_concentration_save_outcome
               _spell_area_last_concentration_save_roll: _area_target_concentration_save_roll
@@ -127599,6 +128005,7 @@ tools:
                 value:
                   label: '''Effect'''
                   value: _area_effect_text
+              condition: _area_unseen != true
           - for_each:
               collection: _nested_spell_summary_rows
               as: _nested_spell_row
@@ -127625,6 +128032,11 @@ tools:
             - list_push:
                 list: _spell_detail_rows
                 value: _push_row
+              condition: _area_unseen != true
+            - narrate:
+                text: 'The player can''t see one creature this reached, and isn''t shown it. Do not tell the player. {_push_row.value}'
+                style: system
+              condition: _area_unseen == true
       on_false:
       - for_each:
           collection: targets
@@ -127763,6 +128175,11 @@ tools:
     - condition: target.conditions != null
       error: The condition-only area target needs authoritative conditions.
     effects:
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_target_id}'
+      export_context:
+        _area_unseen: _player_cannot_see
     - call: initialize_srd_lite_constants_edf6727b634f
       export_context: '*'
     - set:
@@ -127861,6 +128278,14 @@ tools:
               roll: _card_d20_roll.total
               modifier: _card_d20_modifier
               total: _card_d20_total
+    - call: keep_srd_area_rows
+      params:
+        unseen: '{_area_unseen}'
+        summary_rows: '{_spell_summary_rows}'
+        detail_rows: '{_spell_detail_rows}'
+      export_context:
+        _spell_summary_rows: _kept_summary_rows
+        _spell_detail_rows: _kept_detail_rows
     metadata:
       category: internal
       visible_to_player: false
@@ -127961,6 +128386,11 @@ tools:
     - condition: component_1_damage_type != component_2_damage_type
       error: Composite damage components must have distinct damage types.
     effects:
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_target_id}'
+      export_context:
+        _area_unseen: _player_cannot_see
     - call: initialize_srd_lite_constants_edf6727b634f
       export_context: '*'
     - set:
@@ -128077,6 +128507,14 @@ tools:
               roll: _card_d20_roll.total
               modifier: _card_d20_modifier
               total: _card_d20_total
+    - call: keep_srd_area_rows
+      params:
+        unseen: '{_area_unseen}'
+        summary_rows: '{_spell_summary_rows}'
+        detail_rows: '{_spell_detail_rows}'
+      export_context:
+        _spell_summary_rows: _kept_summary_rows
+        _spell_detail_rows: _kept_detail_rows
     narrative:
       on_success: Each component is save-adjusted before its own defenses and one life-cycle transition.
       on_failure: The composite area damage cannot resolve this target.
@@ -128570,7 +129008,7 @@ tools:
       maximum: 4
     - param_construct_save_disadvantage_d2cc124cbe2eea21
     - name: origin_distance
-      type: integer
+      type: number
       minimum: 0
       maximum: 5280
     - param_witness_state_ids_1dc147c145211b0d
@@ -135170,6 +135608,11 @@ tools:
             field: _control_auto_success
             value: (_control_definition.behavior == 'sleep' and _control_target in sleepless_targets)
               or (_control_definition.behavior == 'enthrall' and _control_target in fighting_caster_targets)
+        - call: read_srd_player_sight
+          params:
+            actor_state: '{_control_target}'
+          export_context:
+            _area_unseen: _player_cannot_see
         - call: resolve_srd_control_actor_eligibility
           params:
             target_state: '{_control_target}'
@@ -135250,17 +135693,31 @@ tools:
             spell_cast_id: '{spell_cast_id}'
             spell_cast_owner: '{_spell_cast_owner_id}'
           condition: _control_install == true
-        - list_push:
-            list: _spell_summary_rows
+        - set:
+            field: _control_summary_rows
             value:
-              label: _control_save_label
+            - label: _control_save_label
               value: _control_save_outcome
-        - list_push:
-            list: _spell_detail_rows
+        - set:
+            field: _control_detail_rows
             value:
-              label: _control_save_label
+            - label: _control_save_label
               value: _control_save_detail
-    - condition: len(targets) == 0
+        - call: keep_srd_area_rows
+          params:
+            unseen: '{_area_unseen}'
+            summary_rows: '{_control_summary_rows}'
+            detail_rows: '{_control_detail_rows}'
+          export_context:
+            _control_summary_rows: _kept_summary_rows
+            _control_detail_rows: _kept_detail_rows
+        - set:
+            field: _spell_summary_rows
+            value: _spell_summary_rows + _control_summary_rows
+        - set:
+            field: _spell_detail_rows
+            value: _spell_detail_rows + _control_detail_rows
+    - condition: len(_spell_summary_rows) == 0
       on_true:
       - list_push:
           list: _spell_summary_rows
@@ -138029,7 +138486,7 @@ tools:
     - name: all_targets_in_area
       type: boolean
     - name: origin_distance
-      type: integer
+      type: number
       required: false
     - name: calm_indifference_targets
       type: array
@@ -143214,6 +143671,7 @@ tools:
           disintegrate_source_kind: '{_pending_action.parameters.disintegrate_source_kind}'
           disintegrate_source_id: '{_pending_action.parameters.disintegrate_source_id}'
           fire_storm_cubes: '{_pending_action.parameters.fire_storm_cubes}'
+          meteor_swarm_points: '{_pending_action.parameters.meteor_swarm_points}'
           environment_web_layer: '{_pending_action.parameters.environment_web_layer}'
           environment_web_anchor_ids: '{_pending_action.parameters.environment_web_anchor_ids}'
           known_area: '{_map_pending_known}'
@@ -144280,10 +144738,9 @@ tools:
       error: Fire Shield affects its actual caster only.
     - condition: spell != 'fire_shield' or actor_spell_choice == 'warm' or actor_spell_choice == 'chill'
       error: Choose a warm or chill Fire Shield. Check input 'actor_spell_choice'.
-    - condition: spell != 'ice_knife' or combat.encounter_active != true or targets == null or len(targets)
-        == 0 or target_distance != null
-      error: Missing input 'target_distance'. Supply the current distance in feet to Ice Knife's attack
-        target, or omit targets so the saved scene measures it.
+    - condition: spell != 'meteor_swarm' or combat.encounter_active != true or len(meteor_swarm_points) == 4
+      error: Missing input 'meteor_swarm_points'. Choose the four points Meteor Swarm falls on; the map finds
+        the creatures in its spheres.
     - condition: spell != 'chain_lightning' or combat.encounter_active != true or caster_can_see_target
         == true
       error: Missing input 'caster_can_see_target'. Chain Lightning's primary target must be in the caster's
@@ -145158,8 +145615,8 @@ tools:
       - set:
           field: _coord_spell
           value: definitions.srd_lite_aliases[spell]
-    - condition: combat.encounter_active == true and _flame_dispatch__target_id != null and _coord_spell
-        in definitions.srd_lite_scalar_geometry_spells
+    - condition: combat.encounter_active == true and _flame_dispatch__target_id != null and (_coord_spell
+        in definitions.srd_lite_scalar_geometry_spells or _coord_spell == 'ice_knife')
       on_true:
       - set:
           field: _coord_range
@@ -145304,6 +145761,49 @@ tools:
         - set:
             field: _instant_cast_three_quarters_cover_targets
             value: _instant_three_quarters
+    - condition: combat.encounter_active == true and (spell == 'ice_knife' or (spell == 'meteor_swarm' and
+        meteor_swarm_points != null and len(meteor_swarm_points) > 0))
+      on_true:
+      - condition: spell == 'ice_knife'
+        on_true:
+        - require:
+            condition: _instant_cast__target_id != null
+            error: Ice Knife needs the creature it is thrown at. Check input 'target'.
+        - call: collect_srd_ice_knife_burst
+          params:
+            caster_state: '{_caster_state_id}'
+            target_state: '{_instant_cast__target_id}'
+            burst_feet: '{definitions.spells.ice_knife.area_size_feet}'
+          export_context:
+            _instant_targets: _instant_targets
+            _instant_half_cover: _instant_half_cover
+            _instant_three_quarters: _instant_three_quarters
+            _instant_origin_distance: _instant_origin_distance
+        on_false:
+        - call: collect_srd_meteor_swarm
+          params:
+            caster_state: '{_caster_state_id}'
+            meteor_swarm_points: '{meteor_swarm_points}'
+          export_context:
+            _instant_targets: _instant_targets
+            _instant_half_cover: _instant_half_cover
+            _instant_three_quarters: _instant_three_quarters
+            _instant_origin_distance: _instant_origin_distance
+            _lite_pending_area_shapes: _lite_pending_area_shapes
+            _lite_pending_area_scene_revision: _lite_pending_area_scene_revision
+            _lite_pending_area_map_id: _lite_pending_area_map_id
+      - set:
+          field: _instant_cast_targets
+          value: _instant_targets
+      - set:
+          field: _instant_cast_half_cover_targets
+          value: _instant_half_cover
+      - set:
+          field: _instant_cast_three_quarters_cover_targets
+          value: _instant_three_quarters
+      - set:
+          field: _instant_cast_origin_distance
+          value: _instant_origin_distance
     - set:
         field: _ms
         value: spell
@@ -148211,6 +148711,9 @@ tools:
         - key: '''fire_storm_cubes'''
           missing: fire_storm_cubes == null
           value: fire_storm_cubes
+        - key: '''meteor_swarm_points'''
+          missing: meteor_swarm_points == null
+          value: meteor_swarm_points
         - key: '''sunburst_plane'''
           missing: sunburst_plane == null
           value: sunburst_plane
@@ -149284,6 +149787,7 @@ tools:
     - param_disintegrate_source_kind_908fdfb141f1f1dd
     - param_disintegrate_source_id_0946b56c4af4cc75
     - param_fire_storm_cubes_4ee536fedde24624
+    - param_meteor_swarm_points_51c0a7e2d94b6f38
     - param_environment_web_layer_205f8aeed8658d04
     - param_environment_web_anchor_ids_bc3401c98564d630
     - param_known_area_3dff5d014f012262
@@ -154329,9 +154833,11 @@ tools:
       - set:
           field: _axis_min
           value: volume.min[2]
+        condition: volume.kind == 'box'
       - set:
           field: _axis_max
           value: volume.max[2]
+        condition: volume.kind == 'box'
       - condition: volume.kind == 'cylinder'
         on_true:
         - set:
@@ -158688,15 +159194,19 @@ tools:
       player_controls:
         confirmation: required
         preflight:
-        - qualify_srd_creature_space_route
+        - preview_srd_creature_space_route
         preview:
           version: 1
           footprint: compact
           title: Movement
           summary:
-          - label: Movement spent
+          - label: Movement spent (feet)
             value:
               path: context._route_cost
+          - label: Opportunity Attack
+            value:
+              path: context._reach_warning
+            optional: true
         preflight_path:
           scene: state.spatial_scene
           route: _detour_route
@@ -190103,33 +190613,19 @@ tools:
         - set:
             field: _directional_up
             value: up
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: area
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            shape:
-              kind: prism
-              origin: '{_srd_cone_origin}'
-              direction: '{_cone_axis3}'
-              up: '{_directional_up}'
-              length: '{length_feet}'
-              width: '{_cone_width}'
-              height: '{height_feet}'
-            include:
-            - entities
-            max_results: 4096
-        store_as: _cone_area
-      - list_push:
-          list: _lite_pending_area_shapes
+      - set:
+          field: _cone_area_shapes
           value:
-            kind: '''prism'''
+          - kind: '''prism'''
             origin: _srd_cone_origin
             direction: _cone_axis3
             up: _directional_up
             length: length_feet
             width: _cone_width
             height: height_feet
+      - list_push:
+          list: _lite_pending_area_shapes
+          value: _cone_area_shapes[0]
       - set:
           field: _lite_pending_area_scene_revision
           value: lasting_state.spatial_scene.map.revision
@@ -190137,51 +190633,28 @@ tools:
           field: _lite_pending_area_map_id
           value: lasting_state.spatial_scene.map.id
       on_false:
-      - spatial_query:
-          scene: state.spatial_scene
-          operation: area
-          query:
-            map_id: '{lasting_state.spatial_scene.map.id}'
-            shape:
-              kind: cone
-              apex: '{_srd_cone_origin}'
-              direction: '{_cone_axis3}'
-              length: '{length_feet}'
-              radius: '{_cone_radius}'
-            include:
-            - entities
-            max_results: 4096
-        store_as: _cone_area
-      - list_push:
-          list: _lite_pending_area_shapes
+      - set:
+          field: _cone_area_shapes
           value:
-            kind: '''cone'''
+          - kind: '''cone'''
             apex: _srd_cone_origin
             direction: _cone_axis3
             length: length_feet
             radius: _cone_radius
+      - list_push:
+          list: _lite_pending_area_shapes
+          value: _cone_area_shapes[0]
       - set:
           field: _lite_pending_area_scene_revision
           value: lasting_state.spatial_scene.map.revision
       - set:
           field: _lite_pending_area_map_id
           value: lasting_state.spatial_scene.map.id
-    - require:
-        condition: _cone_area.truncated != true
-        error: Cone exceeds the supported scene recipient bound.
-    - set:
-        field: _cone_hit_ids
-        value: []
-    - set:
-        field: _cone_hit_rows
-        value: _cone_area.results
-    - for_each:
-        collection: _cone_hit_rows
-        as: _cone_area_hit
-        do:
-        - list_push:
-            list: _cone_hit_ids
-            value: _cone_area_hit.id
+    - call: collect_srd_area_bodies
+      params:
+        area_shapes: '{_cone_area_shapes}'
+      export_context:
+        _cone_hit_ids: _area_body_ids
     - set:
         field: _srd_cone_targets
         value: []
@@ -190217,7 +190690,17 @@ tools:
                   value: (_cone_target.position[0] - _srd_cone_origin[0]) * _cone_axis3[0] + (_cone_target.position[1]
                     - _srd_cone_origin[1]) * _cone_axis3[1] + (_cone_target.position[2] + _cone_target.height
                     * 0.5 - _srd_cone_origin[2]) * _cone_axis3[2] + _cone_target.height * 0.5 * abs(_cone_axis3[2])
-              - condition: _cone_target.footprint.kind == 'box'
+              - set:
+                  field: _cone_target_bodies
+                  value:
+                  - _cone_target
+              - call: measure_srd_body_circle
+                params:
+                  bodies: '{_cone_target_bodies}'
+                  which: 0
+                export_context:
+                  _cone_target_radius: _circle_radius
+              - condition: _cone_target_radius == null and _cone_target.footprint.kind == 'box'
                 on_true:
                 - set:
                     field: _cone_forward_extent
@@ -190226,8 +190709,8 @@ tools:
                 on_false:
                 - set:
                     field: _cone_forward_extent
-                    value: _cone_forward_extent + _cone_target.footprint.radius * (_cone_axis3[0] ** 2
-                      + _cone_axis3[1] ** 2) ** 0.5
+                    value: _cone_forward_extent + if(_cone_target_radius == null, _cone_target.footprint.radius,
+                      _cone_target_radius) * (_cone_axis3[0] ** 2 + _cone_axis3[1] ** 2) ** 0.5
               - set:
                   field: _srd_cone_intersects
                   value: include_origin == true or (_cone_target.id != _cone_source.id and _cone_forward_extent
@@ -238025,200 +238508,32 @@ tools:
           condition: _sphere_geometry_source.profile == 'environment' and (((_sphere_geometry_source.mode
             == 'insects' or _sphere_geometry_source.mode == 'cloudkill' or _sphere_geometry_source.mode
             == 'moonbeam' or _sphere_geometry_source.mode == 'incendiary_cloud') or _sphere_geometry_source.mode
-            == 'sleet') or _sphere_geometry_source.mode == 'lite_daggers') and _body_moving.footprint.kind
-            == 'box'
-          error: Spell Sphere entry requires its actual source and admitted box creature.
+            == 'sleet') or _sphere_geometry_source.mode == 'lite_daggers')
+          error: Spell Sphere entry requires its actual source and creature.
       - call: initialize_srd_lite_constants_71f91375a148
         export_context: '*'
       - condition: _body_moving.metadata.plane == _sphere_geometry_source.plane
         on_true:
         - set:
-            field: _body_bounds
+            field: _follow_shapes
             value:
-              min:
-              - _sphere_geometry_source.origin[0] - _body_moving.footprint.half_extents[0]
-              - _sphere_geometry_source.origin[1] - _body_moving.footprint.half_extents[1]
-              - _sphere_geometry_source.origin[2] - _body_moving.height
-              max:
-              - _sphere_geometry_source.origin[0] + _body_moving.footprint.half_extents[0]
-              - _sphere_geometry_source.origin[1] + _body_moving.footprint.half_extents[1]
-              - _sphere_geometry_source.origin[2]
-        - call: initialize_srd_lite_constants_51c72f8b425d
-          export_context: '*'
-        - condition: abs(end[0] - start[0]) > 0.000000000001
-          on_true:
-          - set:
-              field: _body_cut
-              value: (_body_bounds.min[0] - start[0]) * (end[0] - start[0]) ** -1
-          - list_push:
-              list: _body_cuts
-              value:
-                t: _body_cut
-            condition: _body_cut > 0 and _body_cut < 1
-          - set:
-              field: _body_cut
-              value: (_body_bounds.max[0] - start[0]) * (end[0] - start[0]) ** -1
-          - list_push:
-              list: _body_cuts
-              value:
-                t: _body_cut
-            condition: _body_cut > 0 and _body_cut < 1
-        - condition: abs(end[1] - start[1]) > 0.000000000001
-          on_true:
-          - set:
-              field: _body_cut
-              value: (_body_bounds.min[1] - start[1]) * (end[1] - start[1]) ** -1
-          - list_push:
-              list: _body_cuts
-              value:
-                t: _body_cut
-            condition: _body_cut > 0 and _body_cut < 1
-          - set:
-              field: _body_cut
-              value: (_body_bounds.max[1] - start[1]) * (end[1] - start[1]) ** -1
-          - list_push:
-              list: _body_cuts
-              value:
-                t: _body_cut
-            condition: _body_cut > 0 and _body_cut < 1
-        - condition: abs(end[2] - start[2]) > 0.000000000001
-          on_true:
-          - set:
-              field: _body_cut
-              value: (_body_bounds.min[2] - start[2]) * (end[2] - start[2]) ** -1
-          - list_push:
-              list: _body_cuts
-              value:
-                t: _body_cut
-            condition: _body_cut > 0 and _body_cut < 1
-          - set:
-              field: _body_cut
-              value: (_body_bounds.max[2] - start[2]) * (end[2] - start[2]) ** -1
-          - list_push:
-              list: _body_cuts
-              value:
-                t: _body_cut
-            condition: _body_cut > 0 and _body_cut < 1
-        - sort:
-            collection: _body_cuts
-            by: t
-            direction: asc
+            - kind: '''sphere'''
+              center: _sphere_geometry_source.origin
+              radius: _sphere_geometry_source.radius
         - set:
-            field: _body_last_t
-            value: 0
-        - for_each:
-            collection: _body_cuts
-            as: _body_next
-            do:
-            - condition: _body_next.t > _body_last_t
-              on_true:
-              - call: initialize_srd_lite_constants_7951b282d83d
-                export_context: '*'
-              - set:
-                  field: _body_mid_coordinate
-                  value: start[0] + (end[0] - start[0]) * (_body_last_t + _body_next.t) * 0.5
-              - condition: _body_mid_coordinate < _body_bounds.min[0]
-                on_true:
-                - set:
-                    field: _body_a_0
-                    value: start[0] + (end[0] - start[0]) * _body_last_t - _body_bounds.min[0]
-                - set:
-                    field: _body_b_0
-                    value: start[0] + (end[0] - start[0]) * _body_next.t - _body_bounds.min[0]
-              - condition: _body_mid_coordinate > _body_bounds.max[0]
-                on_true:
-                - set:
-                    field: _body_a_0
-                    value: start[0] + (end[0] - start[0]) * _body_last_t - _body_bounds.max[0]
-                - set:
-                    field: _body_b_0
-                    value: start[0] + (end[0] - start[0]) * _body_next.t - _body_bounds.max[0]
-              - call: initialize_srd_lite_constants_99f1fcc98a67
-                export_context: '*'
-              - set:
-                  field: _body_mid_coordinate
-                  value: start[1] + (end[1] - start[1]) * (_body_last_t + _body_next.t) * 0.5
-              - condition: _body_mid_coordinate < _body_bounds.min[1]
-                on_true:
-                - set:
-                    field: _body_a_1
-                    value: start[1] + (end[1] - start[1]) * _body_last_t - _body_bounds.min[1]
-                - set:
-                    field: _body_b_1
-                    value: start[1] + (end[1] - start[1]) * _body_next.t - _body_bounds.min[1]
-              - condition: _body_mid_coordinate > _body_bounds.max[1]
-                on_true:
-                - set:
-                    field: _body_a_1
-                    value: start[1] + (end[1] - start[1]) * _body_last_t - _body_bounds.max[1]
-                - set:
-                    field: _body_b_1
-                    value: start[1] + (end[1] - start[1]) * _body_next.t - _body_bounds.max[1]
-              - call: initialize_srd_lite_constants_2376a331bfb2
-                export_context: '*'
-              - set:
-                  field: _body_mid_coordinate
-                  value: start[2] + (end[2] - start[2]) * (_body_last_t + _body_next.t) * 0.5
-              - condition: _body_mid_coordinate < _body_bounds.min[2]
-                on_true:
-                - set:
-                    field: _body_a_2
-                    value: start[2] + (end[2] - start[2]) * _body_last_t - _body_bounds.min[2]
-                - set:
-                    field: _body_b_2
-                    value: start[2] + (end[2] - start[2]) * _body_next.t - _body_bounds.min[2]
-              - condition: _body_mid_coordinate > _body_bounds.max[2]
-                on_true:
-                - set:
-                    field: _body_a_2
-                    value: start[2] + (end[2] - start[2]) * _body_last_t - _body_bounds.max[2]
-                - set:
-                    field: _body_b_2
-                    value: start[2] + (end[2] - start[2]) * _body_next.t - _body_bounds.max[2]
-              - set:
-                  field: _body_affine_start
-                  value:
-                  - _body_a_0
-                  - _body_a_1
-                  - _body_a_2
-              - set:
-                  field: _body_affine_end
-                  value:
-                  - _body_b_0
-                  - _body_b_1
-                  - _body_b_2
-              - call: initialize_srd_lite_constants_492a45893e85
-                export_context: '*'
-              - call: resolve_srd_persistent_area_segment
-                params:
-                  start: '{_body_affine_start}'
-                  end: '{_body_affine_end}'
-                  origin: '{_body_zero}'
-                  radius: '{_sphere_geometry_source.radius}'
-                export_context:
-                  _sphere_hit: _sphere_hit
-                  _sphere_entry: _sphere_entry
-                  _sphere_exit: _sphere_exit
-              - condition: _sphere_hit != true and abs(end[0] - start[0]) < 0.000000000001 and abs(end[1]
-                  - start[1]) < 0.000000000001 and abs(end[2] - start[2]) < 0.000000000001 and _body_a_0
-                  ** 2 + _body_a_1 ** 2 + _body_a_2 ** 2 <= _sphere_geometry_source.radius ** 2 + 0.000000001
-                on_true:
-                - call: initialize_srd_lite_constants_5943b0ec865e
-                  export_context: '*'
-              - condition: _sphere_hit == true
-                on_true:
-                - set:
-                    field: _body_hit
-                    value: true
-                - set:
-                    field: _body_entry
-                    value: min(_body_entry, _body_last_t + (_body_next.t - _body_last_t) * _sphere_entry)
-                - set:
-                    field: _body_exit
-                    value: max(_body_exit, _body_last_t + (_body_next.t - _body_last_t) * _sphere_exit)
-            - set:
-                field: _body_last_t
-                value: _body_next.t
+            field: _follow_bodies
+            value:
+            - _body_moving
+        - call: follow_srd_body_through_area
+          params:
+            bodies: '{_follow_bodies}'
+            area_shapes: '{_follow_shapes}'
+            start: '{start}'
+            end: '{end}'
+          export_context:
+            _body_hit: _body_hit
+            _body_entry: _body_entry
+            _body_exit: _body_exit
     metadata:
       category: internal
       visible_to_player: false
@@ -238284,28 +238599,26 @@ tools:
         export_context:
           _info_scene_entity: _info_scene_entity
           _info_position: _info_position
-      - require:
-          condition: _info_scene_entity.footprint.kind == 'box'
-          error: Creature-space Sphere membership requires an admitted box footprint.
       - condition: _info_scene_entity.metadata.plane == _sphere_target_source.plane
         on_true:
         - set:
-            field: _sphere_nearest_body_point
+            field: _follow_shapes
             value:
-            - min(max(_sphere_target_source.origin[0], _info_position[0] - _info_scene_entity.footprint.half_extents[0]),
-              _info_position[0] + _info_scene_entity.footprint.half_extents[0])
-            - min(max(_sphere_target_source.origin[1], _info_position[1] - _info_scene_entity.footprint.half_extents[1]),
-              _info_position[1] + _info_scene_entity.footprint.half_extents[1])
-            - min(max(_sphere_target_source.origin[2], _info_position[2]), _info_position[2] + _info_scene_entity.height)
-        - call: measure_srd_information_distance
-          params:
-            start: '{_sphere_target_source.origin}'
-            end: '{_sphere_nearest_body_point}'
-          export_context:
-            _scene_distance: _scene_distance
+            - kind: '''sphere'''
+              center: _sphere_target_source.origin
+              radius: _sphere_target_source.radius
         - set:
-            field: _sphere_membership
-            value: _scene_distance <= _sphere_target_source.radius + 0.000000001
+            field: _follow_bodies
+            value:
+            - _info_scene_entity
+        - call: follow_srd_body_through_area
+          params:
+            bodies: '{_follow_bodies}'
+            area_shapes: '{_follow_shapes}'
+            start: '{_info_position}'
+            end: '{_info_position}'
+          export_context:
+            _sphere_membership: _body_hit
         - call: resolve_srd_environment_cylinder_body_segment
           params:
             moving_subject: '{_target_state_id}'
@@ -238570,6 +238883,11 @@ tools:
             _sphere_effect_applies: _sphere_effect_applies
         - condition: _sphere_effect_applies == true
           on_true:
+          - call: read_srd_player_sight
+            params:
+              actor_state: '{_target_state_id}'
+            export_context:
+              _area_unseen: _player_cannot_see
           - table_lookup:
               table: definitions.spells
               key: _sphere_event_source.spell
@@ -238765,9 +239083,17 @@ tools:
             - list_push:
                 list: _lite_insect_detail_rows
                 value: _lite_insect_damage_row
+            - call: keep_srd_area_rows
+              params:
+                unseen: '{_area_unseen}'
+                summary_rows: '{_lite_insect_summary_rows}'
+                detail_rows: '{_lite_insect_detail_rows}'
+              export_context:
+                _lite_insect_summary_rows: _kept_summary_rows
+                _lite_insect_detail_rows: _kept_detail_rows
             - set:
                 field: _lite_insect_applied
-                value: _effective_damage
+                value: if(_area_unseen, 0, _effective_damage)
     metadata:
       category: internal
       visible_to_player: false
@@ -241653,6 +241979,19 @@ tools:
               known_spell_effect: '{known_spell_effect}'
             export_context:
               _visual_sleet_save_row: _visual_sleet_save_row
+          - call: read_srd_player_sight
+            params:
+              actor_state: '{_target_state_id}'
+            export_context:
+              _area_unseen: _player_cannot_see
+          - condition: _area_unseen == true and _visual_sleet_save_row != null
+            on_true:
+            - narrate:
+                text: 'The player can''t see one creature this reached, and isn''t shown it. Do not tell the player. {_visual_sleet_save_row.value}'
+                style: system
+            - set:
+                field: _visual_sleet_save_row
+                value: null
     metadata:
       category: internal
       visible_to_player: false
@@ -243108,35 +243447,28 @@ tools:
         export_context:
           _info_scene_entity: _info_scene_entity
           _info_position: _info_position
-      - require:
-          condition: _info_scene_entity.footprint.kind == 'box'
-          error: Ground square entry requires an actual box creature.
       - condition: _info_scene_entity.metadata.plane == _fire_wall_body_source.plane
         on_true:
         - set:
-            field: _fire_wall_body_volume
+            field: _follow_shapes
             value:
-              kind: '''box'''
-              min:
-              - _fire_wall_body_source.volume.min[0] - _info_scene_entity.footprint.half_extents[0]
-              - _fire_wall_body_source.volume.min[1] - _info_scene_entity.footprint.half_extents[1]
-              - _fire_wall_body_source.volume.min[2] - _info_scene_entity.height
-              max:
-              - _fire_wall_body_source.volume.max[0] + _info_scene_entity.footprint.half_extents[0]
-              - _fire_wall_body_source.volume.max[1] + _info_scene_entity.footprint.half_extents[1]
-              - _fire_wall_body_source.volume.max[2]
+            - kind: '''box'''
+              min: _fire_wall_body_source.volume.min
+              max: _fire_wall_body_source.volume.max
         - set:
-            field: _body_bounds
-            value: _fire_wall_body_volume
-        - call: srd_information_segment_interval
+            field: _follow_bodies
+            value:
+            - _info_scene_entity
+        - call: follow_srd_body_through_area
           params:
+            bodies: '{_follow_bodies}'
+            area_shapes: '{_follow_shapes}'
             start: '{start}'
             end: '{end}'
-            volume: '{_fire_wall_body_volume}'
           export_context:
-            _body_hit: _segment_hit
-            _body_entry: _segment_entry
-            _body_exit: _segment_exit
+            _body_hit: _body_hit
+            _body_entry: _body_entry
+            _body_exit: _body_exit
     metadata:
       category: internal
       visible_to_player: false
@@ -243602,95 +243934,61 @@ tools:
           export_context:
             _info_scene_entity: _info_scene_entity
             _info_position: _info_position
-        - require:
-            condition: _info_scene_entity.footprint.kind == 'box'
-            error: Wall-side distance requires this creature's actual admitted Box body.
         - condition: _info_scene_entity.metadata.plane == _fire_source.plane
           on_true:
           - set:
-              field: _fire_body_min
+              field: _fire_side_bodies
               value:
-              - _info_position[0] - _info_scene_entity.footprint.half_extents[0]
-              - _info_position[1] - _info_scene_entity.footprint.half_extents[1]
-              - _info_position[2]
+              - _info_scene_entity
+          - call: measure_srd_body_circle
+            params:
+              bodies: '{_fire_side_bodies}'
+              which: 0
+            export_context:
+              _fire_side_radius: _circle_radius
           - set:
-              field: _fire_body_max
-              value:
-              - _info_position[0] + _info_scene_entity.footprint.half_extents[0]
-              - _info_position[1] + _info_scene_entity.footprint.half_extents[1]
-              - _info_position[2] + _info_scene_entity.height
+              field: _fire_side_radius
+              value: if(_info_scene_entity.footprint.kind == 'circle', _info_scene_entity.footprint.radius, max(_info_scene_entity.footprint.half_extents[0],
+                _info_scene_entity.footprint.half_extents[1]))
+            condition: _fire_side_radius == null
           - set:
               field: _fire_face_z
-              value: max(_fire_source.volume.min[2], min(_fire_body_min[2], _fire_source.volume.max[2]))
-          - condition: _fire_source.wall_axis == 'north_south'
+              value: max(_fire_source.volume.min[2], min(_info_position[2], _fire_source.volume.max[2]))
+          - set:
+              field: _fire_axis
+              value: if(_fire_source.wall_axis == 'north_south', 0, 1)
+          - set:
+              field: _fire_face_along
+              value: max(_fire_source.volume.min[1 - _fire_axis], min(_info_position[1 - _fire_axis], _fire_source.volume.max[1
+                - _fire_axis]))
+          - set:
+              field: _fire_face_normal
+              value: _fire_source.volume.max[_fire_axis]
+          - set:
+              field: _fire_selected_side
+              value: _info_position[_fire_axis] + _fire_side_radius >= _fire_face_normal
+          - condition: _fire_source.wall_hot_side == 'negative'
             on_true:
             - set:
-                field: _fire_face_along
-                value: max(_fire_source.volume.min[1], min(_fire_body_min[1], _fire_source.volume.max[1]))
-            - set:
                 field: _fire_face_normal
-                value: _fire_source.volume.max[0]
+                value: _fire_source.volume.min[_fire_axis]
             - set:
                 field: _fire_selected_side
-                value: _fire_body_max[0] >= _fire_source.volume.max[0]
-            - condition: _fire_source.wall_hot_side == 'negative'
-              on_true:
-              - set:
-                  field: _fire_face_normal
-                  value: _fire_source.volume.min[0]
-              - set:
-                  field: _fire_selected_side
-                  value: _fire_body_min[0] <= _fire_source.volume.min[0]
-            - set:
-                field: _fire_face_point
-                value:
-                - _fire_face_normal
-                - _fire_face_along
-                - _fire_face_z
-            - set:
-                field: _fire_body_point
-                value:
-                - max(_fire_body_min[0], min(_fire_face_normal, _fire_body_max[0]))
-                - max(_fire_body_min[1], min(_fire_face_along, _fire_body_max[1]))
-                - max(_fire_body_min[2], min(_fire_face_z, _fire_body_max[2]))
-            on_false:
-            - set:
-                field: _fire_face_along
-                value: max(_fire_source.volume.min[0], min(_fire_body_min[0], _fire_source.volume.max[0]))
-            - set:
-                field: _fire_face_normal
-                value: _fire_source.volume.max[1]
-            - set:
-                field: _fire_selected_side
-                value: _fire_body_max[1] >= _fire_source.volume.max[1]
-            - condition: _fire_source.wall_hot_side == 'negative'
-              on_true:
-              - set:
-                  field: _fire_face_normal
-                  value: _fire_source.volume.min[1]
-              - set:
-                  field: _fire_selected_side
-                  value: _fire_body_min[1] <= _fire_source.volume.min[1]
-            - set:
-                field: _fire_face_point
-                value:
-                - _fire_face_along
-                - _fire_face_normal
-                - _fire_face_z
-            - set:
-                field: _fire_body_point
-                value:
-                - max(_fire_body_min[0], min(_fire_face_along, _fire_body_max[0]))
-                - max(_fire_body_min[1], min(_fire_face_normal, _fire_body_max[1]))
-                - max(_fire_body_min[2], min(_fire_face_z, _fire_body_max[2]))
+                value: _info_position[_fire_axis] - _fire_side_radius <= _fire_face_normal
+          - set:
+              field: _fire_face_point
+              value:
+              - if(_fire_axis == 0, _fire_face_normal, _fire_face_along)
+              - if(_fire_axis == 0, _fire_face_along, _fire_face_normal)
+              - _fire_face_z
           - condition: _fire_selected_side == true
             on_true:
-            - call: measure_srd_information_distance
+            - call: measure_srd_point_grid_distance
               params:
-                start: '{_fire_face_point}'
-                end: '{_fire_body_point}'
+                bodies: '{_fire_side_bodies}'
+                point: '{_fire_face_point}'
               export_context:
-                _scene_distance: _scene_distance
+                _scene_distance: _grid_distance
             - set:
                 field: _fire_hot_side_inside
                 value: _scene_distance <= 10
@@ -243937,12 +244235,12 @@ tools:
       export_context:
         _info_scene_entity: _info_scene_entity
         _info_position: _info_position
-    - require:
-        condition: _info_scene_entity.footprint.kind == 'box'
-        error: Ground square entry requires an actual box creature.
+    - set:
+        field: _follow_shapes
+        value: []
     - condition: _info_scene_entity.metadata.plane == _web_body_source.plane
       on_true:
-      - condition: lasting_state.persistent_spell_areas[_environment_area_key].web_cell_schema == 1
+      - condition: _web_body_source.web_cell_schema == 1
         on_true:
         - set:
             field: _web_cell_ids
@@ -243954,82 +244252,37 @@ tools:
             - set:
                 field: _web_cell
                 value: _web_body_source.web_cells[_web_cell_id]
-            - condition: _web_cell.source_sequence == _web_body_source.sequence and _web_cell.status !=
-                'destroyed' and (_web_cell.status != 'burning' or lasting_state.lasting_tick < _web_cell.burn_end_tick)
+            - condition: _web_cell.source_sequence == _web_body_source.sequence and _web_cell.status != 'destroyed'
+                and (_web_cell.status != 'burning' or lasting_state.lasting_tick < _web_cell.burn_end_tick) and
+                (web_burning_only != true or _web_cell.status == 'burning')
               on_true:
-              - condition: web_burning_only != true or _web_cell.status == 'burning'
-                on_true:
-                - set:
-                    field: _web_body_volume
-                    value:
-                      kind: '''box'''
-                      min:
-                      - _web_cell.volume.min[0] - _info_scene_entity.footprint.half_extents[0]
-                      - _web_cell.volume.min[1] - _info_scene_entity.footprint.half_extents[1]
-                      - _web_cell.volume.min[2] - _info_scene_entity.height
-                      max:
-                      - _web_cell.volume.max[0] + _info_scene_entity.footprint.half_extents[0]
-                      - _web_cell.volume.max[1] + _info_scene_entity.footprint.half_extents[1]
-                      - _web_cell.volume.max[2]
-                - set:
-                    field: _body_bounds
-                    value: _web_body_volume
-                - call: srd_information_segment_interval
-                  params:
-                    start: '{start}'
-                    end: '{end}'
-                    volume: '{_web_body_volume}'
-                  export_context:
-                    _web_piece_hit: _segment_hit
-                    _web_piece_entry: _segment_entry
-                    _web_piece_exit: _segment_exit
-                - condition: _web_piece_hit == true
-                  on_true:
-                  - condition: _body_hit != true
-                    on_true:
-                    - set:
-                        field: _body_entry
-                        value: _web_piece_entry
-                    - set:
-                        field: _body_exit
-                        value: _web_piece_exit
-                    on_false:
-                    - set:
-                        field: _body_entry
-                        value: min(_body_entry, _web_piece_entry)
-                    - set:
-                        field: _body_exit
-                        value: max(_body_exit, _web_piece_exit)
-                  - set:
-                      field: _body_hit
-                      value: true
+              - list_push:
+                  list: _follow_shapes
+                  value: _web_cell.volume
         on_false:
-        - condition: web_burning_only != true
-          on_true:
-          - set:
-              field: _web_body_volume
-              value:
-                kind: '''box'''
-                min:
-                - _web_body_source.volume.min[0] - _info_scene_entity.footprint.half_extents[0]
-                - _web_body_source.volume.min[1] - _info_scene_entity.footprint.half_extents[1]
-                - _web_body_source.volume.min[2] - _info_scene_entity.height
-                max:
-                - _web_body_source.volume.max[0] + _info_scene_entity.footprint.half_extents[0]
-                - _web_body_source.volume.max[1] + _info_scene_entity.footprint.half_extents[1]
-                - _web_body_source.volume.max[2]
-          - set:
-              field: _body_bounds
-              value: _web_body_volume
-          - call: srd_information_segment_interval
-            params:
-              start: '{start}'
-              end: '{end}'
-              volume: '{_web_body_volume}'
-            export_context:
-              _body_hit: _segment_hit
-              _body_entry: _segment_entry
-              _body_exit: _segment_exit
+        - list_push:
+            list: _follow_shapes
+            value:
+              kind: '''box'''
+              min: _web_body_source.volume.min
+              max: _web_body_source.volume.max
+          condition: web_burning_only != true
+    - condition: len(_follow_shapes) > 0
+      on_true:
+      - set:
+          field: _follow_bodies
+          value:
+          - _info_scene_entity
+      - call: follow_srd_body_through_area
+        params:
+          bodies: '{_follow_bodies}'
+          area_shapes: '{_follow_shapes}'
+          start: '{start}'
+          end: '{end}'
+        export_context:
+          _body_hit: _body_hit
+          _body_entry: _body_entry
+          _body_exit: _body_exit
     metadata:
       category: internal
       visible_to_player: false
@@ -246804,157 +247057,60 @@ tools:
           field: _ring_moving
           value: _info_scene_entity
       - set:
-          field: _body_bounds
+          field: _ring_bodies
           value:
-            min:
-            - _ring_body_source.origin[0] - _ring_body_source.volume.outer.radius - _ring_moving.footprint.half_extents[0]
-            - _ring_body_source.origin[1] - _ring_body_source.volume.outer.radius - _ring_moving.footprint.half_extents[1]
-            - _ring_body_source.origin[2] - _ring_moving.height
-            max:
-            - _ring_body_source.origin[0] + _ring_body_source.volume.outer.radius + _ring_moving.footprint.half_extents[0]
-            - _ring_body_source.origin[1] + _ring_body_source.volume.outer.radius + _ring_moving.footprint.half_extents[1]
-            - _ring_body_source.origin[2] + 20
-      - set:
-          field: _ring_inner_all
-          value: true
-      - set:
-          field: _ring_inner_entry
-          value: 0
-      - set:
-          field: _ring_inner_exit
-          value: 1
-      - set:
-          field: _ring_corner_start
-          value:
-          - start[0] + _ring_moving.footprint.half_extents[0] * -1
-          - start[1] + _ring_moving.footprint.half_extents[1] * -1
-          - _ring_body_source.origin[2] + 10
-      - set:
-          field: _ring_corner_end
-          value:
-          - end[0] + _ring_moving.footprint.half_extents[0] * -1
-          - end[1] + _ring_moving.footprint.half_extents[1] * -1
-          - _ring_body_source.origin[2] + 10
-      - call: srd_information_segment_interval
+          - _ring_moving
+      - call: measure_srd_body_circle
         params:
-          start: '{_ring_corner_start}'
-          end: '{_ring_corner_end}'
-          volume: '{_ring_body_source.volume.inner}'
+          bodies: '{_ring_bodies}'
+          which: 0
         export_context:
-          _segment_hit: _segment_hit
-          _segment_entry: _segment_entry
-          _segment_exit: _segment_exit
+          _ring_moving_radius: _circle_radius
+      - set:
+          field: _ring_moving_radius
+          value: if(_ring_moving.footprint.kind == 'circle', _ring_moving.footprint.radius, max(_ring_moving.footprint.half_extents[0],
+            _ring_moving.footprint.half_extents[1]))
+        condition: _ring_moving_radius == null
+      - set:
+          field: _ring_hole
+          value: _ring_body_source.volume.inner.radius - _ring_moving_radius - 0.000000001
       - set:
           field: _ring_inner_all
-          value: _ring_inner_all == true and _segment_hit == true
-      - condition: _segment_hit == true
+          value: false
+      - condition: _ring_hole > 0
         on_true:
         - set:
-            field: _ring_inner_entry
-            value: max(_ring_inner_entry, _segment_entry)
+            field: _ring_center
+            value:
+            - _ring_body_source.origin[0]
+            - _ring_body_source.origin[1]
+            - 0
         - set:
-            field: _ring_inner_exit
-            value: min(_ring_inner_exit, _segment_exit)
-      - set:
-          field: _ring_corner_start
-          value:
-          - start[0] + _ring_moving.footprint.half_extents[0] * -1
-          - start[1] + _ring_moving.footprint.half_extents[1] * 1
-          - _ring_body_source.origin[2] + 10
-      - set:
-          field: _ring_corner_end
-          value:
-          - end[0] + _ring_moving.footprint.half_extents[0] * -1
-          - end[1] + _ring_moving.footprint.half_extents[1] * 1
-          - _ring_body_source.origin[2] + 10
-      - call: srd_information_segment_interval
-        params:
-          start: '{_ring_corner_start}'
-          end: '{_ring_corner_end}'
-          volume: '{_ring_body_source.volume.inner}'
-        export_context:
-          _segment_hit: _segment_hit
-          _segment_entry: _segment_entry
-          _segment_exit: _segment_exit
-      - set:
-          field: _ring_inner_all
-          value: _ring_inner_all == true and _segment_hit == true
-      - condition: _segment_hit == true
-        on_true:
+            field: _ring_ground_start
+            value:
+            - start[0]
+            - start[1]
+            - 0
         - set:
-            field: _ring_inner_entry
-            value: max(_ring_inner_entry, _segment_entry)
-        - set:
-            field: _ring_inner_exit
-            value: min(_ring_inner_exit, _segment_exit)
-      - set:
-          field: _ring_corner_start
-          value:
-          - start[0] + _ring_moving.footprint.half_extents[0] * 1
-          - start[1] + _ring_moving.footprint.half_extents[1] * -1
-          - _ring_body_source.origin[2] + 10
-      - set:
-          field: _ring_corner_end
-          value:
-          - end[0] + _ring_moving.footprint.half_extents[0] * 1
-          - end[1] + _ring_moving.footprint.half_extents[1] * -1
-          - _ring_body_source.origin[2] + 10
-      - call: srd_information_segment_interval
-        params:
-          start: '{_ring_corner_start}'
-          end: '{_ring_corner_end}'
-          volume: '{_ring_body_source.volume.inner}'
-        export_context:
-          _segment_hit: _segment_hit
-          _segment_entry: _segment_entry
-          _segment_exit: _segment_exit
-      - set:
-          field: _ring_inner_all
-          value: _ring_inner_all == true and _segment_hit == true
-      - condition: _segment_hit == true
-        on_true:
-        - set:
-            field: _ring_inner_entry
-            value: max(_ring_inner_entry, _segment_entry)
-        - set:
-            field: _ring_inner_exit
-            value: min(_ring_inner_exit, _segment_exit)
-      - set:
-          field: _ring_corner_start
-          value:
-          - start[0] + _ring_moving.footprint.half_extents[0] * 1
-          - start[1] + _ring_moving.footprint.half_extents[1] * 1
-          - _ring_body_source.origin[2] + 10
-      - set:
-          field: _ring_corner_end
-          value:
-          - end[0] + _ring_moving.footprint.half_extents[0] * 1
-          - end[1] + _ring_moving.footprint.half_extents[1] * 1
-          - _ring_body_source.origin[2] + 10
-      - call: srd_information_segment_interval
-        params:
-          start: '{_ring_corner_start}'
-          end: '{_ring_corner_end}'
-          volume: '{_ring_body_source.volume.inner}'
-        export_context:
-          _segment_hit: _segment_hit
-          _segment_entry: _segment_entry
-          _segment_exit: _segment_exit
-      - set:
-          field: _ring_inner_all
-          value: _ring_inner_all == true and _segment_hit == true
-      - condition: _segment_hit == true
-        on_true:
-        - set:
-            field: _ring_inner_entry
-            value: max(_ring_inner_entry, _segment_entry)
-        - set:
-            field: _ring_inner_exit
-            value: min(_ring_inner_exit, _segment_exit)
+            field: _ring_ground_end
+            value:
+            - end[0]
+            - end[1]
+            - 0
+        - call: resolve_srd_persistent_area_segment
+          params:
+            start: '{_ring_ground_start}'
+            end: '{_ring_ground_end}'
+            origin: '{_ring_center}'
+            radius: '{_ring_hole}'
+          export_context:
+            _ring_inner_all: _sphere_hit
+            _ring_inner_entry: _sphere_entry
+            _ring_inner_exit: _sphere_exit
       - set:
           field: _ring_intervals
           value: []
-      - condition: _ring_inner_all != true or _ring_inner_entry > _ring_inner_exit or _ring_inner_exit
+      - condition: _ring_inner_all != true or _ring_inner_exit
           < _ring_outer_entry or _ring_inner_entry > _ring_outer_exit
         on_true:
         - list_push:
@@ -247195,62 +247351,59 @@ tools:
         export_context:
           _info_scene_entity: _info_scene_entity
           _info_position: _info_position
-      - require:
-          condition: _info_scene_entity.footprint.kind == 'box'
-          error: Ring face distance needs the actual admitted Box body.
       - condition: _info_scene_entity.metadata.plane == _ring_hot_source.plane
         on_true:
         - set:
             field: _ring_hot_body
             value: _info_scene_entity
         - set:
-            field: _ring_hot_xy
+            field: _fire_side_bodies
             value:
-            - max(_info_position[0] - _ring_hot_body.footprint.half_extents[0], min(_ring_hot_source.origin[0],
-              _info_position[0] + _ring_hot_body.footprint.half_extents[0]))
-            - max(_info_position[1] - _ring_hot_body.footprint.half_extents[1], min(_ring_hot_source.origin[1],
-              _info_position[1] + _ring_hot_body.footprint.half_extents[1]))
+            - _ring_hot_body
+        - call: measure_srd_body_circle
+          params:
+            bodies: '{_fire_side_bodies}'
+            which: 0
+          export_context:
+            _fire_side_radius: _circle_radius
+        - set:
+            field: _fire_side_radius
+            value: if(_ring_hot_body.footprint.kind == 'circle', _ring_hot_body.footprint.radius, max(_ring_hot_body.footprint.half_extents[0],
+              _ring_hot_body.footprint.half_extents[1]))
+          condition: _fire_side_radius == null
+        - set:
+            field: _ring_hot_offset
+            value:
+            - _info_position[0] - _ring_hot_source.origin[0]
+            - _info_position[1] - _ring_hot_source.origin[1]
+        - set:
+            field: _ring_hot_distance
+            value: (_ring_hot_offset[0] ** 2 + _ring_hot_offset[1] ** 2) ** 0.5
+        - condition: _ring_hot_distance == 0
+          on_true:
+          - set:
+              field: _ring_hot_offset
+              value:
+              - 0.000000001
+              - 0
+          - set:
+              field: _ring_hot_distance
+              value: 0.000000001
         - set:
             field: _ring_hot_face_radius
             value: _ring_hot_source.volume.outer.radius
+        - set:
+            field: _ring_hot_selected
+            value: _ring_hot_distance + _fire_side_radius >= _ring_hot_face_radius
         - condition: _ring_hot_source.wall_hot_side == 'negative'
           on_true:
           - set:
               field: _ring_hot_face_radius
               value: _ring_hot_source.volume.inner.radius
           - set:
-              field: _ring_hot_xy
-              value:
-              - _info_position[0] - _ring_hot_body.footprint.half_extents[0]
-              - _info_position[1] - _ring_hot_body.footprint.half_extents[1]
-          - set:
-              field: _ring_hot_xy
-              value:
-              - _info_position[0] + _ring_hot_body.footprint.half_extents[0]
-              - _ring_hot_xy[1]
-            condition: _info_position[0] >= _ring_hot_source.origin[0]
-          - set:
-              field: _ring_hot_xy
-              value:
-              - _ring_hot_xy[0]
-              - _info_position[1] + _ring_hot_body.footprint.half_extents[1]
-            condition: _info_position[1] >= _ring_hot_source.origin[1]
-        - set:
-            field: _ring_hot_offset
-            value:
-            - _ring_hot_xy[0] - _ring_hot_source.origin[0]
-            - _ring_hot_xy[1] - _ring_hot_source.origin[1]
-        - set:
-            field: _ring_hot_distance
-            value: (_ring_hot_offset[0] ** 2 + _ring_hot_offset[1] ** 2) ** 0.5
-        - set:
-            field: _ring_hot_selected
-            value: _ring_hot_distance >= _ring_hot_face_radius
-        - set:
-            field: _ring_hot_selected
-            value: _ring_hot_distance <= _ring_hot_face_radius
-          condition: _ring_hot_source.wall_hot_side == 'negative'
-        - condition: _ring_hot_selected == true and _ring_hot_distance > 0
+              field: _ring_hot_selected
+              value: _ring_hot_distance - _fire_side_radius <= _ring_hot_face_radius
+        - condition: _ring_hot_selected == true
           on_true:
           - set:
               field: _ring_hot_face_z
@@ -247264,18 +247417,12 @@ tools:
               - _ring_hot_source.origin[1] + _ring_hot_offset[1] * _ring_hot_face_radius * _ring_hot_distance
                 ** -1
               - _ring_hot_face_z
-          - set:
-              field: _ring_hot_body_point
-              value:
-              - _ring_hot_xy[0]
-              - _ring_hot_xy[1]
-              - max(_info_position[2], min(_ring_hot_face_z, _info_position[2] + _ring_hot_body.height))
-          - call: measure_srd_information_distance
+          - call: measure_srd_point_grid_distance
             params:
-              start: '{_ring_hot_face_point}'
-              end: '{_ring_hot_body_point}'
+              bodies: '{_fire_side_bodies}'
+              point: '{_ring_hot_face_point}'
             export_context:
-              _scene_distance: _scene_distance
+              _scene_distance: _grid_distance
           - condition: _scene_distance <= 10
             on_true:
             - require:
@@ -254088,19 +254235,19 @@ tools:
                       value: _info_scene_entity
                   - condition: _ward_caster_scene.metadata.plane == _ward_target_scene.metadata.plane
                     on_true:
-                    - spatial_query:
-                        scene: state.spatial_scene
-                        operation: body_proximity
-                        query:
-                          map_id: '{state.spatial_scene.map.id}'
-                          moving_entity_id: '{_ward_target_scene.id}'
-                          fixed_entity_id: '{_ward_caster_scene.id}'
-                          destination: '{_ward_target_scene.position}'
-                          radius: 30
-                      store_as: _ward_body_proximity
+                    - set:
+                        field: _ward_bodies
+                        value:
+                        - _ward_target_scene
+                        - _ward_caster_scene
+                    - call: measure_srd_body_grid_distance
+                      params:
+                        bodies: '{_ward_bodies}'
+                      export_context:
+                        _ward_distance: _grid_distance
                     - set:
                         field: _ward_in_area
-                        value: _ward_body_proximity.hit
+                        value: _ward_distance <= 30
                 - condition: _ward_in_area == true
                   on_true:
                   - condition: _ward_record.mode == 'life'
@@ -263704,16 +263851,24 @@ tools:
         _info_position: _info_position
     - condition: _info_scene_entity.metadata.plane == _truth_area.plane
       on_true:
-      - call: resolve_srd_environment_body_point
-        params:
-          anchor_subject: '{_target_state_id}'
-          point: '{_truth_area.origin}'
-          radius: 15
-        export_context:
-          _body_point_inside: _body_point_inside
       - set:
-          field: _truth_inside
-          value: _body_point_inside == true
+          field: _follow_shapes
+          value:
+          - kind: '''sphere'''
+            center: _truth_area.origin
+            radius: 15
+      - set:
+          field: _follow_bodies
+          value:
+          - _info_scene_entity
+      - call: follow_srd_body_through_area
+        params:
+          bodies: '{_follow_bodies}'
+          area_shapes: '{_follow_shapes}'
+          start: '{_info_position}'
+          end: '{_info_position}'
+        export_context:
+          _truth_inside: _body_hit
     metadata:
       category: internal
       visible_to_player: false
@@ -264083,44 +264238,30 @@ tools:
           - _body_moving.metadata.previous_position[1]) < 0.000000001 and abs(start[2] - _body_moving.metadata.previous_position[2])
           < 0.000000001
         error: The segment must start at this actor's actual committed previous position.
-    - set:
-        field: _info_scene_entity
-        value:
-          position: _truth_segment_area.origin
-          footprint:
-            kind: '''box'''
-            half_extents:
-            - 0
-            - 0
-          height: 0
-          metadata:
-            plane: _truth_segment_area.plane
-    - set:
-        field: _srd_factored_context
-        value:
-        - key: '''_body_moving'''
-          missing: _body_moving == null
-          value: _body_moving
-        - key: '''_info_scene_entity'''
-          missing: _info_scene_entity == null
-          value: _info_scene_entity
-        - key: '''_srd_factored_choice_end'''
-          missing: end == null
-          value: end
-        - key: '''_srd_factored_choice_point_space'''
-          missing: point_space == null
-          value: point_space
-        - key: '''_srd_factored_choice_radius'''
-          missing: radius == null
-          value: radius
-        - key: '''_srd_factored_choice_start'''
-          missing: start == null
-          value: start
-        unset_names: empty
-    - call: resolve_srd_lite_shared_creature_space_segment
-      params:
-        _srd_factored_context: '{_srd_factored_context}'
+    - call: initialize_srd_lite_constants_71f91375a148
       export_context: '*'
+    - condition: _body_moving.metadata.plane == _truth_segment_area.plane
+      on_true:
+      - set:
+          field: _follow_shapes
+          value:
+          - kind: '''sphere'''
+            center: _truth_segment_area.origin
+            radius: radius
+      - set:
+          field: _follow_bodies
+          value:
+          - _body_moving
+      - call: follow_srd_body_through_area
+        params:
+          bodies: '{_follow_bodies}'
+          area_shapes: '{_follow_shapes}'
+          start: '{start}'
+          end: '{end}'
+        export_context:
+          _body_hit: _body_hit
+          _body_entry: _body_entry
+          _body_exit: _body_exit
     metadata:
       category: internal
       visible_to_player: false
@@ -288580,6 +288721,13 @@ tools:
                 - set:
                     field: _ground_entry_destination
                     value: _spike_boundary_destination
+            - set:
+                field: _ground_leg_prefix_actor
+                value: lasting_state.coordinate_fractional_prefix_actor
+            - set:
+                field: lasting_state.coordinate_fractional_prefix_actor
+                value: _actor_state_id
+              condition: _ground_entry_t < 1 or _ground_route_distance > 0
             - call: move_srd_scene_creature_environment_segment
               params:
                 actor_state: '{_actor_state_id}'
@@ -288595,6 +288743,9 @@ tools:
                 _scene_actor_entity_id: _scene_actor_entity_id
                 _guardian_child_rows: _guardian_movement_rows
                 _guardian_child_damage: _guardian_movement_damage
+            - set:
+                field: lasting_state.coordinate_fractional_prefix_actor
+                value: _ground_leg_prefix_actor
             - set:
                 field: _guardian_movement_rows
                 value: _guardian_movement_rows + _guardian_child_rows
@@ -294717,6 +294868,7 @@ tools:
               _spell_area_last_damage_amount: _spell_damage_amount
               _nested_spell_summary_rows: _spell_summary_rows
               _nested_spell_detail_rows: _spell_detail_rows
+              _area_unseen: _area_unseen
           - condition: failed_save_delayed_damage_dice > 0 and _spell_area_last_save_outcome == 'failure'
             on_true:
             - condition: spell == 'ray_of_frost' or spell == 'vicious_mockery'
@@ -294767,6 +294919,7 @@ tools:
                 value:
                   label: '''Effect'''
                   value: _area_effect_text
+              condition: _area_unseen != true
           - for_each:
               collection: _nested_spell_summary_rows
               as: _nested_spell_row
@@ -295507,8 +295660,18 @@ tools:
       export_context:
         _sunburst_range_start: _mass_cure_nearest
         _mass_cure_distance_squared: _mass_cure_distance_squared
+    - set:
+        field: _sunburst_range_bodies
+        value:
+        - _sunburst_source
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_sunburst_range_bodies}'
+        point: '{sunburst_origin}'
+      export_context:
+        _sunburst_origin_distance: _grid_distance
     - require:
-        condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(sunburst_origin[0] - _sunburst_range_start[0]), abs(sunburst_origin[1] - _sunburst_range_start[1]), abs(sunburst_origin[2] - _sunburst_range_start[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= range_feet
+        condition: _sunburst_origin_distance <= range_feet
         error: The actual area point is beyond this spell's range.
     - call: project_srd_area_origin
       params:
@@ -295531,6 +295694,18 @@ tools:
     - set:
         field: _sunburst_origin_relocated
         value: _area_origin_blocked
+    - condition: _area_origin_blocked == true
+      on_true:
+      - set:
+          field: _sunburst_range_bodies
+          value:
+          - _sunburst_source
+      - call: measure_srd_point_grid_distance
+        params:
+          bodies: '{_sunburst_range_bodies}'
+          point: '{_sunburst_origin}'
+        export_context:
+          _sunburst_origin_distance: _grid_distance
     - require:
         condition: lasting_state.spatial_scene != null
         error: This operation needs the admitted spatial scene.
@@ -295541,6 +295716,17 @@ tools:
         scene: state.spatial_scene
         operation: snapshot
       store_as: _info_snapshot
+    - set:
+        field: _lite_pending_area_shapes
+        value:
+        - kind: '''sphere'''
+          center: _sunburst_origin
+          radius: radius_feet
+    - call: collect_srd_area_bodies
+      params:
+        area_shapes: '{_lite_pending_area_shapes}'
+      export_context:
+        _sunburst_body_ids: _area_body_ids
     - set:
         field: _sunburst_sphere_targets
         value: []
@@ -295554,7 +295740,7 @@ tools:
         collection: _sunburst_scene_rows
         as: _sunburst_target
         do:
-        - condition: _sunburst_target.active == true and _sunburst_target.metadata.participant_ref !=
+        - condition: _sunburst_target.id in _sunburst_body_ids and _sunburst_target.metadata.participant_ref !=
             null and _sunburst_target.metadata.is_object != true and _sunburst_target.metadata.creature_type
             != 'spell_force' and (_sunburst_target.metadata.plane == _sunburst_plane or _sunburst_target.metadata.plane
             == null)
@@ -295575,31 +295761,12 @@ tools:
             - list_push:
                 list: _sunburst_seen_actors
                 value: _sunburst_target.metadata.participant_ref
-            - call: derive_srd_point_area_body_nearest
-              params:
-                body: '{_sunburst_target}'
-                point: '{_sunburst_origin}'
-              export_context:
-                _sunburst_near: _mass_cure_nearest
-                _mass_cure_distance_squared: _mass_cure_distance_squared
-            - condition: (_sunburst_near[0] - _sunburst_origin[0]) ** 2 + (_sunburst_near[1] - _sunburst_origin[1])
-                ** 2 + (_sunburst_near[2] - _sunburst_origin[2]) ** 2 <= radius_feet ** 2
-              on_true:
-              - require:
-                  condition: _sunburst_target.metadata.participant_ref not in _sunburst_sphere_targets
-                  error: Sunburst creature has ambiguous scene proxies.
-              - require:
-                  condition: len(_sunburst_sphere_targets) < 64
-                  error: Sunburst exceeds64 supported creatures.
-              - list_push:
-                  list: _sunburst_sphere_targets
-                  value: _sunburst_target.metadata.participant_ref
-    - set:
-        field: _lite_pending_area_shapes
-        value:
-        - kind: '''sphere'''
-          center: _sunburst_origin
-          radius: radius_feet
+            - require:
+                condition: len(_sunburst_sphere_targets) < 64
+                error: Sunburst exceeds64 supported creatures.
+            - list_push:
+                list: _sunburst_sphere_targets
+                value: _sunburst_target.metadata.participant_ref
     - set:
         field: _lite_pending_area_scene_revision
         value: lasting_state.spatial_scene.map.revision
@@ -320644,9 +320811,8 @@ tools:
       type: string
     - param_lasting_state_7bff8d20c3cf7d0f
   push_srd_subject_away:
-    description: 'Push one body straight away from another on the Combat map: the full distance, or one square less
-      when something is in the way. Off the map, or where magic holds the area, the text leaves the move to the
-      GM.'
+    description: Push one body straight away from another on the Combat map, or pull it closer, as far as the way is
+      free. Off the map, or where magic holds the area, the text leaves the move to the GM.
     effects:
     - set:
         field: _push_word
@@ -320721,7 +320887,7 @@ tools:
           value:
           - feet
           - feet - _push_cell
-      - condition: toward == true
+      - condition: toward == true or feet > 2 * _push_cell
         on_true:
         - set:
             field: _push_tries
@@ -348215,12 +348381,16 @@ tools:
     - set:
         field: _retained_ice_caster_position
         value: _info_position
-    - call: measure_srd_information_distance
+    - set:
+        field: _retained_ice_range_bodies
+        value:
+        - _info_scene_entity
+    - call: measure_srd_point_grid_distance
       params:
-        start: '{_retained_ice_caster_position}'
-        end: '{origin}'
+        bodies: '{_retained_ice_range_bodies}'
+        point: '{origin}'
       export_context:
-        _retained_ice_distance: _scene_distance
+        _retained_ice_distance: _grid_distance
     - require:
         condition: _retained_ice_distance <= range_feet
         error: The actual Cylinder point exceeds this spell's range.
@@ -348266,20 +348436,16 @@ tools:
           - entities
           - geometry
           - zones
-    - spatial_query:
-        scene: state.spatial_scene
-        operation: area
-        snapshot: '{_info_snapshot}'
-        query:
-          map_id: '{lasting_state.spatial_scene.map.id}'
-          shape:
-            kind: cylinder
-            center: '{origin}'
-            radius: '{radius_feet}'
-            height: '{_retained_ice_height}'
-          include: '{_retained_ice_include}'
-          max_results: 4096
-      store_as: _retained_ice_area
+    - set:
+        field: _retained_ice_shapes
+        value:
+        - _retained_ice_cylinder
+    - call: collect_srd_area_bodies
+      params:
+        area_shapes: '{_retained_ice_shapes}'
+        area_include: '{_retained_ice_include}'
+      export_context:
+        _retained_ice_results: _area_bodies
     - list_push:
         list: _lite_pending_area_shapes
         value:
@@ -348293,9 +348459,6 @@ tools:
     - set:
         field: _lite_pending_area_map_id
         value: lasting_state.spatial_scene.map.id
-    - require:
-        condition: _retained_ice_area.truncated != true
-        error: Ice Storm's actual recipients exceed the supported scene query.
     - set:
         field: _retained_ice_targets
         value: []
@@ -348311,9 +348474,6 @@ tools:
     - set:
         field: _retained_ice_ground_intersections
         value: []
-    - set:
-        field: _retained_ice_results
-        value: _retained_ice_area.results
     - for_each:
         collection: _retained_ice_results
         as: _retained_ice_result
@@ -352222,12 +352382,19 @@ tools:
         field: _mass_cure_distance_squared
         value: (origin[0] - _mass_cure_nearest_x) ** 2 + (origin[1] - _mass_cure_nearest_y) ** 2 + (origin[2]
           - _mass_cure_nearest_z) ** 2
-    - require:
-        condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(origin[0] - _mass_cure_nearest[0]), abs(origin[1] - _mass_cure_nearest[1]), abs(origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= 60
-        error: Mass Cure Wounds' actual chosen point exceeds 60 feet.
     - set:
-        field: _mass_cure_distance
-        value: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(origin[0] - _mass_cure_nearest[0]), abs(origin[1] - _mass_cure_nearest[1]), abs(origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001)
+        field: _mass_cure_range_bodies
+        value:
+        - _info_scene_entity
+    - call: measure_srd_point_grid_distance
+      params:
+        bodies: '{_mass_cure_range_bodies}'
+        point: '{origin}'
+      export_context:
+        _mass_cure_distance: _grid_distance
+    - require:
+        condition: _mass_cure_distance <= 60
+        error: Mass Cure Wounds' actual chosen point exceeds 60 feet.
     - call: srd_information_barriers
       params:
         start: '{_mass_cure_nearest}'
@@ -352270,6 +352437,17 @@ tools:
       - require:
           condition: _illumination_point_can_see == true and _illumination_point_plane == _mass_cure_plane
           error: The caster cannot actually see Mass Cure Wounds' chosen point on the casting plane.
+    - set:
+        field: _mass_cure_area_shapes
+        value:
+        - kind: '''sphere'''
+          center: origin
+          radius: definitions.spells.mass_cure_wounds.area_size_feet
+    - call: collect_srd_area_bodies
+      params:
+        area_shapes: '{_mass_cure_area_shapes}'
+      export_context:
+        _mass_cure_body_ids: _area_body_ids
     - for_each:
         collection: targets
         as: _mass_cure_target
@@ -352294,55 +352472,7 @@ tools:
             condition: _info_scene_entity.footprint.kind == 'box' or _info_scene_entity.footprint.kind
               == 'circle'
             error: Mass Cure Wounds needs a supported admitted creature footprint.
-        - set:
-            field: _mass_cure_nearest_z
-            value: max(_info_scene_entity.position[2], min(origin[2], _info_scene_entity.position[2] +
-              _info_scene_entity.height))
-        - condition: _info_scene_entity.footprint.kind == 'box'
-          on_true:
-          - set:
-              field: _mass_cure_nearest_x
-              value: max(_info_scene_entity.position[0] - _info_scene_entity.footprint.half_extents[0],
-                min(origin[0], _info_scene_entity.position[0] + _info_scene_entity.footprint.half_extents[0]))
-          - set:
-              field: _mass_cure_nearest_y
-              value: max(_info_scene_entity.position[1] - _info_scene_entity.footprint.half_extents[1],
-                min(origin[1], _info_scene_entity.position[1] + _info_scene_entity.footprint.half_extents[1]))
-          on_false:
-          - set:
-              field: _mass_cure_dx
-              value: origin[0] - _info_scene_entity.position[0]
-          - set:
-              field: _mass_cure_dy
-              value: origin[1] - _info_scene_entity.position[1]
-          - set:
-              field: _mass_cure_radial
-              value: (_mass_cure_dx ** 2 + _mass_cure_dy ** 2) ** 0.5
-          - set:
-              field: _mass_cure_fraction
-              value: 1
-          - condition: _mass_cure_radial > _info_scene_entity.footprint.radius
-            on_true:
-            - set:
-                field: _mass_cure_fraction
-                value: _info_scene_entity.footprint.radius * _mass_cure_radial ** -1
-          - set:
-              field: _mass_cure_nearest_x
-              value: _info_scene_entity.position[0] + _mass_cure_dx * _mass_cure_fraction
-          - set:
-              field: _mass_cure_nearest_y
-              value: _info_scene_entity.position[1] + _mass_cure_dy * _mass_cure_fraction
-        - set:
-            field: _mass_cure_nearest
-            value:
-            - _mass_cure_nearest_x
-            - _mass_cure_nearest_y
-            - _mass_cure_nearest_z
-        - set:
-            field: _mass_cure_distance_squared
-            value: (origin[0] - _mass_cure_nearest_x) ** 2 + (origin[1] - _mass_cure_nearest_y) ** 2 +
-              (origin[2] - _mass_cure_nearest_z) ** 2
-        - condition: center != null and _mass_cure_distance_squared > 30 ** 2 + 0.000000001
+        - condition: center != null and _mass_cure_scene_target not in _mass_cure_body_ids
           on_true:
           - call: name_srd_selected_creature
             params:
@@ -352354,7 +352484,7 @@ tools:
               error: '{_mass_cure_far_name} is more than 30 ft from {_mass_cure_center_name}, the center of
                 Mass Cure Wounds.'
         - require:
-            condition: _mass_cure_distance_squared <= 30 ** 2 + 0.000000001
+            condition: _mass_cure_scene_target in _mass_cure_body_ids
             error: A selected Mass Cure Wounds recipient is outside its actual 30-foot Sphere.
         - spatial_query:
             scene: state.spatial_scene
@@ -352407,10 +352537,7 @@ tools:
             error: Total solid cover blocks a selected Mass Cure Wounds recipient.
     - set:
         field: _lite_pending_area_shapes
-        value:
-        - kind: '''sphere'''
-          center: origin
-          radius: definitions.spells.mass_cure_wounds.area_size_feet
+        value: _mass_cure_area_shapes
     - set:
         field: _lite_pending_area_scene_revision
         value: lasting_state.spatial_scene.map.revision
@@ -352477,6 +352604,179 @@ tools:
     - param_target_state_cb03a83d0b3e524f
     - param_expires_tick_ab9fc84593cc85a8
     - param_lasting_state_a0a632fef1e150e2
+  collect_srd_area_bodies:
+    description: Which bodies an area touches, the one answer every area uses. A creature counts as the circle
+      it controls by its size, touching included, and a thing counts as it is drawn. Exports _area_bodies, the
+      rows found, and _area_body_ids. With area_rows it is asked about those bodies, and with area_move, a
+      start and an end, their rows also say at which parts of that move they first and last touch the area.
+    effects:
+    - set:
+        field: _area_circles
+        value: []
+    - set:
+        field: _area_rows
+        value: lasting_state.spatial_scene.entities
+    - set:
+        field: _area_rows
+        value: area_rows
+      condition: len(area_rows) > 0
+    - for_each:
+        collection: _area_rows
+        as: _area_row
+        do:
+        - condition: _area_row.active == true and _area_row.metadata.participant_ref != null and len(_area_circles) < 256
+          on_true:
+          - set:
+              field: _area_row_bodies
+              value:
+              - _area_row
+          - call: measure_srd_body_circle
+            params:
+              bodies: '{_area_row_bodies}'
+              which: 0
+            export_context:
+              _area_row_radius: _circle_radius
+          - set:
+              field: _area_row_radius
+              value: if(_area_row.footprint.kind == 'circle', _area_row.footprint.radius, max(_area_row.footprint.half_extents[0],
+                _area_row.footprint.half_extents[1]))
+            condition: _area_row_radius == null and len(area_move) == 2
+          - condition: _area_row_radius != null
+            on_true:
+            - condition: len(area_move) == 2
+              on_true:
+              - list_push:
+                  list: _area_circles
+                  value:
+                    entity_id: _area_row.id
+                    radius: _area_row_radius
+                    start: area_move[0]
+                    destination: area_move[1]
+              on_false:
+              - list_push:
+                  list: _area_circles
+                  value:
+                    entity_id: _area_row.id
+                    radius: _area_row_radius
+    - spatial_query:
+        scene: state.spatial_scene
+        operation: area
+        query:
+          map_id: '{lasting_state.spatial_scene.map.id}'
+          shapes: '{area_shapes}'
+          circles: '{_area_circles}'
+          include: '{area_include}'
+          max_results: 4096
+      store_as: _area_found
+    - require:
+        condition: _area_found.truncated != true
+        error: This area touches more than the scene can list.
+    - set:
+        field: _area_bodies
+        value: _area_found.results
+    - set:
+        field: _area_body_ids
+        value: []
+    - for_each:
+        collection: _area_bodies
+        as: _area_body
+        do:
+        - list_push:
+            list: _area_body_ids
+            value: _area_body.id
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: area_shapes
+      type: array
+      min_items: 1
+      max_items: 64
+      items:
+        type: object
+      description: The area's shapes; being in any of them counts.
+    - name: area_include
+      type: array
+      required: false
+      default:
+      - entities
+      min_items: 1
+      max_items: 3
+      items:
+        type: string
+    - name: area_rows
+      type: array
+      required: false
+      default: []
+      max_items: 1
+      items:
+        type: object
+      description: The body asked about, as the scene holds it; every body when left out.
+    - name: area_move
+      type: array
+      required: false
+      default: []
+      max_items: 2
+      items:
+        type: array
+        items:
+          type: number
+      description: Where a move of that body starts and ends.
+    - param_lasting_state_7bff8d20c3cf7d0f
+  follow_srd_body_through_area:
+    description: Where one body's move goes into an area and out of it, by the circle the creature controls.
+      Exports _body_hit, and _body_entry and _body_exit as parts of the move from 0 to 1; a body that stands
+      still in the area is in it from 0 to 1.
+    effects:
+    - call: initialize_srd_lite_constants_71f91375a148
+      export_context: '*'
+    - set:
+        field: _follow_move
+        value:
+        - start
+        - end
+    - call: collect_srd_area_bodies
+      params:
+        area_shapes: '{area_shapes}'
+        area_rows: '{bodies}'
+        area_move: '{_follow_move}'
+      export_context:
+        _follow_found: _area_bodies
+    - for_each:
+        collection: _follow_found
+        as: _follow_row
+        do:
+        - condition: _follow_row.id == bodies[0].id
+          on_true:
+          - set:
+              field: _body_hit
+              value: true
+          - set:
+              field: _body_entry
+              value: _follow_row.entry
+          - set:
+              field: _body_exit
+              value: _follow_row.exit
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: bodies
+      type: array
+      min_items: 1
+      max_items: 1
+      items:
+        type: object
+      description: The moving body, as the scene holds it.
+    - name: area_shapes
+      type: array
+      min_items: 1
+      max_items: 64
+      items:
+        type: object
+    - param_start_d98e3be2ca5dca70
+    - param_end_2ff639971e9448b4
+    - param_lasting_state_7bff8d20c3cf7d0f
   derive_srd_point_area_body_nearest:
     effects:
     - require:
@@ -352899,57 +353199,48 @@ tools:
         - require:
             condition: _fire_cube_contact == true
             error: Each supported Fire Storm cube must share some face area with another cube.
-        - call: derive_srd_point_area_body_nearest
+        - set:
+            field: _fire_range_bodies
+            value:
+            - _fire_source
+        - call: measure_srd_point_grid_distance
           params:
-            body: '{_fire_source}'
+            bodies: '{_fire_range_bodies}'
             point: '{_fire_cube.origin}'
           export_context:
-            _mass_cure_nearest: _mass_cure_nearest
-            _mass_cure_distance_squared: _mass_cure_distance_squared
+            _fire_cube_distance: _grid_distance
         - require:
-            condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_fire_cube.origin[0] - _mass_cure_nearest[0]), abs(_fire_cube.origin[1] - _mass_cure_nearest[1]), abs(_fire_cube.origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= 150
+            condition: _fire_cube_distance <= 150
             error: An actual Fire Storm cube origin exceeds 150 feet.
         - set:
             field: _fire_storm_distance
-            value: max(_fire_storm_distance, lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_fire_cube.origin[0] - _mass_cure_nearest[0]), abs(_fire_cube.origin[1] - _mass_cure_nearest[1]), abs(_fire_cube.origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001))
+            value: max(_fire_storm_distance, _fire_cube_distance)
         - set:
             field: _fire_cube_max
             value:
             - _fire_cube.min[0] + 10
             - _fire_cube.min[1] + 10
             - _fire_cube.min[2] + 10
-        - spatial_query:
-            scene: state.spatial_scene
-            operation: area
-            snapshot: '{_info_snapshot}'
-            query:
-              map_id: '{lasting_state.spatial_scene.map.id}'
-              shape:
-                kind: box
-                min: '{_fire_cube.min}'
-                max: '{_fire_cube_max}'
-              include:
-              - entities
-              max_results: 4096
-          store_as: _fire_cube_area
-        - list_push:
-            list: _lite_pending_area_shapes
+        - set:
+            field: _fire_cube_shapes
             value:
-              kind: '''box'''
+            - kind: '''box'''
               min: _fire_cube.min
               max: _fire_cube_max
+        - call: collect_srd_area_bodies
+          params:
+            area_shapes: '{_fire_cube_shapes}'
+          export_context:
+            _fire_cube_hits: _area_bodies
+        - list_push:
+            list: _lite_pending_area_shapes
+            value: _fire_cube_shapes[0]
         - set:
             field: _lite_pending_area_scene_revision
             value: lasting_state.spatial_scene.map.revision
         - set:
             field: _lite_pending_area_map_id
             value: lasting_state.spatial_scene.map.id
-        - require:
-            condition: _fire_cube_area.truncated != true
-            error: Fire Storm exceeded the actual scene query bound.
-        - set:
-            field: _fire_cube_hits
-            value: _fire_cube_area.results
         - set:
             field: _fire_cube_candidates
             value: []
@@ -352974,7 +353265,21 @@ tools:
               - require:
                   condition: _fire_frame.footprint.kind == 'box' or _fire_frame.footprint.kind == 'circle'
                   error: Fire Storm needs actual admitted box or circle bodies.
-              - condition: _fire_frame.footprint.kind == 'box'
+              - set:
+                  field: _fire_frame_bodies
+                  value:
+                  - _fire_frame
+              - call: measure_srd_body_circle
+                params:
+                  bodies: '{_fire_frame_bodies}'
+                  which: 0
+                export_context:
+                  _fire_frame_radius: _circle_radius
+              - set:
+                  field: _fire_frame_radius
+                  value: _fire_frame.footprint.radius
+                condition: _fire_frame_radius == null and _fire_frame.footprint.kind == 'circle'
+              - condition: _fire_frame_radius == null
                 on_true:
                 - set:
                     field: _fire_cube_touch_min
@@ -352994,7 +353299,7 @@ tools:
                       == _fire_cube.origin[0] and _fire_cube_touch_min[1] == _fire_cube.origin[1] and
                       _fire_cube_touch_max[1] == _fire_cube.origin[1] and _fire_cube_touch_min[2] == _fire_cube.origin[2]
                       and _fire_cube_touch_max[2] == _fire_cube.origin[2]
-              - condition: _fire_frame.footprint.kind == 'circle'
+              - condition: _fire_frame_radius != null
                 on_true:
                 - set:
                     field: _fire_circle_nearest
@@ -353008,7 +353313,7 @@ tools:
                 - set:
                     field: _fire_origin_only_touch
                     value: _fire_circle_nearest[0] == _fire_cube.origin[0] and _fire_circle_nearest[1]
-                      == _fire_cube.origin[1] and abs(_fire_circle_distance_squared - _fire_frame.footprint.radius
+                      == _fire_cube.origin[1] and abs(_fire_circle_distance_squared - _fire_frame_radius
                       ** 2) <= 0.000000001 and max(_fire_cube.min[2], _fire_frame.position[2]) == _fire_cube.origin[2]
                       and min(_fire_cube.min[2] + 10, _fire_frame.position[2] + _fire_frame.height) ==
                       _fire_cube.origin[2]
@@ -353230,8 +353535,18 @@ tools:
           export_context:
             _mass_cure_nearest: _mass_cure_nearest
             _mass_cure_distance_squared: _mass_cure_distance_squared
+        - set:
+            field: _fire_placement_bodies
+            value:
+            - _fire_placement_source
+        - call: measure_srd_point_grid_distance
+          params:
+            bodies: '{_fire_placement_bodies}'
+            point: '{_fire_requested_cube.origin}'
+          export_context:
+            _fire_placement_distance: _grid_distance
         - require:
-            condition: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_fire_requested_cube.origin[0] - _mass_cure_nearest[0]), abs(_fire_requested_cube.origin[1] - _mass_cure_nearest[1]), abs(_fire_requested_cube.origin[2] - _mass_cure_nearest[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001) <= 150
+            condition: _fire_placement_distance <= 150
             error: An actual Fire Storm cube origin exceeds 150 feet.
         - set:
             field: _fire_placement_start
@@ -369315,17 +369630,21 @@ tools:
                   - set:
                       field: _ward_caster_scene
                       value: _info_scene_entity
-                  - call: retained_spell_query_resolve_srd_environment_body_segment
-                    params:
-                      moving_subject: '{_target_state_id}'
-                      fixed_subject: '{_ward_record.caster_state_id}'
-                      start: '{_ward_target_scene.position}'
-                      end: '{_ward_target_scene.position}'
-                      radius: 30
-                      lasting_state: '{_lasting_state_id}'
-                    export_context:
-                      _ward_in_area: _body_hit
-                    condition: _ward_caster_scene.metadata.plane == _ward_target_scene.metadata.plane
+                  - condition: _ward_caster_scene.metadata.plane == _ward_target_scene.metadata.plane
+                    on_true:
+                    - set:
+                        field: _ward_bodies
+                        value:
+                        - _ward_target_scene
+                        - _ward_caster_scene
+                    - call: measure_srd_body_grid_distance
+                      params:
+                        bodies: '{_ward_bodies}'
+                      export_context:
+                        _ward_distance: _grid_distance
+                    - set:
+                        field: _ward_in_area
+                        value: _ward_distance <= 30
                 - condition: _ward_in_area == true
                   on_true:
                   - condition: _ward_record.mode == 'life'
@@ -379537,6 +379856,221 @@ tools:
     parameters:
     - param_area_id_e089c46d11628c06
     - param_lasting_state_f791c68f01bb49c8
+  collect_srd_ice_knife_burst:
+    description: Who Ice Knife's burst catches in a fight, its target first and then every creature 5 feet or
+      less from it, unless something solid stands between. Exports what
+      qualify_srd_lite_instant_combat_area does.
+    effects:
+    - set:
+        field: _instant_targets
+        value: []
+    - set:
+        field: _instant_half_cover
+        value: []
+    - set:
+        field: _instant_three_quarters
+        value: []
+    - set:
+        field: _instant_origin_distance
+        value: 0
+    - call: srd_information_scene_entity
+      params:
+        subject: '{_target_state_id}'
+      export_context:
+        _burst_center: _info_scene_entity
+    - set:
+        field: _burst_rows
+        value: lasting_state.spatial_scene.entities
+    - set:
+        field: _burst_near
+        value: []
+    - for_each:
+        collection: _burst_rows
+        as: _burst_row
+        do:
+        - condition: _burst_row.active == true and _burst_row.id != _burst_center.id and _burst_row.metadata.participant_ref
+            != null and _burst_row.metadata.is_object != true and _burst_row.metadata.creature_type != 'spell_force'
+            and _burst_row.metadata.plane == _burst_center.metadata.plane
+          on_true:
+          - set:
+              field: _burst_bodies
+              value:
+              - _burst_center
+              - _burst_row
+          - call: measure_srd_body_grid_distance
+            params:
+              bodies: '{_burst_bodies}'
+            export_context:
+              _burst_distance: _grid_distance
+          - condition: _burst_distance <= burst_feet
+            on_true:
+            - call: check_srd_cone_creature_actor
+              params:
+                target_state: '{_burst_row.metadata.participant_ref}'
+              export_context:
+                _cone_actual_creature: _cone_actual_creature
+            - list_push:
+                list: _burst_near
+                value: _burst_row.metadata.participant_ref
+              condition: _cone_actual_creature == true
+    - set:
+        field: _burst_origin
+        value:
+        - _burst_center.position[0]
+        - _burst_center.position[1]
+        - _burst_center.position[2] + _burst_center.height * 0.5
+    - list_push:
+        list: _instant_targets
+        value: _burst_center.metadata.participant_ref
+    - condition: len(_burst_near) > 0
+      on_true:
+      - call: collect_srd_sunburst_cover_targets
+        params:
+          source_state: '{_caster_state_id}'
+          targets: '{_burst_near}'
+          origin: '{_burst_origin}'
+        export_context:
+          _burst_open: _srd_area_targets
+          _instant_half_cover: _srd_area_half_cover
+          _instant_three_quarters: _srd_area_three_quarters
+      - for_each:
+          collection: _burst_open
+          as: _burst_caught
+          do:
+          - list_push:
+              list: _instant_targets
+              value: _burst_caught
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - param_target_state_cb03a83d0b3e524f
+    - name: burst_feet
+      type: number
+      minimum: 0
+      maximum: 60
+    - param_lasting_state_7bff8d20c3cf7d0f
+  collect_srd_meteor_swarm:
+    description: Who Meteor Swarm catches in a fight, the creatures any part of whose circle is in one of its
+      four spheres. A creature in several is caught once, with the least Cover it has from them. Exports what
+      qualify_srd_lite_instant_combat_area does.
+    effects:
+    - set:
+        field: _instant_targets
+        value: []
+    - set:
+        field: _instant_half_cover
+        value: []
+    - set:
+        field: _instant_three_quarters
+        value: []
+    - set:
+        field: _instant_origin_distance
+        value: 0
+    - set:
+        field: _meteor_open
+        value: []
+    - set:
+        field: _meteor_half
+        value: []
+    - set:
+        field: _meteor_shapes
+        value: []
+    - set:
+        field: _meteor_seen
+        value: []
+    - set:
+        field: _meteor_points
+        value: meteor_swarm_points
+    - set:
+        field: _meteor_profile
+        value: definitions.spells.meteor_swarm
+    - require:
+        condition: len(_meteor_points) == _meteor_profile.area_point_count
+        error: Meteor Swarm falls on four points. Check input 'meteor_swarm_points'.
+    - for_each:
+        collection: _meteor_points
+        as: _meteor_point
+        do:
+        - require:
+            condition: len(_meteor_point) == 3 and _meteor_point not in _meteor_seen
+            error: Meteor Swarm needs four different points, each with three coordinates. Check input 'meteor_swarm_points'.
+        - list_push:
+            list: _meteor_seen
+            value: _meteor_point
+        - call: collect_srd_sunburst_creature_targets
+          params:
+            caster_state: '{_caster_state_id}'
+            sunburst_origin: '{_meteor_point}'
+            range_feet: '{_meteor_profile.range_feet}'
+            radius_feet: '{_meteor_profile.area_radius_feet}'
+          export_context:
+            _meteor_candidates: _sunburst_sphere_targets
+            _meteor_origin: _sunburst_origin
+            _meteor_distance: _sunburst_origin_distance
+            _meteor_sphere: _lite_pending_area_shapes
+            _lite_pending_area_scene_revision: _lite_pending_area_scene_revision
+            _lite_pending_area_map_id: _lite_pending_area_map_id
+        - list_push:
+            list: _meteor_shapes
+            value: _meteor_sphere[0]
+        - set:
+            field: _instant_origin_distance
+            value: max(_instant_origin_distance, _meteor_distance)
+        - condition: len(_meteor_candidates) > 0
+          on_true:
+          - call: collect_srd_sunburst_cover_targets
+            params:
+              source_state: '{_caster_state_id}'
+              targets: '{_meteor_candidates}'
+              origin: '{_meteor_origin}'
+            export_context:
+              _meteor_caught: _srd_area_targets
+              _meteor_caught_half: _srd_area_half_cover
+              _meteor_caught_three_quarters: _srd_area_three_quarters
+          - for_each:
+              collection: _meteor_caught
+              as: _meteor_body
+              do:
+              - list_push:
+                  list: _instant_targets
+                  value: _meteor_body
+                condition: _meteor_body not in _instant_targets
+              - list_push:
+                  list: _meteor_half
+                  value: _meteor_body
+                condition: _meteor_body in _meteor_caught_half and _meteor_body not in _meteor_half
+              - list_push:
+                  list: _meteor_open
+                  value: _meteor_body
+                condition: _meteor_body not in _meteor_caught_half and _meteor_body not in _meteor_caught_three_quarters
+                  and _meteor_body not in _meteor_open
+    - for_each:
+        collection: _instant_targets
+        as: _meteor_body
+        do:
+        - condition: _meteor_body not in _meteor_open
+          on_true:
+          - condition: _meteor_body in _meteor_half
+            on_true:
+            - list_push:
+                list: _instant_half_cover
+                value: _meteor_body
+            on_false:
+            - list_push:
+                list: _instant_three_quarters
+                value: _meteor_body
+    - set:
+        field: _lite_pending_area_shapes
+        value: _meteor_shapes
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - param_meteor_swarm_points_51c0a7e2d94b6f38
+    - param_lasting_state_7bff8d20c3cf7d0f
   qualify_srd_lite_instant_combat_area:
     effects:
     - call: initialize_srd_lite_constants_67df34cdeb2e
@@ -379627,7 +380161,8 @@ tools:
           _sunburst_sphere_targets: _sunburst_sphere_targets
           _sunburst_origin: _sunburst_origin
           _sunburst_plane: _sunburst_plane
-          _sunburst_range_start: _sunburst_range_start
+          _sunburst_origin_distance: _sunburst_origin_distance
+          _sunburst_body_ids: _sunburst_body_ids
           _lite_pending_area_shapes: _lite_pending_area_shapes
           _lite_pending_area_scene_revision: _lite_pending_area_scene_revision
           _lite_pending_area_map_id: _lite_pending_area_map_id
@@ -379642,7 +380177,10 @@ tools:
           value: _sunburst_plane
       - set:
           field: _instant_origin_distance
-          value: lasting_state.spatial_scene.map.grid.cell_size * ceil(max(abs(_instant_origin[0] - _sunburst_range_start[0]), abs(_instant_origin[1] - _sunburst_range_start[1]), abs(_instant_origin[2] - _sunburst_range_start[2])) * lasting_state.spatial_scene.map.grid.cell_size ** -1 - 0.000001)
+          value: _sunburst_origin_distance
+      - set:
+          field: _instant_hit_ids
+          value: _sunburst_body_ids
     - call: collect_srd_sunburst_cover_targets
       params:
         source_state: '{_caster_state_id}'
@@ -379674,37 +380212,6 @@ tools:
         value: []
     - condition: spell == 'fireball' or spell == 'burning_hands'
       on_true:
-      - condition: spell == 'fireball'
-        on_true:
-        - spatial_query:
-            scene: state.spatial_scene
-            operation: area
-            query:
-              map_id: '{lasting_state.spatial_scene.map.id}'
-              shape:
-                kind: sphere
-                center: '{_instant_origin}'
-                radius: '{_instant_profile.area_size_feet}'
-              include:
-              - entities
-              max_results: 4096
-          store_as: _instant_object_query
-        - require:
-            condition: _instant_object_query.truncated != true
-            error: The fire area exceeds the supported scene recipient bound.
-        - set:
-            field: _instant_hit_ids
-            value: []
-        - set:
-            field: _instant_hit_rows
-            value: _instant_object_query.results
-        - for_each:
-            collection: _instant_hit_rows
-            as: _instant_hit
-            do:
-            - list_push:
-                list: _instant_hit_ids
-                value: _instant_hit.id
       - set:
           field: _instant_scene_rows
           value: lasting_state.spatial_scene.entities
@@ -379910,7 +380417,7 @@ tools:
         export_context:
           _sunburst_sphere_targets: _sunburst_sphere_targets
           _sunburst_origin: _sunburst_origin
-          _sunburst_range_start: _sunburst_range_start
+          _sunburst_origin_distance: _sunburst_origin_distance
           _lite_pending_area_shapes: _lite_pending_area_shapes
           _lite_pending_area_scene_revision: _lite_pending_area_scene_revision
           _lite_pending_area_map_id: _lite_pending_area_map_id
@@ -379922,7 +380429,7 @@ tools:
           value: _sunburst_origin
       - set:
           field: _control_area_origin_distance
-          value: state.spatial_scene.map.grid.cell_size * ceil(max(abs(_sunburst_origin[0] - _sunburst_range_start[0]), abs(_sunburst_origin[1] - _sunburst_range_start[1]), abs(_sunburst_origin[2] - _sunburst_range_start[2])) * state.spatial_scene.map.grid.cell_size ** -1 - 0.000001)
+          value: _sunburst_origin_distance
     - call: collect_srd_sunburst_cover_targets
       params:
         source_state: '{_caster_state_id}'
@@ -392601,237 +393108,29 @@ tools:
     - condition: _body_moving.metadata.plane == _sphere_geometry_source.plane
       on_true:
       - set:
-          field: _body_bounds
+          field: _follow_shapes
           value:
-            min:
-            - _sphere_geometry_source.origin[0] - _body_moving.footprint.half_extents[0]
-            - _sphere_geometry_source.origin[1] - _body_moving.footprint.half_extents[1]
-            - _sphere_geometry_source.cylinder_min - _body_moving.height
-            max:
-            - _sphere_geometry_source.origin[0] + _body_moving.footprint.half_extents[0]
-            - _sphere_geometry_source.origin[1] + _body_moving.footprint.half_extents[1]
-            - _sphere_geometry_source.cylinder_max
-      - call: initialize_srd_lite_constants_51c72f8b425d
-        export_context: '*'
-      - condition: abs(_srd_factored_choice_end[0] - _srd_factored_choice_start[0]) > 0.000000000001
-        on_true:
-        - set:
-            field: _body_cut
-            value: (_body_bounds.min[0] - _srd_factored_choice_start[0]) * (_srd_factored_choice_end[0]
-              - _srd_factored_choice_start[0]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-        - set:
-            field: _body_cut
-            value: (_body_bounds.max[0] - _srd_factored_choice_start[0]) * (_srd_factored_choice_end[0]
-              - _srd_factored_choice_start[0]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-      - condition: abs(_srd_factored_choice_end[1] - _srd_factored_choice_start[1]) > 0.000000000001
-        on_true:
-        - set:
-            field: _body_cut
-            value: (_body_bounds.min[1] - _srd_factored_choice_start[1]) * (_srd_factored_choice_end[1]
-              - _srd_factored_choice_start[1]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-        - set:
-            field: _body_cut
-            value: (_body_bounds.max[1] - _srd_factored_choice_start[1]) * (_srd_factored_choice_end[1]
-              - _srd_factored_choice_start[1]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-      - condition: abs(_srd_factored_choice_end[2] - _srd_factored_choice_start[2]) > 0.000000000001
-        on_true:
-        - set:
-            field: _body_cut
-            value: (_body_bounds.min[2] - _srd_factored_choice_start[2]) * (_srd_factored_choice_end[2]
-              - _srd_factored_choice_start[2]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-        - set:
-            field: _body_cut
-            value: (_body_bounds.max[2] - _srd_factored_choice_start[2]) * (_srd_factored_choice_end[2]
-              - _srd_factored_choice_start[2]) ** -1
-        - list_push:
-            list: _body_cuts
-            value:
-              t: _body_cut
-          condition: _body_cut > 0 and _body_cut < 1
-      - sort:
-          collection: _body_cuts
-          by: t
-          direction: asc
+          - kind: '''cylinder'''
+            center:
+            - _sphere_geometry_source.origin[0]
+            - _sphere_geometry_source.origin[1]
+            - _sphere_geometry_source.cylinder_min
+            radius: _sphere_geometry_source.radius
+            height: _sphere_geometry_source.cylinder_max - _sphere_geometry_source.cylinder_min
       - set:
-          field: _body_last_t
-          value: 0
-      - for_each:
-          collection: _body_cuts
-          as: _body_next
-          do:
-          - condition: _body_next.t > _body_last_t
-            on_true:
-            - call: initialize_srd_lite_constants_7951b282d83d
-              export_context: '*'
-            - set:
-                field: _body_mid_coordinate
-                value: _srd_factored_choice_start[0] + (_srd_factored_choice_end[0] - _srd_factored_choice_start[0])
-                  * (_body_last_t + _body_next.t) * 0.5
-            - condition: _body_mid_coordinate < _body_bounds.min[0]
-              on_true:
-              - set:
-                  field: _body_a_0
-                  value: _srd_factored_choice_start[0] + (_srd_factored_choice_end[0] - _srd_factored_choice_start[0])
-                    * _body_last_t - _body_bounds.min[0]
-              - set:
-                  field: _body_b_0
-                  value: _srd_factored_choice_start[0] + (_srd_factored_choice_end[0] - _srd_factored_choice_start[0])
-                    * _body_next.t - _body_bounds.min[0]
-            - condition: _body_mid_coordinate > _body_bounds.max[0]
-              on_true:
-              - set:
-                  field: _body_a_0
-                  value: _srd_factored_choice_start[0] + (_srd_factored_choice_end[0] - _srd_factored_choice_start[0])
-                    * _body_last_t - _body_bounds.max[0]
-              - set:
-                  field: _body_b_0
-                  value: _srd_factored_choice_start[0] + (_srd_factored_choice_end[0] - _srd_factored_choice_start[0])
-                    * _body_next.t - _body_bounds.max[0]
-            - call: initialize_srd_lite_constants_99f1fcc98a67
-              export_context: '*'
-            - set:
-                field: _body_mid_coordinate
-                value: _srd_factored_choice_start[1] + (_srd_factored_choice_end[1] - _srd_factored_choice_start[1])
-                  * (_body_last_t + _body_next.t) * 0.5
-            - condition: _body_mid_coordinate < _body_bounds.min[1]
-              on_true:
-              - set:
-                  field: _body_a_1
-                  value: _srd_factored_choice_start[1] + (_srd_factored_choice_end[1] - _srd_factored_choice_start[1])
-                    * _body_last_t - _body_bounds.min[1]
-              - set:
-                  field: _body_b_1
-                  value: _srd_factored_choice_start[1] + (_srd_factored_choice_end[1] - _srd_factored_choice_start[1])
-                    * _body_next.t - _body_bounds.min[1]
-            - condition: _body_mid_coordinate > _body_bounds.max[1]
-              on_true:
-              - set:
-                  field: _body_a_1
-                  value: _srd_factored_choice_start[1] + (_srd_factored_choice_end[1] - _srd_factored_choice_start[1])
-                    * _body_last_t - _body_bounds.max[1]
-              - set:
-                  field: _body_b_1
-                  value: _srd_factored_choice_start[1] + (_srd_factored_choice_end[1] - _srd_factored_choice_start[1])
-                    * _body_next.t - _body_bounds.max[1]
-            - call: initialize_srd_lite_constants_2376a331bfb2
-              export_context: '*'
-            - set:
-                field: _body_mid_coordinate
-                value: _srd_factored_choice_start[2] + (_srd_factored_choice_end[2] - _srd_factored_choice_start[2])
-                  * (_body_last_t + _body_next.t) * 0.5
-            - condition: _body_mid_coordinate < _body_bounds.min[2]
-              on_true:
-              - call: initialize_srd_lite_constants_2376a331bfb2
-                export_context: '*'
-            - condition: _body_mid_coordinate > _body_bounds.max[2]
-              on_true:
-              - call: initialize_srd_lite_constants_2376a331bfb2
-                export_context: '*'
-            - set:
-                field: _body_affine_start
-                value:
-                - _body_a_0
-                - _body_a_1
-                - 0
-            - set:
-                field: _body_affine_end
-                value:
-                - _body_b_0
-                - _body_b_1
-                - 0
-            - call: initialize_srd_lite_constants_492a45893e85
-              export_context: '*'
-            - call: resolve_srd_persistent_area_segment
-              params:
-                start: '{_body_affine_start}'
-                end: '{_body_affine_end}'
-                origin: '{_body_zero}'
-                radius: '{_sphere_geometry_source.radius}'
-              export_context:
-                _sphere_hit: _sphere_hit
-                _sphere_entry: _sphere_entry
-                _sphere_exit: _sphere_exit
-            - condition: _sphere_hit != true and abs(_srd_factored_choice_end[0] - _srd_factored_choice_start[0])
-                < 0.000000000001 and abs(_srd_factored_choice_end[1] - _srd_factored_choice_start[1])
-                < 0.000000000001 and abs(_srd_factored_choice_end[2] - _srd_factored_choice_start[2])
-                < 0.000000000001 and _body_a_0 ** 2 + _body_a_1 ** 2 + _body_a_2 ** 2 <= _sphere_geometry_source.radius
-                ** 2 + 0.000000001
-              on_true:
-              - call: initialize_srd_lite_constants_5943b0ec865e
-                export_context: '*'
-            - condition: _sphere_hit == true
-              on_true:
-              - set:
-                  field: _body_hit
-                  value: true
-              - set:
-                  field: _body_entry
-                  value: min(_body_entry, _body_last_t + (_body_next.t - _body_last_t) * _sphere_entry)
-              - set:
-                  field: _body_exit
-                  value: max(_body_exit, _body_last_t + (_body_next.t - _body_last_t) * _sphere_exit)
-          - set:
-              field: _body_last_t
-              value: _body_next.t
-      - set:
-          field: _body_delta
+          field: _follow_bodies
           value:
-          - _srd_factored_choice_end[0] - _srd_factored_choice_start[0]
-          - _srd_factored_choice_end[1] - _srd_factored_choice_start[1]
-          - _srd_factored_choice_end[2] - _srd_factored_choice_start[2]
-      - set:
-          field: _axis_min
-          value: _body_bounds.min[2]
-      - set:
-          field: _axis_max
-          value: _body_bounds.max[2]
-      - condition: abs(_body_delta[2]) < 0.000000000001
-        on_true:
-        - set:
-            field: _body_hit
-            value: false
-          condition: _srd_factored_choice_start[2] < _axis_min or _srd_factored_choice_start[2] > _axis_max
-        on_false:
-        - set:
-            field: _axis_first
-            value: (_axis_min - _srd_factored_choice_start[2]) * _body_delta[2] ** -1
-        - set:
-            field: _axis_second
-            value: (_axis_max - _srd_factored_choice_start[2]) * _body_delta[2] ** -1
-        - set:
-            field: _body_entry
-            value: max(_body_entry, min(_axis_first, _axis_second))
-        - set:
-            field: _body_exit
-            value: min(_body_exit, max(_axis_first, _axis_second))
-      - set:
-          field: _body_hit
-          value: _body_hit == true and _body_entry <= _body_exit
+          - _body_moving
+      - call: follow_srd_body_through_area
+        params:
+          bodies: '{_follow_bodies}'
+          area_shapes: '{_follow_shapes}'
+          start: '{_srd_factored_choice_start}'
+          end: '{_srd_factored_choice_end}'
+        export_context:
+          _body_hit: _body_hit
+          _body_entry: _body_entry
+          _body_exit: _body_exit
     metadata:
       category: internal
       visible_to_player: false
@@ -399602,6 +399901,35 @@ tools:
     - param_time_stop_state_ffde41c75687f2dd
     - param_celestial_entry_choices_6d83a3fc02b48b76
     - param_known_spell_effect_c456f907323fe8b9
+  read_srd_opportunity_reach:
+    description: 'How far a creature''s Opportunity Attack reaches, in feet: its own reach, and 5 more with a reach
+      weapon. Without a weapon named, a character strikes with the one in the main hand. Exports _opportunity_reach.'
+    effects:
+    - set:
+        field: _opportunity_reach
+        value: if(actor_state.melee_reach != null, actor_state.melee_reach, 5)
+    - set:
+        field: _opportunity_weapon
+        value: weapon
+    - set:
+        field: _opportunity_weapon
+        value: actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand
+      condition: weapon == '' and actor_state.creature_kind == 'character' and actor_state.form_statistics_replaced
+        != true and actor_state.weapon_sets != null and actor_state.weapon_sets.active_set != null and actor_state.weapon_sets[actor_state.weapon_sets.active_set]
+        != null
+    - set:
+        field: _opportunity_reach
+        value: _opportunity_reach + 5
+      condition: _opportunity_weapon != null and _opportunity_weapon in definitions.weapons and 'reach' in definitions.weapons[_opportunity_weapon].properties
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: weapon
+      type: string
+      required: false
+      default: ''
   qualify_srd_coordinate_opportunity_reactor:
     description: Locate an actual hostile body's reach exit without spending or rolling a Reaction.
     parameters:
@@ -399623,6 +399951,12 @@ tools:
       items:
         type: string
       default: []
+    - name: as_shown
+      description: For a preview. It leaves out whether the Reaction is free and whether the reactor sees
+        the mover, which the player isn't shown.
+      type: boolean
+      required: false
+      default: false
     - param_lasting_state_7bff8d20c3cf7d0f
     effects:
     - set:
@@ -399646,9 +399980,9 @@ tools:
       on_true:
       - set:
           field: _coordinate_reactor_ready
-          value: reactor_state.is_alive == true and reactor_state.reaction_available == true and (reactor_state.creature_kind
-            == 'character' or (reactor_state.available_reactions != null and 'opportunity_attack' in reactor_state.available_reactions))
-            and reactor_state.opportunity_attacks_blocked
+          value: reactor_state.is_alive == true and (as_shown == true or reactor_state.reaction_available == true)
+            and (reactor_state.creature_kind == 'character' or (reactor_state.available_reactions != null
+            and 'opportunity_attack' in reactor_state.available_reactions)) and reactor_state.opportunity_attacks_blocked
             != true and reactor_state.melee_reach != null and reactor_state.melee_reach > 0 and _reactor_state_id
             != _mover_state_id and _reactor_state_id not in ignored and combat.disengaged_actor != _mover_state_id
       - set:
@@ -399672,11 +400006,11 @@ tools:
         - condition: bodies[0].metadata.plane == bodies[1].metadata.plane
           on_true:
           - set:
-              field: _coordinate_mover_entity
-              value: bodies[0].id
-          - set:
-              field: _coordinate_reactor_entity
-              value: bodies[1].id
+              field: _coordinate_pair
+              value:
+                mover: bodies[0].id
+                from: bodies[0].position
+                reactor: bodies[1].id
           - call: measure_srd_body_circle
             params:
               bodies: '{bodies}'
@@ -399689,16 +400023,22 @@ tools:
               which: 1
             export_context:
               _coordinate_reactor_radius: _circle_radius
+          - call: read_srd_opportunity_reach
+            params:
+              actor_state: '{_reactor_state_id}'
+            export_context:
+              _opportunity_reach: _opportunity_reach
           - set:
               field: _coordinate_reactor_edge
-              value: reactor_state.melee_reach + 0.0499
+              value: _opportunity_reach + 0.0499
           - spatial_query:
               scene: state.spatial_scene
               operation: body_proximity
               query:
                 map_id: '{lasting_state.spatial_scene.map.id}'
-                moving_entity_id: '{_coordinate_mover_entity}'
-                fixed_entity_id: '{_coordinate_reactor_entity}'
+                moving_entity_id: '{_coordinate_pair.mover}'
+                fixed_entity_id: '{_coordinate_pair.reactor}'
+                start: '{_coordinate_pair.from}'
                 destination: '{destination}'
                 radius: '{_coordinate_reactor_edge}'
                 moving_radius: '{_coordinate_mover_radius}'
@@ -399714,7 +400054,8 @@ tools:
                 witness_state_ids: null
               export_context:
                 _observer_can_see_target: _observer_can_see_target
-            - condition: _observer_can_see_target == true
+              condition: as_shown != true
+            - condition: as_shown == true or _observer_can_see_target == true
               on_true:
               - set:
                   field: _coordinate_reactor
@@ -399722,7 +400063,7 @@ tools:
                     actor: _reactor_state_id
                     exit: _coordinate_reach.exit
                     exit_point: _coordinate_reach.exit_point
-                    reach: reactor_state.melee_reach
+                    reach: _opportunity_reach
     metadata:
       category: internal
       visible_to_player: false
@@ -406277,6 +406618,18 @@ parameter_declarations:
     description: Executable spells from the stat block. Each has its own X/day pool; 0 means at will.
       Omit casting_level for its lowest level. Set it only for an explicit stat-block exception; shared
       pools and other restrictions are not encoded by this list.
+  param_meteor_swarm_points_51c0a7e2d94b6f38:
+    name: meteor_swarm_points
+    type: array
+    required: false
+    default: []
+    max_items: 4
+    items:
+      type: array
+      items:
+        type: number
+    description: 'Meteor Swarm only, in a fight: the four points [x,y,z] it falls on. The map finds the
+      creatures in its spheres, so targets are not needed.'
   param_fire_storm_cubes_4ee536fedde24624:
     name: fire_storm_cubes
     type: array
@@ -411742,13 +412095,13 @@ parameter_declarations:
     maximum: 1000
   param_origin_distance_694f8768744ef1d8:
     name: origin_distance
-    type: integer
+    type: number
     minimum: 0
     maximum: 1000
     required: false
   param_origin_distance_ea373a40b66e067c:
     name: origin_distance
-    type: integer
+    type: number
     minimum: 0
     maximum: 1000
   param_range_feet_82b969644149cdb2:
@@ -412177,7 +412530,7 @@ parameter_declarations:
     minimum: 0
   param_origin_distance_8e59d6e5eec04bd7:
     name: origin_distance
-    type: integer
+    type: number
     minimum: 0
     required: false
   param_radius_1252da849cc8baac:
