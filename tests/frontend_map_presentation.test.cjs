@@ -230,9 +230,9 @@ test('remaining movement never reads as more than is left (#282 follow-up)', () 
   // Cents just under a whole cent from float error are not knocked down one.
   assert.match(remaining(0.29), /Move remaining 0\.29</);  // On a map measured in feet the budget names its unit.
   api.state.panelProjection.surfaces.push({renderer: 'coordinate_map', data: {map: {grid: {unit: 'ft'}}}});
-  assert.match(api.actionReadinessMarkup({}, 'hero'), />0 ft to move</);
-  // Whole feet, rounded down, and float residue of an exact budget still reads whole.
-  for (const [value, shown] of [[22.04350530481368, '22'], [4.9964, '4'], [4.999999999994998, '5'], [30, '30']]) {
+  assert.match(api.actionReadinessMarkup({}, 'hero'), />0\.2 ft to move</);
+  // To a tenth, rounded down, and float residue of an exact budget still reads whole.
+  for (const [value, shown] of [[22.04350530481368, '22'], [22.35, '22.3'], [4.9964, '4.9'], [4.999999999994998, '5'], [30, '30']]) {
     remaining(value);
     api.state.panelProjection.surfaces.push({renderer: 'coordinate_map', data: {map: {grid: {unit: 'ft'}}}});
     assert.match(api.actionReadinessMarkup({}, 'hero'), new RegExp(`>${shown} ft to move<`));

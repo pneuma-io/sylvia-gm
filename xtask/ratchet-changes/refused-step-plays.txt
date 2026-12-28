@@ -1,0 +1,3 @@
+# #1797's play of a refused automatic step in SRD Lite adds two lines: its `#[ignore = "a long SRD Lite
+# scenario…"]` and the one that names the tools `end_combat_encounter` and `begin_combat_turn`.
+ruleset-names crates/sylvia-owner +2

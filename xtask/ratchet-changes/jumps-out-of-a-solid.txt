@@ -1,0 +1,3 @@
+# A new played jump out of something solid: the line that says check.sh runs it, the ready-made character it
+# plays, and the Combat map's Jump it presses.
+ruleset-names crates/sylvia-owner +3
