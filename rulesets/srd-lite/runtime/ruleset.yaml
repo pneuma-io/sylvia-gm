@@ -21071,6 +21071,8 @@ definitions:
       choices:
         feat: [ability_score_improvement]
         increase: [charisma, constitution, dexterity, wisdom, intelligence, strength]
+        metamagic: [quickened_spell, empowered_spell, twinned_spell, heightened_spell, subtle_spell, careful_spell,
+          seeking_spell, transmuted_spell, distant_spell, extended_spell]
         spells: [light, shocking_grasp, fire_bolt, ray_of_frost, chill_touch, acid_splash, poison_spray,
           true_strike, meteor_swarm, power_word_kill, sunburst, power_word_stun, finger_of_death, fire_storm,
           chain_lightning, disintegrate, freezing_sphere, cone_of_cold, hold_monster, insect_plague,
@@ -21089,8 +21091,8 @@ definitions:
           dispel_magic, misty_step, hold_person, cloud_of_daggers, hex, bane, circle_of_death, charm_monster,
           protection_from_evil_and_good]
         spells_left: [speak_with_animals, suggestion]
-        eldritch_invocations: [agonizing_blast_eldritch_blast, eldritch_mind, lessons_of_the_first_ones_skilled,
-          lessons_of_the_first_ones_magic_initiate, lessons_of_the_first_ones_alert, eldritch_spear_eldritch_blast,
+        eldritch_invocations: [agonizing_blast_eldritch_blast, eldritch_mind, devils_sight, lessons_of_the_first_ones_skilled,
+          lessons_of_the_first_ones_magic_initiate, lessons_of_the_first_ones_alert, eldritch_spear_eldritch_blast, gift_of_the_depths,
           agonizing_blast_chill_touch, agonizing_blast_poison_spray, eldritch_spear_poison_spray, agonizing_blast_true_strike]
         skilled: [perception, athletics, persuasion, stealth, insight, survival, investigation, intimidation,
           deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling, sleight_of_hand,
@@ -103128,13 +103130,18 @@ tools:
               collection: _pact_sets
               as: _pact_set
               do:
+              - set:
+                  field: _pact_held
+                  value: value_or(actor_state.weapon_sets[_pact_set], null)
+              - set:
+                  field: _pact_held_refs
+                  value: if(actor_state.weapon_copy_refs != null, value_or(actor_state.weapon_copy_refs[_pact_set], null), null)
               - for_each:
                   collection: _pact_hands
                   as: _pact_hand
                   do:
-                  - condition: actor_state.weapon_sets[_pact_set][_pact_hand] == _pact_ended.weapon and actor_state.weapon_copy_refs
-                      != null and _pact_set in actor_state.weapon_copy_refs and actor_state.weapon_copy_refs[_pact_set][_pact_hand]
-                      == _pact_ended.copy
+                  - condition: _pact_held != null and _pact_held_refs != null and value_or(_pact_held[_pact_hand], null) == _pact_ended.weapon
+                      and value_or(_pact_held_refs[_pact_hand], null) == _pact_ended.copy
                     on_true:
                     - set:
                         field: actor_state.weapon_sets.{_pact_set}.{_pact_hand}

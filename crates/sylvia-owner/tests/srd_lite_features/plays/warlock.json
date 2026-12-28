@@ -883,6 +883,7 @@
       }
     },
     "fight": true,
+    "at": 7.5,
     "wolf": {"hit_points": 100, "size_rank": 3},
     "rolls": [[20, 15], [8, 5], [8, 5], [8, 5], [8, 5], [8, 4]],
     "steps": [
@@ -913,7 +914,7 @@
           {"at": "answered.status", "equals": "committed"},
           {
             "at": "answered.context._mark_damage_text",
-            "equals": "Eldritch Smite dice [5, 5, 5, 5]; 20 force.",
+            "equals": "Eldritch Smite dice 5, 5, 5, 5; 20 force.",
             "book": "type"
           },
           {"at": "wolf.hp", "equals": 73, "book": "extra", "why": "Four d8 of 5 and a 4 with 3 from 100."},
@@ -1011,6 +1012,7 @@
       }
     },
     "fight": true,
+    "at": 12.5,
     "wolf": {"hit_points": 100, "size_rank": 5},
     "rolls": [[20, 15], [8, 5], [8, 5], [8, 5], [8, 5], [8, 4]],
     "steps": [
@@ -1028,7 +1030,7 @@
           {"at": "wolf.hp", "equals": 73},
           {
             "at": "answered.context._mark_damage_text",
-            "equals": "Eldritch Smite dice [5, 5, 5, 5]; 20 force.",
+            "equals": "Eldritch Smite dice 5, 5, 5, 5; 20 force.",
             "book": "damage"
           },
           {"at": "wolf.conditions", "equals": [], "book": "prone"}
