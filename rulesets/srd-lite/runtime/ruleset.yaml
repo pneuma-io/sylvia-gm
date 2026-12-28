@@ -12376,10 +12376,12 @@ definitions:
     distant_spell: {name: Distant Spell, points: 1}
     extended_spell: {name: Extended Spell, points: 1}
     subtle_spell: {name: Subtle Spell, points: 1}
+    transmuted_spell: {name: Transmuted Spell, points: 1}
     twinned_spell: {name: Twinned Spell, points: 1}
     empowered_spell: {name: Empowered Spell, points: 1, beside: true}
     seeking_spell: {name: Seeking Spell, points: 1, beside: true}
   srd_subtle_components: [verbal, somatic]
+  srd_transmuted_types: [acid, cold, fire, lightning, poison, thunder]
   # 24 hours.
   srd_longest_extended_rounds: 14400
   srd_advancement_subclass_features:
@@ -20578,7 +20580,7 @@ definitions:
     hunters_prey: [colossus_slayer, horde_breaker]
     defensive_tactics: []
     elemental_affinity: []
-    metamagic: [distant_spell, empowered_spell, extended_spell, quickened_spell, seeking_spell, subtle_spell, twinned_spell]
+    metamagic: [distant_spell, empowered_spell, extended_spell, quickened_spell, seeking_spell, subtle_spell, transmuted_spell, twinned_spell]
     weapon_mastery: [cleave, graze, push, sap, slow, topple, vex]
     class_option_sets: [wild_shape_forms]
   # The forms a class feature gives, by the name their record in `transformation_sources` has. Whoever takes one
@@ -52749,6 +52751,9 @@ state_kinds:
       spell_beside_ready: {type: [array, 'null'], items: {type: string}}
       spell_beside_turn: {type: [integer, 'null']}
       spell_option_cast: {type: [string, 'null']}
+      # The damage type Transmuted Spell gives: the one that is ready, and the one of the spell that was cast.
+      spell_option_type: {type: [string, 'null']}
+      spell_cast_type: {type: [string, 'null']}
       spell_option_notes: {type: [array, 'null'], items: {type: object}}
       # When the Concentration spell that was cast to last longer ends. Its saves have Advantage.
       spell_extended_until: {type: [number, 'null']}
@@ -54298,6 +54303,35 @@ character_features:
           params:
             caster_state: '{_actor_state_id}'
             option: extended_spell
+          export_context:
+            _spell_option_said: _spell_option_said
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Now'", value: _spell_option_said}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    transmuted_spell:
+      label: Transmuted Spell
+      text: For 1 Sorcery Point, change the Acid, Cold, Fire, Lightning, Poison or Thunder damage of your next spell to
+        another of those types. Choose the same type again to take it back.
+      held_by: {option: transmuted_spell}
+      use:
+        picks:
+          new_damage_type:
+            from: definitions.srd_transmuted_types
+            label: definitions.srd_damage_type_names[value]
+        needs:
+        - condition: (actor_state.spell_option_ready == 'transmuted_spell' and actor_state.spell_option_turn == actor_state.turns_started) or actor_state.resources.sorcery_point >= definitions.srd_spell_options.transmuted_spell.points
+          reason: This takes 1 Sorcery Point.
+        steps:
+        - call: ready_srd_spell_option
+          params:
+            caster_state: '{_actor_state_id}'
+            option: transmuted_spell
+            damage_type: '{new_damage_type}'
           export_context:
             _spell_option_said: _spell_option_said
         - list_push:
@@ -101090,6 +101124,7 @@ tools:
       - subtle_spell
       - distant_spell
       - extended_spell
+      - transmuted_spell
       - twinned_spell
       - sorcerous_restoration
       - wild_shape
@@ -101176,6 +101211,17 @@ tools:
       required: false
       minimum: 1
       maximum: 9
+    - name: new_damage_type
+      type: enum
+      enum_values:
+      - acid
+      - cold
+      - fire
+      - lightning
+      - poison
+      - thunder
+      description: The damage type Transmuted Spell gives your next spell.
+      required: false
     - name: created_slot
       type: integer
       description: The level of the spell slot Font of Magic makes.
@@ -101254,6 +101300,7 @@ tools:
           value: caster_state.turns_started
       on_false:
       - condition: caster_state.spell_option_ready == option and caster_state.spell_option_turn == caster_state.turns_started
+          and (damage_type == null or damage_type == caster_state.spell_option_type)
         on_true:
         - set:
             field: caster_state.spell_option_ready
@@ -101272,7 +101319,16 @@ tools:
             field: _spell_option_said
             value: definitions.srd_spell_options[option].name + ' is ready for your next spell, instead of ' + definitions.srd_spell_options[caster_state.spell_option_ready].name
               + '.'
-          condition: caster_state.spell_option_ready != null and caster_state.spell_option_turn == caster_state.turns_started
+          condition: caster_state.spell_option_ready != null and caster_state.spell_option_ready != option and caster_state.spell_option_turn
+            == caster_state.turns_started
+        - condition: damage_type != null
+          on_true:
+          - set:
+              field: _spell_option_said
+              value: _spell_option_said + ' It will deal ' + definitions.srd_damage_type_names[damage_type] + ' damage.'
+          - set:
+              field: caster_state.spell_option_type
+              value: damage_type
         - set:
             field: caster_state.spell_option_ready
             value: option
@@ -101291,9 +101347,14 @@ tools:
       - subtle_spell
       - distant_spell
       - extended_spell
+      - transmuted_spell
       - twinned_spell
       - empowered_spell
       - seeking_spell
+    - name: damage_type
+      type: string
+      description: The damage type of the spell, for an option that changes it. The same one again takes the option back.
+      required: false
   count_srd_level_spell:
     description: Remembers the turn caster_state casts a spell of level 1 or higher on, for one who can quicken spells,
       and refuses it on a turn they quickened another.
@@ -101374,6 +101435,17 @@ tools:
       - require:
           condition: slot_resource != 'spell_slot_9'
           error: Twinned Spell can't raise a level 9 slot. Use the feature again to take it back, or choose a lower slot.
+    - condition: _spell_option == 'transmuted_spell'
+      on_true:
+      - require:
+          condition: not (record.damage_type_mode == 'selected' or record.family == 'dragon_breath')
+          error: Transmuted Spell is ready, but you choose this spell's damage type yourself. Use the feature again to take it back.
+      - require:
+          condition: (value_or(record.damage_type, '') in definitions.srd_transmuted_types or value_or(record.component_1_damage_type, '') in definitions.srd_transmuted_types or value_or(record.component_2_damage_type, '') in definitions.srd_transmuted_types or value_or(record.area_damage_type, '') in definitions.srd_transmuted_types or (record.damage_type_mode == 'fixed' and (record.allows_acid == true or record.allows_cold == true or record.allows_fire == true or record.allows_lightning == true or record.allows_poison == true or record.allows_thunder == true)))
+          error: Transmuted Spell is ready, but this spell doesn't deal Acid, Cold, Fire, Lightning, Poison or Thunder damage when it's cast. Use the feature again to take it back.
+      - require:
+          condition: not (value_or(record.damage_type, '') == caster_state.spell_option_type or value_or(record.area_damage_type, '') == caster_state.spell_option_type or (value_or(record.component_1_damage_type, '') == caster_state.spell_option_type and value_or(record.component_2_damage_type, '') not in definitions.srd_transmuted_types) or (value_or(record.component_2_damage_type, '') == caster_state.spell_option_type and value_or(record.component_1_damage_type, '') not in definitions.srd_transmuted_types) or (caster_state.spell_option_type == 'acid' and record.damage_type_mode == 'fixed' and record.allows_acid == true) or (caster_state.spell_option_type == 'cold' and record.damage_type_mode == 'fixed' and record.allows_cold == true) or (caster_state.spell_option_type == 'fire' and record.damage_type_mode == 'fixed' and record.allows_fire == true) or (caster_state.spell_option_type == 'lightning' and record.damage_type_mode == 'fixed' and record.allows_lightning == true) or (caster_state.spell_option_type == 'poison' and record.damage_type_mode == 'fixed' and record.allows_poison == true) or (caster_state.spell_option_type == 'thunder' and record.damage_type_mode == 'fixed' and record.allows_thunder == true))
+          error: Transmuted Spell is ready, but this spell deals that type of damage already. Use the feature again to choose another.
     - call: count_srd_level_spell
       params:
         caster_state: '{_caster_state_id}'
@@ -101399,6 +101471,10 @@ tools:
           field: caster_state.spell_option_cast
           value: _spell_option
       - set:
+          field: caster_state.spell_cast_type
+          value: caster_state.spell_option_type
+        condition: _spell_option == 'transmuted_spell'
+      - set:
           field: caster_state.spell_option_ready
           value: null
       - set:
@@ -101418,7 +101494,7 @@ tools:
       type: string
       required: false
   change_srd_spell_record:
-    description: What the option a spell of caster_state's is cast with makes of the spell's record, how far it reaches and how
+    description: What the option a spell of caster_state's is cast with makes of the spell's record, how far it reaches, what damage it deals and how
       long it lasts. A range of Touch stays in the record, and whoever measures it allows 30 feet. A Reaction's record
       stays as it is. Exports _changed_record.
     effects:
@@ -101467,6 +101543,72 @@ tools:
             value:
               effect_rounds: max(record.effect_rounds, min(definitions.srd_longest_extended_rounds, record.effect_rounds *
                 2))
+        - set:
+            field: _changed_record
+            value: merge(_changed_record, _record_change)
+    - condition: caster_state.spell_option_cast == 'transmuted_spell' and record.casting_time != 'reaction'
+      on_true:
+      - condition: value_or(record.damage_type, '') in definitions.srd_transmuted_types
+        on_true:
+        - set:
+            field: _record_change
+            value:
+              damage_type: caster_state.spell_cast_type
+        - set:
+            field: _changed_record
+            value: merge(_changed_record, _record_change)
+      - condition: value_or(record.component_1_damage_type, '') in definitions.srd_transmuted_types
+        on_true:
+        - set:
+            field: _record_change
+            value:
+              component_1_damage_type: caster_state.spell_cast_type
+        - set:
+            field: _changed_record
+            value: merge(_changed_record, _record_change)
+      - condition: value_or(record.component_2_damage_type, '') in definitions.srd_transmuted_types
+        on_true:
+        - set:
+            field: _record_change
+            value:
+              component_2_damage_type: caster_state.spell_cast_type
+        - set:
+            field: _changed_record
+            value: merge(_changed_record, _record_change)
+      - condition: value_or(record.area_damage_type, '') in definitions.srd_transmuted_types
+        on_true:
+        - set:
+            field: _record_change
+            value:
+              area_damage_type: caster_state.spell_cast_type
+        - set:
+            field: _changed_record
+            value: merge(_changed_record, _record_change)
+      - condition: record.damage_type_mode == 'fixed' and (record.allows_acid == true or record.allows_cold == true or record.allows_fire == true or record.allows_lightning == true or record.allows_poison == true or record.allows_thunder == true)
+        on_true:
+        - set:
+            field: _record_change
+            value:
+              allows_acid: caster_state.spell_cast_type == 'acid'
+              allows_cold: caster_state.spell_cast_type == 'cold'
+              allows_fire: caster_state.spell_cast_type == 'fire'
+              allows_lightning: caster_state.spell_cast_type == 'lightning'
+              allows_poison: caster_state.spell_cast_type == 'poison'
+              allows_thunder: caster_state.spell_cast_type == 'thunder'
+        - set:
+            field: _changed_record
+            value: merge(_changed_record, _record_change)
+      - condition: record.turn_effect != null and value_or(record.turn_effect.damage_type, '') in definitions.srd_transmuted_types
+        on_true:
+        - set:
+            field: _turn_change
+            value:
+              damage_type: caster_state.spell_cast_type
+              description: "'The target takes more damage at the end of its next turn.'"
+        - set:
+            field: _record_change
+            value:
+              turn_effect: merge(record.turn_effect, _turn_change)
         - set:
             field: _changed_record
             value: merge(_changed_record, _record_change)
@@ -118941,6 +119083,10 @@ tools:
               0)
           condition: _cast_option == 'twinned_spell'
         - set:
+            field: _cast_record
+            value: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)]
+          condition: _cast_option == 'transmuted_spell'
+        - set:
             field: _cast_level
             value: definitions.spells[if(spell in definitions.srd_lite_aliases, definitions.srd_lite_aliases[spell], spell)].base_level
           condition: _cast_time != null or _alias_cast_time != null
@@ -118975,6 +119121,12 @@ tools:
           reason: Twinned Spell is ready, but a higher slot doesn't add a creature to this spell.
         - condition: _cast_more_creatures == null or slot_resource != 'spell_slot_9'
           reason: Twinned Spell can't raise a level 9 slot.
+        - condition: _cast_record == null or not (_cast_record.damage_type_mode == 'selected' or _cast_record.family == 'dragon_breath')
+          reason: Transmuted Spell is ready, but you choose this spell's damage type yourself.
+        - condition: _cast_record == null or (value_or(_cast_record.damage_type, '') in definitions.srd_transmuted_types or value_or(_cast_record.component_1_damage_type, '') in definitions.srd_transmuted_types or value_or(_cast_record.component_2_damage_type, '') in definitions.srd_transmuted_types or value_or(_cast_record.area_damage_type, '') in definitions.srd_transmuted_types or (_cast_record.damage_type_mode == 'fixed' and (_cast_record.allows_acid == true or _cast_record.allows_cold == true or _cast_record.allows_fire == true or _cast_record.allows_lightning == true or _cast_record.allows_poison == true or _cast_record.allows_thunder == true)))
+          reason: Transmuted Spell is ready, but this spell doesn't deal Acid, Cold, Fire, Lightning, Poison or Thunder damage when it's cast.
+        - condition: _cast_record == null or not (value_or(_cast_record.damage_type, '') == caster_state.spell_option_type or value_or(_cast_record.area_damage_type, '') == caster_state.spell_option_type or (value_or(_cast_record.component_1_damage_type, '') == caster_state.spell_option_type and value_or(_cast_record.component_2_damage_type, '') not in definitions.srd_transmuted_types) or (value_or(_cast_record.component_2_damage_type, '') == caster_state.spell_option_type and value_or(_cast_record.component_1_damage_type, '') not in definitions.srd_transmuted_types) or (caster_state.spell_option_type == 'acid' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_acid == true) or (caster_state.spell_option_type == 'cold' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_cold == true) or (caster_state.spell_option_type == 'fire' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_fire == true) or (caster_state.spell_option_type == 'lightning' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_lightning == true) or (caster_state.spell_option_type == 'poison' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_poison == true) or (caster_state.spell_option_type == 'thunder' and _cast_record.damage_type_mode == 'fixed' and _cast_record.allows_thunder == true))
+          reason: Transmuted Spell is ready, but this spell deals that type of damage already.
         - condition: _cast_option == null or _cast_option == 'quickened_spell' or caster_state.resources.sorcery_point >= 1
           reason: This takes 1 Sorcery Point.
         - condition: _cast_level == null or _cast_level == 0 or caster_state.quickened_spell_turn == null or caster_state.quickened_spell_turn
@@ -182230,6 +182382,10 @@ tools:
           field: lasting_state.persistent_spell_areas.{_environment_cast_id}.wall_hot_side
           value: fire_wall_side
       - set:
+          field: lasting_state.persistent_spell_areas.{_environment_cast_id}.damage_type
+          value: _environment_profile.damage_type
+        condition: caster_state.spell_option_cast == 'transmuted_spell'
+      - set:
           field: lasting_state.persistent_spell_areas.{_environment_cast_id}.event_turn
           value: -1
       - set:
@@ -245264,12 +245420,15 @@ tools:
             - set:
                 field: lasting_state.persistent_spell_areas.{_environment_area_key}.end_targets
                 value: _sphere_prior_targets
+          - set:
+              field: _wall_damage_type
+              value: value_or(_sphere_event_source.damage_type, _sphere_profile.damage_type)
           - call: apply_srd_qualifying_damage
             params:
               target: '{_target_state_id}'
               amount: '{_sphere_amount}'
               adjustment: 0
-              damage_type: '{_sphere_profile.damage_type}'
+              damage_type: '{_wall_damage_type}'
               source_state_id: '{_sphere_event_source.caster}'
               witness_state_ids: '{witness_state_ids}'
               unallocated_roll_penalty: '{_sphere_unallocated_penalty}'
@@ -384822,6 +384981,16 @@ tools:
       - set:
           field: _option_reach
           value: if(caster_state.spell_option_cast == 'distant_spell', 240, 120)
+      - set:
+          field: _object_bolt_type
+          value: '''fire'''
+      - set:
+          field: _object_bolt_type
+          value: caster_state.spell_cast_type
+        condition: caster_state.spell_option_cast == 'transmuted_spell'
+      - set:
+          field: _object_bolt_name
+          value: definitions.srd_damage_type_names[_object_bolt_type]
       - call: resolve_srd_lite_fire_bolt_object_attack
         params:
           caster_state: '{_caster_state_id}'
@@ -384830,7 +384999,7 @@ tools:
           casting_ability: '{casting_ability}'
           damage_die: d10
           dice_count: '{_spell_damage_dice}'
-          damage_type: fire
+          damage_type: '{_object_bolt_type}'
           max_range_feet: '{_option_reach}'
           advantage: '{advantage}'
           disadvantage: '{_fire_attack_disadvantage}'
@@ -384894,7 +385063,7 @@ tools:
           value: '''ranged'''
       - set:
           field: _spell_effective_damage_type
-          value: '''fire'''
+          value: _object_bolt_type
       - set:
           field: _spell_attack_outcome
           value: '''success'''
@@ -384914,7 +385083,7 @@ tools:
       - call: record_srd_result_text
         params:
           text: Object {object_id}; {_object_attack_kind}. D20 {_object_attack_roll.results}; total {_object_attack_total}
-            against AC {_object_effective_armor_class}. Fire damage {_object_damage_applied}; raw dice
+            against AC {_object_effective_armor_class}. {_object_bolt_name} damage {_object_damage_applied}; raw dice
             {_fire_raw_dice}. Object HP {_object_hp_before} -> {_object_hp_after}. Ignited {_area_object_ignited}.
         export_context:
           _fire_object_detail: _recorded_result_text

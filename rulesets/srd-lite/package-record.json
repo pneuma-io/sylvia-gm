@@ -57242,6 +57242,7 @@
               "subtle_spell",
               "distant_spell",
               "extended_spell",
+              "transmuted_spell",
               "twinned_spell",
               "sorcerous_restoration",
               "wild_shape",
@@ -57425,6 +57426,19 @@
             "enum": [
               "main_hand",
               "off_hand"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "new_damage_type": {
+            "description": "The damage type Transmuted Spell gives your next spell.",
+            "enum": [
+              "acid",
+              "cold",
+              "fire",
+              "lightning",
+              "poison",
+              "thunder"
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"
