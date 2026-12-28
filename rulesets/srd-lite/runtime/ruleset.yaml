@@ -18549,7 +18549,7 @@ definitions:
     - id: agonizing_blast
       name: Agonizing Blast
       min_level: 2
-      note: Needs a Warlock damage cantrip
+      note: 'Choose a Warlock cantrip that deals damage. You add your Charisma modifier to its damage rolls.'
     - id: armor_of_shadows
       name: Armor of Shadows
       min_level: 0
@@ -18577,7 +18577,7 @@ definitions:
     - id: eldritch_spear
       name: Eldritch Spear
       min_level: 2
-      note: Needs a Warlock damage cantrip
+      note: 'Choose a Warlock cantrip that deals damage at a range of 10 feet or more. Its range is longer by 30 feet for each Warlock level.'
     - id: fiendish_vigor
       name: Fiendish Vigor
       min_level: 2
@@ -20567,7 +20567,7 @@ definitions:
       two_weapon_fighting]
     divine_order: [protector, thaumaturge]
     primal_order: [warden, magician]
-    eldritch_invocations: [eldritch_mind, lessons_of_the_first_ones]
+    eldritch_invocations: [agonizing_blast, eldritch_mind, eldritch_spear, lessons_of_the_first_ones]
     blessed_strikes: []
     elemental_fury: []
     hunters_prey: [colossus_slayer, horde_breaker]
@@ -21078,7 +21078,7 @@ definitions:
           dispel_magic, misty_step, hold_person, cloud_of_daggers, hex, bane, circle_of_death, charm_monster,
           protection_from_evil_and_good]
         spells_left: [speak_with_animals, suggestion]
-        eldritch_invocations: [eldritch_mind, lessons_of_the_first_ones_skilled,
+        eldritch_invocations: [agonizing_blast_eldritch_blast, eldritch_mind, lessons_of_the_first_ones_skilled,
           lessons_of_the_first_ones_magic_initiate, lessons_of_the_first_ones_alert]
         skilled: [perception, athletics, persuasion, stealth, insight, survival, investigation, intimidation,
           deception, acrobatics, history, arcana, medicine, nature, religion, animal_handling, sleight_of_hand,
@@ -53280,6 +53280,18 @@ character_features:
       changes:
         save_dc: sum
         attack_advantage: any
+    # How far a spell reaches: feet more than its own range.
+    spell_reach:
+      gives:
+        spell: text
+      changes:
+        more_feet: sum
+    # What is added to every damage roll of a spell.
+    spell_damage:
+      gives:
+        spell: text
+      changes:
+        every_roll: sum
     # A spell that misses, or whose target succeeds on its save. A cantrip's level is 0.
     spell_spares:
       gives:
@@ -53564,6 +53576,22 @@ character_features:
         at: spell_spares
         when: spell_level == 0
         changes: {half_damage: true}
+    agonizing_blast:
+      label: Agonizing Blast
+      text: You add your Charisma modifier to each damage roll of the cantrip you chose.
+      held_by: [{option: agonizing_blast_chill_touch}, {option: agonizing_blast_eldritch_blast}, {option: agonizing_blast_poison_spray}, {option: agonizing_blast_true_strike}]
+      answers:
+        at: spell_damage
+        when: lookup(actor_state.class_options, 'id', 'agonizing_blast_' + spell, 'id', '') != ''
+        changes: {every_roll: "max(0, (if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.charisma, actor.data.abilities.charisma) - 10) // 2)"}
+    eldritch_spear:
+      label: Eldritch Spear
+      text: The range of the cantrip you chose is longer by 30 feet for each of your Warlock levels.
+      held_by: [{option: eldritch_spear_eldritch_blast}, {option: eldritch_spear_poison_spray}]
+      answers:
+        at: spell_reach
+        when: lookup(actor_state.class_options, 'id', 'eldritch_spear_' + spell, 'id', '') != ''
+        changes: {more_feet: "30 * lookup(actor.data.classes, 'id', 'warlock', 'level', 0)"}
     dark_ones_blessing:
       label: Dark One's Blessing
       text: When you drop an enemy to 0 Hit Points, or anyone does within 10 feet of you, you gain Temporary Hit Points
@@ -112697,6 +112725,21 @@ tools:
       - set:
           field: _allocation_profile
           value: definitions.spells[_allocation_spell]
+      - call: read_srd_spell_reach
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_allocation_spell}'
+        export_context:
+          _spell_more_feet: _spell_more_feet
+      - condition: _spell_more_feet > 0
+        on_true:
+        - set:
+            field: _longer_range
+            value:
+              range_feet: _allocation_profile.range_feet + _spell_more_feet
+        - set:
+            field: _allocation_profile
+            value: merge(_allocation_profile, _longer_range)
       - set:
           field: _allocation_recipients
           value: []
@@ -112946,6 +112989,16 @@ tools:
       - set:
           field: _multi_range
           value: _multi_profile.range_feet
+      - call: read_srd_spell_reach
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_multi_spell}'
+        export_context:
+          _spell_more_feet: _spell_more_feet
+      - set:
+          field: _multi_range
+          value: _multi_range + _spell_more_feet
+        condition: _spell_more_feet > 0
       - condition: _multi_profile.range_kind == 'touch'
         on_true:
         - set:
@@ -113082,6 +113135,16 @@ tools:
       - set:
           field: _coord_range
           value: definitions.spells[_coord_spell].range_feet
+      - call: read_srd_spell_reach
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_coord_spell}'
+        export_context:
+          _spell_more_feet: _spell_more_feet
+      - set:
+          field: _coord_range
+          value: _coord_range + _spell_more_feet
+        condition: _spell_more_feet > 0
       - condition: definitions.spells[_coord_spell].range_kind == 'touch'
         on_true:
         - set:
@@ -113844,6 +113907,21 @@ tools:
           casting_class: '{_casting_class}'
         export_context:
           _casting_features: _casting_features
+      - call: read_srd_spell_reach
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_ms}'
+        export_context:
+          _spell_more_feet: _spell_more_feet
+      - condition: _spell_more_feet > 0
+        on_true:
+        - set:
+            field: _longer_range
+            value:
+              range_feet: _spell_definition.range_feet + _spell_more_feet
+        - set:
+            field: _spell_definition
+            value: merge(_spell_definition, _longer_range)
       - set:
           field: _casting_profile
           value:
@@ -114749,6 +114827,19 @@ tools:
             label: '''Save DC raised by'''
             value: _casting_features.said
         condition: _casting_features.save_dc > 0 and _spell_definition.save_ability != null and _spell_definition.save_ability != 'none'
+    - call: read_srd_spell_damage_bonus
+      params:
+        caster_state: '{_caster_state_id}'
+        spell: '{_ms}'
+      export_context:
+        _spell_damage_more: _spell_damage_more
+        _spell_damage_said: _spell_damage_said
+    - list_push:
+        list: _spell_detail_rows
+        value:
+          label: '''Each damage roll +'' + text(_spell_damage_more)'
+          value: _spell_damage_said
+      condition: _spell_damage_more > 0
     - set:
         field: _spell_miss_damage
         value: value_or(_spell_definition.miss_damage, 'none')
@@ -124752,6 +124843,21 @@ tools:
               - set:
                   field: _visual_original_spell_damage
                   value: _spell_damage
+              - call: read_srd_spell_damage_bonus
+                params:
+                  caster_state: '{_caster_state_id}'
+                  spell: '{spell}'
+                export_context:
+                  _spell_damage_more: _spell_damage_more
+              - set:
+                  field: _spell_damage
+                  value:
+                    sides: _spell_damage.sides
+                    count: _spell_damage.count
+                    results: _spell_damage.results
+                    modifier: _spell_damage.modifier
+                    total: _spell_damage.total + _spell_damage_more
+                condition: _spell_damage_more > 0
               - condition: spell == 'chromatic_orb'
                 on_true:
                 - set:
@@ -126246,6 +126352,21 @@ tools:
             - set:
                 field: _visual_original_spell_damage
                 value: _spell_damage
+            - call: read_srd_spell_damage_bonus
+              params:
+                caster_state: '{_caster_state_id}'
+                spell: '{spell}'
+              export_context:
+                _spell_damage_more: _spell_damage_more
+            - set:
+                field: _spell_damage
+                value:
+                  sides: _spell_damage.sides
+                  count: _spell_damage.count
+                  results: _spell_damage.results
+                  modifier: _spell_damage.modifier
+                  total: _spell_damage.total + _spell_damage_more
+              condition: _spell_damage_more > 0
             - condition: caster_state.spell_ray_of_enfeeblement == true
               on_true:
               - call: modify_srd_actor_raw_damage_roll
@@ -126293,6 +126414,21 @@ tools:
           - set:
               field: _visual_original_spell_damage
               value: _spell_damage
+          - call: read_srd_spell_damage_bonus
+            params:
+              caster_state: '{_caster_state_id}'
+              spell: '{spell}'
+            export_context:
+              _spell_damage_more: _spell_damage_more
+          - set:
+              field: _spell_damage
+              value:
+                sides: _spell_damage.sides
+                count: _spell_damage.count
+                results: _spell_damage.results
+                modifier: _spell_damage.modifier
+                total: _spell_damage.total + _spell_damage_more
+            condition: _spell_damage_more > 0
           - set:
               field: _miss_half_damage
               value: _spell_damage.total // 2
@@ -127888,6 +128024,21 @@ tools:
         - set:
             field: _visual_original_spell_damage
             value: _spell_damage
+        - call: read_srd_spell_damage_bonus
+          params:
+            caster_state: '{_caster_state_id}'
+            spell: '{spell}'
+          export_context:
+            _spell_damage_more: _spell_damage_more
+        - set:
+            field: _spell_damage
+            value:
+              sides: _spell_damage.sides
+              count: _spell_damage.count
+              results: _spell_damage.results
+              modifier: _spell_damage.modifier
+              total: _spell_damage.total + _spell_damage_more
+          condition: _spell_damage_more > 0
         - set:
             field: _spell_damage_amount
             value: _spell_damage.total + flat_damage
@@ -128731,6 +128882,21 @@ tools:
       - set:
           field: _visual_original_spell_damage
           value: _spell_damage
+      - call: read_srd_spell_damage_bonus
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{spell}'
+        export_context:
+          _spell_damage_more: _spell_damage_more
+      - set:
+          field: _spell_damage
+          value:
+            sides: _spell_damage.sides
+            count: _spell_damage.count
+            results: _spell_damage.results
+            modifier: _spell_damage.modifier
+            total: _spell_damage.total + _spell_damage_more
+        condition: _spell_damage_more > 0
       - set:
           field: _spell_damage_total
           value: _spell_damage.total
@@ -146028,6 +146194,21 @@ tools:
       - set:
           field: _allocation_profile
           value: definitions.spells[_allocation_spell]
+      - call: read_srd_spell_reach
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_allocation_spell}'
+        export_context:
+          _spell_more_feet: _spell_more_feet
+      - condition: _spell_more_feet > 0
+        on_true:
+        - set:
+            field: _longer_range
+            value:
+              range_feet: _allocation_profile.range_feet + _spell_more_feet
+        - set:
+            field: _allocation_profile
+            value: merge(_allocation_profile, _longer_range)
       - set:
           field: _allocation_recipients
           value: []
@@ -146277,6 +146458,16 @@ tools:
       - set:
           field: _multi_range
           value: _multi_profile.range_feet
+      - call: read_srd_spell_reach
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_multi_spell}'
+        export_context:
+          _spell_more_feet: _spell_more_feet
+      - set:
+          field: _multi_range
+          value: _multi_range + _spell_more_feet
+        condition: _spell_more_feet > 0
       - condition: _multi_profile.range_kind == 'touch'
         on_true:
         - set:
@@ -146430,6 +146621,16 @@ tools:
       - set:
           field: _coord_range
           value: definitions.spells[_coord_spell].range_feet
+      - call: read_srd_spell_reach
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_coord_spell}'
+        export_context:
+          _spell_more_feet: _spell_more_feet
+      - set:
+          field: _coord_range
+          value: _coord_range + _spell_more_feet
+        condition: _spell_more_feet > 0
       - condition: definitions.spells[_coord_spell].range_kind == 'touch'
         on_true:
         - set:
@@ -147137,6 +147338,21 @@ tools:
           casting_class: '{_casting_class}'
         export_context:
           _casting_features: _casting_features
+      - call: read_srd_spell_reach
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{_ms}'
+        export_context:
+          _spell_more_feet: _spell_more_feet
+      - condition: _spell_more_feet > 0
+        on_true:
+        - set:
+            field: _longer_range
+            value:
+              range_feet: _spell_definition.range_feet + _spell_more_feet
+        - set:
+            field: _spell_definition
+            value: merge(_spell_definition, _longer_range)
       - set:
           field: _casting_profile
           value:
@@ -169245,6 +169461,21 @@ tools:
             - set:
                 field: _visual_original_spell_damage
                 value: _spell_damage
+            - call: read_srd_spell_damage_bonus
+              params:
+                caster_state: '{_caster_state_id}'
+                spell: '{spell}'
+              export_context:
+                _spell_damage_more: _spell_damage_more
+            - set:
+                field: _spell_damage
+                value:
+                  sides: _spell_damage.sides
+                  count: _spell_damage.count
+                  results: _spell_damage.results
+                  modifier: _spell_damage.modifier
+                  total: _spell_damage.total + _spell_damage_more
+              condition: _spell_damage_more > 0
             - condition: spell == 'chromatic_orb'
               on_true:
               - set:
@@ -199539,6 +199770,21 @@ tools:
       - set:
           field: _visual_original_spell_damage
           value: _spell_damage
+      - call: read_srd_spell_damage_bonus
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{spell}'
+        export_context:
+          _spell_damage_more: _spell_damage_more
+      - set:
+          field: _spell_damage
+          value:
+            sides: _spell_damage.sides
+            count: _spell_damage.count
+            results: _spell_damage.results
+            modifier: _spell_damage.modifier
+            total: _spell_damage.total + _spell_damage_more
+        condition: _spell_damage_more > 0
       - set:
           field: _spell_damage_total
           value: _spell_damage.total
@@ -296088,6 +296334,21 @@ tools:
       - set:
           field: _visual_original_spell_damage
           value: _spell_damage
+      - call: read_srd_spell_damage_bonus
+        params:
+          caster_state: '{_caster_state_id}'
+          spell: '{spell}'
+        export_context:
+          _spell_damage_more: _spell_damage_more
+      - set:
+          field: _spell_damage
+          value:
+            sides: _spell_damage.sides
+            count: _spell_damage.count
+            results: _spell_damage.results
+            modifier: _spell_damage.modifier
+            total: _spell_damage.total + _spell_damage_more
+        condition: _spell_damage_more > 0
       - set:
           field: _spell_damage_total
           value: _spell_damage.total
@@ -339282,6 +339543,10 @@ tools:
         value: 0
       condition: attack_sequence == 'extra' and extra_ability_modifier_to_damage == false and _damage_modifier > 0
     - set:
+        field: _damage_modifier
+        value: _damage_modifier + _true_strike_context.more_damage
+      condition: _true_strike_context != null and _true_strike_context.more_damage != null
+    - set:
         field: _damage_expression
         value: _equipped_weapon_info.damage
     - set:
@@ -340724,9 +340989,17 @@ tools:
         field: _true_strike_extra_dice
         value: 3
       condition: caster.data.level >= 17
+    - call: read_srd_spell_damage_bonus
+      params:
+        caster_state: '{_caster_state_id}'
+        spell: true_strike
+      export_context:
+        _spell_damage_more: _spell_damage_more
+        _spell_damage_said: _spell_damage_said
     - set:
         field: _true_strike_context
         value:
+          more_damage: _spell_damage_more
           cast_id: spell_cast_id
           caster_id: _caster_state_id
           weapon: weapon
@@ -340887,6 +341160,12 @@ tools:
           value: _damage_hp_lost
         - label: '''Temporary HP absorbed'''
           value: _damage_absorbed
+    - list_push:
+        list: _spell_detail_rows
+        value:
+          label: '''Each damage roll +'' + text(_spell_damage_more)'
+          value: _spell_damage_said
+      condition: _spell_damage_more > 0
     - list_push:
         list: _spell_detail_rows
         value:
@@ -375991,6 +376270,61 @@ tools:
     - param_caster_state_5310b8b23a525eea
     - param_target_state_cb03a83d0b3e524f
     - param_lasting_state_7bff8d20c3cf7d0f
+  read_srd_spell_reach:
+    description: How many feet further than its own range caster_state's `spell` reaches. Exports _spell_more_feet.
+    effects:
+    - set:
+        field: _spell_more_feet
+        value: 0
+    - condition: caster_state.creature_kind == 'character'
+      on_true:
+      - moment:
+          name: spell_reach
+          holder: caster_state
+          gives:
+            spell: spell
+        store_as: _reach_features
+      - set:
+          field: _spell_more_feet
+          value: _reach_features.more_feet
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: spell
+      type: string
+  read_srd_spell_damage_bonus:
+    description: What caster_state's features add to each damage roll of `spell`. Exports _spell_damage_more, and
+      _spell_damage_said, the features' names.
+    effects:
+    - set:
+        field: _spell_damage_more
+        value: 0
+    - set:
+        field: _spell_damage_said
+        value: []
+    - condition: caster_state.creature_kind == 'character'
+      on_true:
+      - moment:
+          name: spell_damage
+          holder: caster_state
+          gives:
+            spell: spell
+        store_as: _spell_damage_features
+      - set:
+          field: _spell_damage_more
+          value: _spell_damage_features.every_roll
+      - set:
+          field: _spell_damage_said
+          value: _spell_damage_features.said
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_caster_state_5310b8b23a525eea
+    - name: spell
+      type: string
   resolve_srd_lite_cantrip_range:
     effects:
     - set:
@@ -376001,6 +376335,16 @@ tools:
       - set:
           field: _lite_cantrip_range
           value: caster_state.melee_reach
+    - call: read_srd_spell_reach
+      params:
+        caster_state: '{_caster_state_id}'
+        spell: '{spell}'
+      export_context:
+        _spell_more_feet: _spell_more_feet
+    - set:
+        field: _lite_cantrip_range
+        value: _lite_cantrip_range + _spell_more_feet
+      condition: _spell_more_feet > 0
     metadata:
       category: internal
       visible_to_player: false
@@ -402663,6 +403007,21 @@ tools:
           - set:
               field: _visual_original_spell_damage
               value: _spell_damage
+          - call: read_srd_spell_damage_bonus
+            params:
+              caster_state: '{_caster_state_id}'
+              spell: '{spell}'
+            export_context:
+              _spell_damage_more: _spell_damage_more
+          - set:
+              field: _spell_damage
+              value:
+                sides: _spell_damage.sides
+                count: _spell_damage.count
+                results: _spell_damage.results
+                modifier: _spell_damage.modifier
+                total: _spell_damage.total + _spell_damage_more
+            condition: _spell_damage_more > 0
           - condition: caster_state.spell_ray_of_enfeeblement == true
             on_true:
             - call: modify_srd_actor_raw_damage_roll
