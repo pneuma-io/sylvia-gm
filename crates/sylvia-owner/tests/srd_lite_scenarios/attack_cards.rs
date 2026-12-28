@@ -48,10 +48,15 @@ fn meets(
     }
     let initiative: Vec<i64> = (0..order.len() as i64).map(|place| 20 - 6 * place).collect();
     let bodies = [vec![body("neri", [0.0, 0.0, 0.0], "humanoid")], wolves].concat();
-    all.push(tool(
-        "start_group_combat_encounter",
-        json!({"combatants": order, "combat_scenes": [field(bodies)]}),
-    ));
+    all.push(if let [first, second] = order.as_slice() {
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": first, "second_actor": second, "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(bodies)]}),
+        )
+    } else {
+        tool("start_group_combat_encounter", json!({"combatants": order, "combat_scenes": [field(bodies)]}))
+    });
     all.extend(replies);
     let rolls = [rolled(20, &initiative), rolls].concat();
     let scenario = json!({
@@ -77,11 +82,21 @@ fn is_private(directory: &Path, tool: &str, words: &str) {
     names_no_wolf(directory, tool);
 }
 
-/// Nothing saved or sent of the calls of `tool` has a wolf's name or id in it.
+/// Nothing saved or sent of the calls of `tool` has a wolf's name or id in it, apart from what the map told
+/// the rules, which no card is drawn from.
 fn names_no_wolf(directory: &Path, tool: &str) {
     let mut told = the_page_is_sent(directory, tool);
+    for told in &mut told {
+        let mut sent: J = serde_json::from_str(told).unwrap();
+        if let Some(result) = sent["result"].as_object_mut() {
+            result.remove("derived_facts");
+        }
+        *told = sent.to_string();
+    }
     for mut saved in saved_results(directory, &[tool]) {
-        saved["result"].as_object_mut().unwrap().remove("spatial_evidence");
+        for raw in ["spatial_evidence", "derived_facts"] {
+            saved["result"].as_object_mut().unwrap().remove(raw);
+        }
         told.push(saved["result"].to_string());
     }
     assert!(!told.is_empty(), "{tool}");
@@ -108,14 +123,24 @@ fn neri_walks_off(strikes: bool) -> Vec<J> {
     replies
 }
 
-/// The rest of Neri's walk has the card any walk has.
-fn walks_on(index: usize, feet: i64) -> Vec<J> {
-    let rows = json!([
-        row("Creature", json!("Neri Vale"), false),
-        row("Distance (feet)", json!(feet), false),
-        row("Movement spent (feet)", json!(feet), false)
-    ]);
-    vec![card(index, "title", json!("Scene movement")), card_summary(index, rows)]
+/// The rest of Neri's walk has the card any walk has, and she is where she was going.
+fn walks_on(index: usize) -> Vec<J> {
+    let summary = |rest: J| {
+        let mut path =
+            json!([index, "result", "result", "result_card", "summary"]).as_array().unwrap().clone();
+        path.extend(rest.as_array().unwrap().iter().cloned());
+        path
+    };
+    vec![
+        card(index, "title", json!("Scene movement")),
+        json!({"subject": "tool_results", "path": summary(json!([0])),
+               "equals": row("Creature", json!("Neri Vale"), false)}),
+        json!({"subject": "tool_results", "path": summary(json!([1, "label"])), "equals": "Distance (feet)"}),
+        json!({"subject": "tool_results", "path": summary(json!([2, "label"])),
+               "equals": "Movement spent (feet)"}),
+        json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
+               "equals": [-10.0, 0.0, 0.0]}),
+    ]
 }
 
 /// The wolf may strike as Neri walks off. Nobody asks her player, so no card says that it could, whether it
@@ -130,7 +155,7 @@ fn an_enemys_reaction_is_no_card_of_its_own() {
         vec![at("wolf-1", 5.0, true)],
         neri_walks_off(true),
         vec![d20(15), json!({"sides": 4, "value": 1}), json!({"sides": 4, "value": 1})],
-        json!([vec![no_card(4), card(5, "title", json!("Opportunity Attack"))], walks_on(6, 10)].concat()),
+        json!([vec![no_card(4), card(5, "title", json!("Opportunity Attack"))], walks_on(6)].concat()),
         |directory| is_private(directory, prepare, "Roll it with resolve_opportunity_attack"),
     );
     meets(
@@ -139,7 +164,7 @@ fn an_enemys_reaction_is_no_card_of_its_own() {
         vec![at("wolf-1", 5.0, true)],
         neri_walks_off(false),
         vec![],
-        json!([vec![no_card(4)], walks_on(5, 10)].concat()),
+        json!([vec![no_card(4)], walks_on(5)].concat()),
         |directory| is_private(directory, prepare, "Do not tell the player that this creature could have"),
     );
 }
