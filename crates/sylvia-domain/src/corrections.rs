@@ -17,7 +17,7 @@ pub enum CorrectedRecord {
 }
 
 /// One value, by the field names that lead to it inside its record. Without `was` the record didn't
-/// have it; without `now` it no longer does. A null is a value.
+/// have it; without `now` it is gone. A null is a value.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ValueCorrection {

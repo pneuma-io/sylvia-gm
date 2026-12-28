@@ -178,7 +178,7 @@ fn crew(version: &str, changes: &Json, after_update: &str) -> Vec<u8> {
         let (_, runtime) = payloads.iter_mut().find(|(path, _)| path == "runtime/ruleset.yaml").unwrap();
         let section = "character_building: {participant_kind: sailor, after_update: settle_sailor}";
         let tool = format!(
-            "tools:\n  settle_sailor:\n    internal: true\n    parameters:\n    - {{name: character, type: entity_id, \
+            "tools:\n  settle_sailor:\n    parameters:\n    - {{name: character, type: entity_id, \
              resolve: participant}}\n    - {{name: character_state, type: entity_id, resolve: entity}}\n    \
              effects:{after_update}"
         );
@@ -532,7 +532,7 @@ async fn what_a_character_should_have_had_is_added_to_what_they_have() {
     assert_eq!(voyage.member(COOK).await.1, kept);
 }
 
-/// SRD Lite's own correction for the arrows two of its characters never had counted (#1551), as it ships.
+/// SRD Lite's own correction for the arrows two of its characters never had counted, as it ships.
 /// Each of them gets the twenty with the ones they bought, once. A pack that counts none stays as it is,
 /// for that may be someone who has shot them all, and nobody else gets any.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

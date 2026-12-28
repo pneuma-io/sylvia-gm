@@ -972,8 +972,8 @@ fn a_faulty_update_leaves_the_character_alone() {
             "a second time changes the character again",
         ),
         (
-            "    - set: {field: character_state.luck, value: definitions.lucks.omen}\n",
-            "definitions.lucks.omen",
+            "    - set: {field: character_state.luck, value: character_state.omens + 1}\n",
+            "character_state.omens + 1",
         ),
         ("    - require: {condition: '1 > 2', error: The stars are wrong.}\n", "The stars are wrong."),
         ("    - set: {field: character_state.luck, value: '''lucky'''}\n", "'luck' is string"),
