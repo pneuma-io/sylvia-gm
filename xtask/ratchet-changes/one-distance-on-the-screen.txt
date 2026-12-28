@@ -1,0 +1,2 @@
+# The preview box reads the circle each body controls from the map's own `occupied_space`, and its test draws such a map.
+ruleset-names crates/sylvia-app +3

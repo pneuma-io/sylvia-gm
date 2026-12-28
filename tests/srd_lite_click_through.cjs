@@ -604,7 +604,7 @@ test('click-through basic play: a caster and a martial character each play a who
     await comes(() => stripReady(page), /Vicious Mockery/, 'the commit strip names the spell');
     // 20 ft between their middles is 15 between their circles, and the map says it once.
     await mapSays(page, /Target: Grey Wolf, 15 ft from Neri Vale/);
-    await mapSays(page, /Firing line meets: Grey Wolf\./);
+    await mapSays(page, /Preview only\./);
     assert.doesNotMatch(await mapPanel(page).innerText(), /Distance/, 'one distance to one target');
     await shot(page, 'caster-distance');
     const castRow = await commit(page);

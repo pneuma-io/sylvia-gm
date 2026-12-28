@@ -24,10 +24,10 @@ fn point(value: &Json) -> Vec<f64> {
     value.as_array().expect("an admitted point").iter().map(|item| item.as_f64().expect("a number")).collect()
 }
 
-/// The bodies of a coordinate map as [`project_coordinate_map`] gives them, whose rules declare the
-/// circle each controls.
-pub fn bodies_with_circles(projection: &JsonMap) -> Vec<Json> {
-    let entities = projection.get("entities").and_then(Json::as_array).into_iter().flatten();
+/// The bodies among a coordinate map's `entities`, as [`project_coordinate_map`] gives them, whose rules
+/// declare the circle each controls.
+pub fn bodies_with_circles(entities: &Json) -> Vec<Json> {
+    let entities = entities.as_array().into_iter().flatten();
     entities.filter(|body| body["occupied_space"]["status"] == "declared").cloned().collect()
 }
 

@@ -894,13 +894,10 @@ pub(super) fn not_callable_reason(
 
 /// The bodies the player's map shows with the circles their rules declare. None where the map can't be
 /// drawn: the preview that asks says why.
-fn circles_on(surface: &JsonMap, data: &Json, state_paths: &crate::tactical_grid::StatePaths) -> Vec<Json> {
-    if Renderer::named(surface.get("renderer")) != Some(Renderer::CoordinateMap) {
-        return Vec::new();
-    }
-    crate::tactical_grid::coordinate_actor_reference(surface.get("actions").unwrap_or(&Json::Null))
+fn circles_on(actions: &Json, data: &Json, state_paths: &crate::tactical_grid::StatePaths) -> Vec<Json> {
+    crate::tactical_grid::coordinate_actor_reference(actions)
         .and_then(|actor| crate::tactical_grid::project_coordinate_map(data, actor.as_deref(), state_paths))
-        .map_or_else(|_| Vec::new(), |map| crate::map_segment_preview::bodies_with_circles(&map))
+        .map_or_else(|_| Vec::new(), |map| crate::map_segment_preview::bodies_with_circles(&map["entities"]))
 }
 
 /// Display-only paths bound to the known geometry (a panel's segment preview), then the package's
@@ -928,7 +925,10 @@ pub(super) fn player_action_preview(
                     &snapshot.state.state,
                     &snapshot.state.participants,
                 )?;
-                let circles = circles_on(surface, &data, &state_paths);
+                let coordinates = Renderer::named(surface.get("renderer")) == Some(Renderer::CoordinateMap);
+                let actions = surface.get("actions").filter(|_| coordinates);
+                let circles =
+                    actions.map_or_else(Vec::new, |actions| circles_on(actions, &data, &state_paths));
                 let Json::Object(mut data) = data else {
                     return Err(DomainError::type_error("'NoneType' object is not subscriptable").into());
                 };

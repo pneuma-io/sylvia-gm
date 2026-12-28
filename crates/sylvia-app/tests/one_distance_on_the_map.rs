@@ -36,8 +36,13 @@ fn distance(sizes: Json, wolf: [f64; 3], bindings: Json, cost: Json, selection: 
     let surface = json!({"renderer": "coordinate_map", "action": {
         "id": "any", "spatial_preview": "segment", "bindings": bindings, "cost": cost
     }});
-    let shown =
-        segment_preview(surface.as_object().unwrap(), &data, &selection, &bodies_with_circles(&map)).unwrap();
+    let shown = segment_preview(
+        surface.as_object().unwrap(),
+        &data,
+        &selection,
+        &bodies_with_circles(&map["entities"]),
+    )
+    .unwrap();
     let card = shown.unwrap()["preview"].clone();
     assert_eq!(card["summary"][0]["label"], "Distance");
     card["summary"][0]["value"].as_str().unwrap().to_owned()
