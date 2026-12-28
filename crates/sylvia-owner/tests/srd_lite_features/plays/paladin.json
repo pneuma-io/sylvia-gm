@@ -169,7 +169,7 @@
     ]
   },
   "paladin.oath_of_devotion.sacred_weapon/bow": {
-    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}, "holds": {"main_hand": "longbow", "off_hand": "longbow"}},
+    "hero": {"level": 3, "abilities": {"strength": 16, "charisma": 16}, "pools": {"channel_divinity": [2, 2]}, "holds": {"main_hand": "longbow", "off_hand": "longbow", "set": "ranged"}},
     "fight": true,
     "at": 30,
     "steps": [
