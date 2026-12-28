@@ -1,0 +1,4 @@
+# SRD Lite's own update step is played and checked: the tests name the class options 0.4.2 recorded, the fields
+# they move to, and the two shipped archers with their arrows.
+ruleset-names crates/sylvia-app +10
+ruleset-names crates/sylvia-owner +16

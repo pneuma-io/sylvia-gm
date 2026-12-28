@@ -60,11 +60,13 @@ pub(super) fn corrections(
             }
             for (row, value) in correction.values.iter().enumerate() {
                 let path = format!("$[{index}].corrections[{at}].values[{row}]");
-                let now = value.now.as_ref();
+                let added = value.add.clone().map(Json::Number);
+                let written = if added.is_some() { "add" } else { "now" };
+                let now = added.as_ref().or(value.now.as_ref());
                 if let Some(problem) =
                     places.refuse(value.place, &value.field, now.unwrap_or(&Json::Null), now.is_some())
                 {
-                    let key = if problem.code == FIELD_UNDECLARED { "field" } else { "now" };
+                    let key = if problem.code == FIELD_UNDECLARED { "field" } else { written };
                     report(
                         format!("{path}.{key}"),
                         problem.message,

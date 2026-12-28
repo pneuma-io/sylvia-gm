@@ -15,6 +15,7 @@
 use crate::util::{error, read_json, read_text, write, Result};
 use regex::{Captures, Regex};
 use serde::Serialize;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
@@ -34,6 +35,8 @@ const DAMAGE: &str = "(?:Acid|Bludgeoning|Cold|Fire|Force|Lightning|Necrotic|Pie
 const AMOUNT: &str = r"(?:\d+ \((\d+)d(\d+)(?: ([+−–]) (\d+))?\)|(\d+))";
 /// The creature as its own text calls it: "wolf", "shambling mound".
 const IT: &str = "[a-z][a-z’ -]*?";
+/// Where a clause that closes with the creature's name may end, so that the whole name is read.
+const END: &str = "(?P<end>$|[,;—]| and | plus )";
 
 /// Traits a fight's rules don't read: how the creature breathes, climbs, squeezes through or is
 /// found, what it knows, and where it comes back after its death.
@@ -149,6 +152,9 @@ struct Outcome {
     bloodied_damage: Vec<Damage>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     bloodied_target: bool,
+    /// Dealt in place of `damage` when the target is Grappled by the attacker.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    held_damage: Vec<Damage>,
     /// Dealt besides `damage` when the attack roll had Advantage.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     advantage_damage: Vec<Damage>,
@@ -463,6 +469,7 @@ enum Clause {
     Damage,
     Plus,
     Bloodied,
+    WhileHeld,
     WithAdvantage,
     Grapple,
     Held,
@@ -486,8 +493,12 @@ static CLAUSES: LazyLock<Vec<(Clause, Regex)>> = LazyLock::new(|| {
     [
         (Clause::Damage, format!(r"^(?:the target takes )?(?:an extra )?{AMOUNT} ({DAMAGE}) damage")),
         (Clause::WithAdvantage, format!(r"^,? plus {AMOUNT} ({DAMAGE}) damage if the attack roll had Advantage")),
-        (Clause::Plus, format!(r"^ plus {AMOUNT} ({DAMAGE}) damage")),
-        (Clause::Bloodied, format!(r"^, or {AMOUNT} ({DAMAGE}) damage if (?:the )?({IT}) is Bloodied")),
+        (Clause::Plus, format!(r"^[ —]plus {AMOUNT} ({DAMAGE}) damage")),
+        (Clause::Bloodied, format!(r"^(?:, |—)or {AMOUNT} ({DAMAGE}) damage if (?:the )?({IT}) is Bloodied")),
+        (
+            Clause::WhileHeld,
+            format!(r"^(?:, |—)or {AMOUNT} ({DAMAGE}) damage if the target is Grappled by the {IT}{END}"),
+        ),
         (
             Clause::Grapple,
             format!(
@@ -519,7 +530,7 @@ static CLAUSES: LazyLock<Vec<(Clause, Regex)>> = LazyLock::new(|| {
         (Clause::Lasting, format!(r"^{has} ({c}) condition")),
         (
             Clause::Pushed,
-            format!(r"^the target is pushed (?:up to )?(\d+) feet straight away from the {IT}"),
+            format!(r"^the target is pushed (?:up to )?(\d+) feet straight away from the {IT}{END}"),
         ),
         (
             Clause::Moves,
@@ -541,7 +552,10 @@ static CLAUSES: LazyLock<Vec<(Clause, Regex)>> = LazyLock::new(|| {
 
 /// Whether a clause may end where `rest` begins.
 fn ends_here(rest: &str) -> bool {
-    rest.is_empty() || rest.starts_with([',', ';']) || rest.starts_with(" and ") || rest.starts_with(" plus ")
+    rest.is_empty()
+        || rest.starts_with([',', ';', '—'])
+        || rest.starts_with(" and ")
+        || rest.starts_with(" plus ")
 }
 
 fn damage(found: &Captures) -> Damage {
@@ -566,11 +580,11 @@ fn outcome(text: &str) -> (Outcome, String) {
         let body = if first { rest } else { &rest[JOIN.find(rest).map_or(0, |join| join.end())..] };
         let matched = CLAUSES.iter().find_map(|(clause, pattern)| {
             let from = match clause {
-                Clause::Plus | Clause::Bloodied | Clause::WithAdvantage => rest,
+                Clause::Plus | Clause::Bloodied | Clause::WhileHeld | Clause::WithAdvantage => rest,
                 _ => body,
             };
             let found = pattern.captures(from)?;
-            let after = &from[found[0].len()..];
+            let after = &from[found.name("end").map_or(found[0].len(), |end| end.start())..];
             ends_here(after).then_some((*clause, found, after))
         });
         let Some((clause, found, after)) = matched else { return (read, body.to_owned()) };
@@ -584,6 +598,7 @@ fn outcome(text: &str) -> (Outcome, String) {
                 read.bloodied_damage.push(damage(&found));
                 read.bloodied_target = &found[7] == "target";
             }
+            Clause::WhileHeld => read.held_damage.push(damage(&found)),
             Clause::WithAdvantage => read.advantage_damage.push(damage(&found)),
             Clause::Grapple => read.conditions.push(Condition {
                 condition: "grappled".into(),
@@ -748,6 +763,8 @@ struct EntryReader {
     latest: Latest,
     /// Whether the next save is for the end of a Long Rest.
     resting: bool,
+    /// How far off "that point" of the next save may be.
+    aims_within: Option<i64>,
     main_effect_lost: bool,
 }
 
@@ -763,6 +780,18 @@ impl EntryReader {
         }
     }
 
+    /// The latest outcome that grapples the target, for what lasts as long as the grapple.
+    fn grappling(&mut self) -> Option<&mut Outcome> {
+        fn grapples(read: &Outcome) -> bool {
+            read.conditions.iter().any(|held| held.condition == "grappled")
+        }
+        let also = self.entry.effects.last().and_then(|effect| effect.failure_also.last());
+        if also.is_some_and(|also| grapples(&also.outcome)) {
+            return self.entry.effects.last_mut()?.failure_also.last_mut().map(|also| &mut also.outcome);
+        }
+        self.latest().filter(|read| grapples(read))
+    }
+
     fn drop_words(&mut self, words: impl Into<String>) {
         self.entry.not_built.push(words.into());
     }
@@ -771,7 +800,7 @@ impl EntryReader {
     fn sentence(&mut self, sentence: &str) {
         static ATTACK: LazyLock<Regex> = LazyLock::new(|| {
             regex(&format!(
-                r"^(Melee or Ranged|Melee|Ranged) Attack Roll: \+ ?(\d+)(?: \(with Advantage if the target (doesn’t have all its Hit Points|is Grappled by the {IT})\))?, (?:reach (\d+) (?:ft|feet)\.?)?(?: or )?(?:range (\d+)(?:/(\d+))? ft)? ?"
+                r"^(Melee or Ranged|Melee|Ranged) Attack Roll: \+ ?(\d+)(?: \(with Advantage if the target (doesn’t have all its Hit Points|is Grappled by the {IT})\))?, (?:reach (\d+) (?:ft|feet)\.?)?(?: or )?(?:range (\d+)(?:/(\d+))? (?:ft|feet\.))? ?"
             ))
         });
         let mut sentence = sentence;
@@ -896,7 +925,10 @@ impl EntryReader {
             }
             return false;
         }
-        let whom = group(&found, 3).map(|words| targets(&words));
+        let mut whom = group(&found, 3).map(|words| targets(&words));
+        if let Some(area) = whom.iter_mut().flatten().find_map(|read| read.area.as_mut()) {
+            area.within = area.within.or(self.aims_within.take());
+        }
         let known = match &whom {
             Some(read) => read.is_some(),
             None => self.entry.attack.is_some(),
@@ -956,6 +988,9 @@ impl EntryReader {
 
     /// A sentence that adds to the outcome before it, or to the entry.
     fn addition(&mut self, body: &str) -> bool {
+        static AIMS: LazyLock<Regex> = LazyLock::new(|| {
+            regex(&format!(r"^The {IT} hurls an? [a-z]+ at a point it can see within (\d+) feet$"))
+        });
         static EXPLODES: LazyLock<Regex> =
             LazyLock::new(|| regex(&format!("^The {IT} explodes when it dies$")));
         static RETURNS: LazyLock<Regex> = LazyLock::new(|| {
@@ -964,6 +999,11 @@ impl EntryReader {
         static WHILE: LazyLock<Regex> = LazyLock::new(|| {
             regex(&format!(
                 r"^While ({CONDITION}), the target (?:also )?has the ({CONDITION}) condition(?: and (can’t be targeted by the {IT}’s Tail))?$"
+            ))
+        });
+        static GRAPPLED: LazyLock<Regex> = LazyLock::new(|| {
+            regex(&format!(
+                r"^Until the grapple ends, the target has the ({CONDITION})(?: and ({CONDITION}))? conditions?(?:(?:, and|,| and) (.*))?$"
             ))
         });
         const EACH_TURN: [&str; 3] = [
@@ -978,6 +1018,10 @@ impl EntryReader {
             "Whenever the Poisoned target finishes a Long Rest, it is subjected to the following effect";
         const ONCE: &str = "The target repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success";
         const WAKES: &str = "This effect ends for the target if it takes damage or a creature within 5 feet of it takes an action to wake it";
+        if let Some(found) = AIMS.captures(body) {
+            self.aims_within = Some(number(&found[1]));
+            return true;
+        }
         if EXPLODES.is_match(body) {
             self.entry.on_death = true;
             return true;
@@ -990,6 +1034,20 @@ impl EntryReader {
         if body.contains(" has a different effect") {
             self.main_effect_lost = true;
             return false;
+        }
+        if let Some(found) = GRAPPLED.captures(body) {
+            let Some(holding) = self.grappling() else { return false };
+            let named = [1, 2].iter().filter_map(|index| group(&found, *index));
+            holding.conditions.extend(named.map(|name| Condition {
+                condition: name.to_lowercase(),
+                ends: Ends { with: Some("grappled".into()), ..Ends::default() },
+                holding_part: None,
+                replaces: None,
+            }));
+            if let Some(rest) = group(&found, 3) {
+                self.drop_words(format!("Until the grapple ends, the target {rest}."));
+            }
+            return true;
         }
         let save = self.entry.effects.last().and_then(|effect| effect.save.clone());
         let Some(latest) = self.latest() else { return false };
@@ -1044,6 +1102,11 @@ impl EntryReader {
 fn read_entry(section: &str, name: &str, text: &str) -> Option<Entry> {
     static USES: LazyLock<Regex> =
         LazyLock::new(|| regex(r"^(?:Recharge (\d)(?:–6)?|(\d+)/Day|(Recharge after .*))$"));
+    static CURSED: LazyLock<Regex> = LazyLock::new(|| {
+        regex(&format!(
+            r"the target is cursed for (\d+ (?:minute|hour)s?)\. Until the curse ends, the target has the ({CONDITION} and {CONDITION}) conditions\."
+        ))
+    });
     if section == "Legendary Actions" || !(text.contains("Attack Roll:") || text.contains("Saving Throw: DC"))
     {
         return None;
@@ -1061,6 +1124,7 @@ fn read_entry(section: &str, name: &str, text: &str) -> Option<Entry> {
         saving: false,
         latest: Latest::Nothing,
         resting: false,
+        aims_within: None,
         main_effect_lost: false,
     };
     if let Some(note) = note {
@@ -1073,7 +1137,12 @@ fn read_entry(section: &str, name: &str, text: &str) -> Option<Entry> {
             None => reader.drop_words(format!("({note})")),
         }
     }
-    for sentence in sentences(text) {
+    // A curse that is two conditions for a time is read as those; what else ends a curse is left out.
+    let text = CURSED.replace(text, "the target has the $2 conditions for $1.");
+    if matches!(text, Cow::Owned(_)) {
+        reader.drop_words("the target is cursed");
+    }
+    for sentence in sentences(&text) {
         reader.sentence(&sentence);
     }
     let mut entry = reader.entry;
@@ -1277,7 +1346,9 @@ pub(super) fn creatures(root: &Path, check: bool) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{creatures, read_creature, read_creatures, with_definition, Creature};
+    use super::{
+        creatures, read_creature, read_creatures, with_definition, Condition, Creature, Moves, Outcome,
+    };
     use crate::util::root;
 
     fn hound() -> &'static str {
@@ -1358,6 +1429,62 @@ mod tests {
         assert!(!swarm.entries["Bite"].hit.bloodied_target);
         assert!(hawk.entries["Bite"].hit.bloodied_target);
         assert_eq!(hawk.entries["Bite"].hit.bloodied_damage[0].dice, "d8");
+        let snakes = told(&format!(
+            "{BITE}8 (1d8 + 4) Piercing damage—or 6 (1d4 + 4) Piercing damage if the swarm is Bloodied—plus 10 (3d6) Poison damage."
+        ));
+        let mimic = told(&format!(
+            "{BITE}7 (1d8 + 3) Piercing damage—or 12 (2d8 + 3) Piercing damage if the target is Grappled by the mimic—plus 4 (1d8) Acid damage."
+        ));
+        let (snakes, mimic) = (&snakes.entries["Bite"], &mimic.entries["Bite"]);
+        assert!(snakes.usable && mimic.usable);
+        assert_eq!((snakes.hit.damage[1].dice.as_str(), mimic.hit.damage[1].dice.as_str()), ("3d6", "d8"));
+        assert_eq!(snakes.hit.bloodied_damage[0].dice, "d4");
+        assert_eq!(mimic.hit.held_damage[0].dice, "2d8");
+    }
+
+    /// A range printed in "feet" is a range, and a point named before the save is as far off as it says.
+    #[test]
+    fn a_range_and_a_point_are_as_far_as_the_book_says() {
+        let djinni =
+            told("Storm Bolt. Ranged Attack Roll: +9, range 120 feet. Hit: 13 (3d8) Thunder damage.");
+        let bolt = djinni.entries["Storm Bolt"].attack.as_ref().unwrap();
+        assert_eq!((bolt.range, bolt.long_range), (Some(120), Some(120)));
+        assert!(djinni.entries["Storm Bolt"].not_built.is_empty());
+        let ape = told(
+            "Boulder Toss (Recharge 6). The ape hurls a boulder at a point it can see within 90 feet. Dexterity Saving Throw: DC 17, each creature in a 5-foot-radius Sphere centered on that point. Failure: 24 (7d6) Bludgeoning damage.",
+        );
+        let toss = &ape.entries["Boulder Toss"];
+        assert!(toss.not_built.is_empty());
+        let area = toss.effects[0].targets.as_ref().unwrap().area.as_ref().unwrap();
+        assert_eq!((area.shape.as_str(), area.feet, area.within), ("sphere", 5, Some(90)));
+    }
+
+    /// A name of any length closes a clause, and what a grapple or a curse brings is read with it.
+    #[test]
+    fn what_follows_a_push_a_grapple_and_a_curse_is_read() {
+        let breath = |words: &str| {
+            let text =
+                format!("Breath. Strength Saving Throw: DC 12, each creature in a 30-foot Cone. {words}");
+            told(&text).entries["Breath"].clone()
+        };
+        let named = |read: &Outcome| {
+            let ends = |c: &Condition| (c.ends.with.clone().unwrap_or_default(), c.ends.rounds.unwrap_or(0));
+            let row = |c: &Condition| format!("{} {:?}", c.condition, ends(c));
+            read.conditions.iter().map(row).collect::<Vec<String>>()
+        };
+        let pushed = breath("Failure: The target is pushed up to 30 feet straight away from the old bronze dragon and has the Prone condition.");
+        assert!(pushed.usable && pushed.not_built.is_empty());
+        assert_eq!(pushed.effects[0].failure.moves, Some(Moves { toward: false, feet: 30 }));
+        assert_eq!(named(&pushed.effects[0].failure), [r#"prone ("", 0)"#]);
+        let whelm = breath("Failure: 22 (4d8 + 4) Bludgeoning damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 14). Until the grapple ends, the target has the Restrained condition, is suffocating, and takes 9 (2d8) Bludgeoning damage at the start of each of its turns.");
+        assert_eq!(
+            named(&whelm.effects[0].failure_also[0].outcome),
+            [r#"grappled ("", 0)"#, r#"restrained ("grappled", 0)"#]
+        );
+        assert_eq!(whelm.not_built, ["Until the grapple ends, the target is suffocating, and takes 9 (2d8) Bludgeoning damage at the start of each of its turns."]);
+        let cursed = breath("Failure: 13 (3d8) Psychic damage, and the target is cursed for 1 hour. Until the curse ends, the target has the Charmed and Poisoned conditions.");
+        assert_eq!(named(&cursed.effects[0].failure), [r#"charmed ("", 600)"#, r#"poisoned ("", 600)"#]);
+        assert_eq!(cursed.not_built, ["the target is cursed"]);
     }
 
     /// An effect is never harsher than the book because the words that end it went unread.
