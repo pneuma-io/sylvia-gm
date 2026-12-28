@@ -63,7 +63,7 @@ fn filled(value: &J, with: &J) -> J {
 }
 
 /// How a weapon is used: its name, what it is, and what `$mode`, `$ability` and `$distance` stand
-/// for. `$nearer` and `$farther` are a step short of the target and past it.
+/// for. `$nearer` is a step short of the target, and `$farther` past it and out of reach.
 struct Use {
     weapon: String,
     info: J,
@@ -99,7 +99,7 @@ fn uses(game: &Game) -> Vec<Use> {
                 weapon: weapon.clone(),
                 info: info.clone(),
                 with: json!({"$weapon": weapon, "$mode": mode, "$ability": ability, "$distance": distance,
-                             "$nearer": distance - 5, "$farther": distance + 5, "$size": 2}),
+                             "$nearer": distance - 5, "$farther": distance + 10, "$size": 2}),
             });
         }
     }
@@ -185,7 +185,9 @@ fn attack(game: &mut Game, used: &Use, route: &J, knows: bool, roll: &str) -> Re
         take(game, &mut fight, &filled(&route["before"], &used.with))?;
     }
     let target = text(&game.table["target"]).to_owned();
-    let (stood, had) = (place(game, &fight), fight.hit_points(&target));
+    let (mut stood, had) = (place(game, &fight), fight.hit_points(&target));
+    // An Opportunity Attack is made where the creature's own steps have taken it.
+    stood[0] += route["walks"].as_f64().unwrap_or(0.0);
     shows(&[&dice[roll], &dice["fails_the_save"]]);
     take(game, &mut fight, &filled(&route["steps"], &used.with))?;
     let lost = had - fight.hit_points(&target);

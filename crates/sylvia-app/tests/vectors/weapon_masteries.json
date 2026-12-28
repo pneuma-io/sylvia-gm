@@ -408,9 +408,10 @@
   {
    "name": "an Opportunity Attack",
    "turn": "brute",
+   "walks": 5,
    "with": {
     "$distance": 5,
-    "$nearer": 0
+    "$nearer": 2
    },
    "modes": [
     "melee"
@@ -1372,7 +1373,7 @@
    {
     "name": "in reach, but more than 5 feet from the first",
     "beside_at": [
-     -5,
+     -10,
      0,
      0
     ],
@@ -1801,7 +1802,7 @@
     "name": "naming one out of place is refused, and nothing is spent",
     "asks": true,
     "beside_at": [
-     -5,
+     -10,
      0,
      0
     ],
