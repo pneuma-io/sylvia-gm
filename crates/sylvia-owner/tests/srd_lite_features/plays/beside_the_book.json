@@ -6170,7 +6170,8 @@
               "verbal_component_available": false,
               "somatic_component_available": false,
               "material_component_available": false,
-              "target": "hero"
+              "target": "hero",
+              "caster_can_touch_all_targets": true
             }
           }
         ],
@@ -6613,7 +6614,7 @@
               "somatic_component_available": true,
               "material_component_available": true,
               "material_item_ids": ["arcane_focus"],
-              "targets": ["ally"]
+              "target": "ally"
             }
           }
         ],
@@ -6754,7 +6755,13 @@
     "class": "sorcerer",
     "hero": {
       "level": 9,
-      "pools": {"sorcery_point": [5, 9], "spell_slot_1": [4, 4], "spell_slot_2": [3, 3], "spell_slot_3": [2, 2]},
+      "pools": {
+        "sorcery_point": [5, 9],
+        "spell_slot_1": [4, 4],
+        "spell_slot_2": [3, 3],
+        "spell_slot_3": [2, 2],
+        "spell_slot_4": [3, 3]
+      },
       "knows": {"sorcerer": ["polymorph"]},
       "state": {
         "class_options": [{"class_id": "sorcerer", "set": "metamagic", "id": "extended_spell", "name": "Extended Spell"}]
@@ -7223,7 +7230,7 @@
               "somatic_component_available": true,
               "material_component_available": true,
               "material_item_ids": ["arcane_focus"],
-              "spell_arguments": {"targets": ["wolf-1", "bandit-2"]}
+              "targets": ["wolf-1", "bandit-2"]
             }
           },
           {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
@@ -7946,7 +7953,7 @@
         "record_srd_creature_relationship": {"actor_state": "hero", "toward_state": "friend-1", "attitude": "friendly"}
       }
     ],
-    "rolls": [[6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [6, 1], [20, 1], [20, 1], [20, 1], [20, 1]],
+    "rolls": [],
     "steps": [
       {
         "do": [
@@ -8613,7 +8620,7 @@
               "somatic_component_available": true,
               "material_component_available": true,
               "material_item_ids": ["arcane_focus"],
-              "spell_arguments": {"targets": ["wolf-1"]}
+              "targets": ["wolf-1"]
             }
           },
           {"complete_srd_pending_action": {"pending_action_id": "action-1"}}
@@ -8645,7 +8652,7 @@
     },
     "fight": true,
     "at": 100,
-    "field": {"dark": "magical_darkness"},
+    "field": {"dark": "magical_darkness", "min": [-100, -100, 0], "max": [150, 100, 20]},
     "rolls": [[20, 15], [10, 6]],
     "steps": [
       {
@@ -8661,7 +8668,7 @@
     "hero": {"level": 2, "state": {"class_options": []}},
     "fight": true,
     "at": 100,
-    "field": {"dark": "magical_darkness"},
+    "field": {"dark": "magical_darkness", "min": [-100, -100, 0], "max": [150, 100, 20]},
     "rolls": [[20, 15], [20, 2]],
     "steps": [
       {
@@ -8687,7 +8694,6 @@
         ]
       }
     },
-    "fight": true,
     "steps": [
       {
         "do": [
@@ -8738,6 +8744,43 @@
           {"at": "did.3.context._sight_can_see", "equals": false}
         ]
       }
+    ],
+    "others": [{"creature_id": "wolf-1"}]
+  },
+  "gift_of_the_depths/with-it": {
+    "situation": "Water is breathed, and Speed 30 swims 30 feet.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "gift_of_the_depths",
+            "name": "Gift of the Depths"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [0, 30, 0], "mode": "swim"}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.swim_speed", "equals": 30},
+          {"at": "hero.movement_remaining", "equals": 0, "why": "Thirty feet of swimming cost thirty."},
+          {"at": "hero.respiration_native_water", "equals": true},
+          {"at": "hero.respiration_breath_ticks", "equals": 40}
+        ]
+      }
+    ],
+    "field": {"water": [{"min": [-100, -100, 0], "max": [100, 100, 10]}]},
+    "before_the_fight": [
+      {
+        "set_srd_respiration": {"target_state": "hero", "target_character": "hero", "medium": "water", "choking": false}
+      }
     ]
   },
   "gift_of_the_depths/without-it": {
@@ -8747,15 +8790,9 @@
     "fight": true,
     "steps": [
       {
-        "do": [
-          {
-            "set_srd_respiration": {"target_state": "hero", "target_character": "hero", "medium": "water", "choking": false}
-          },
-          {"move_srd_scene_creature": {"actor_state": "hero", "destination": [0, 20, 0], "mode": "swim"}}
-        ],
+        "do": [{"move_srd_scene_creature": {"actor_state": "hero", "destination": [0, 20, 0], "mode": "swim"}}],
         "shows": [
-          {"at": "did.0.status", "equals": "action_committed"},
-          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "did.0.status", "equals": "rejected"},
           {"at": "hero.respiration_native_water", "equals": false}
         ]
       },
@@ -8767,7 +8804,12 @@
         ]
       }
     ],
-    "field": {"water": [{"min": [-100, -100, 0], "max": [100, 100, 10]}]}
+    "field": {"water": [{"min": [-100, -100, 0], "max": [100, 100, 10]}]},
+    "before_the_fight": [
+      {
+        "set_srd_respiration": {"target_state": "hero", "target_character": "hero", "medium": "water", "choking": false}
+      }
+    ]
   },
   "pact_of_the_blade/opportunity-attack": {
     "feature": "pact_of_the_blade",
@@ -9067,7 +9109,8 @@
             "name": "Eldritch Smite"
           }
         ]
-      }
+      },
+      "pools": {"spell_slot_3": [2, 2]}
     },
     "fight": true,
     "wolf": {"hit_points": 100},
@@ -9120,7 +9163,8 @@
             "name": "Eldritch Smite"
           }
         ]
-      }
+      },
+      "pools": {"spell_slot_3": [2, 2]}
     },
     "fight": true,
     "before_the_fight": [
@@ -9209,7 +9253,8 @@
             "name": "Eldritch Smite"
           }
         ]
-      }
+      },
+      "pools": {"spell_slot_3": [2, 2]}
     },
     "fight": true,
     "wolf": {"hit_points": 100},
@@ -9254,7 +9299,8 @@
             "name": "Eldritch Smite"
           }
         ]
-      }
+      },
+      "pools": {"spell_slot_3": [2, 2]}
     },
     "fight": true,
     "wolf": {"hit_points": 100, "damage_resistances": ["bludgeoning"]},
@@ -9334,7 +9380,8 @@
             "name": "Eldritch Smite"
           }
         ]
-      }
+      },
+      "pools": {"spell_slot_3": [2, 2]}
     },
     "fight": true,
     "wolf": {"hit_points": 100},
