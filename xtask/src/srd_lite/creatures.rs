@@ -98,6 +98,16 @@ struct Damage {
     kind: String,
 }
 
+/// The thing that holds a creature until it is destroyed, such as a web.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+struct Holding {
+    name: String,
+    armor_class: i64,
+    hit_points: i64,
+    vulnerabilities: Vec<String>,
+    immunities: Vec<String>,
+}
+
 /// When a condition ends. With none of these set, something else has to remove it.
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
 struct Ends {
@@ -124,6 +134,8 @@ struct Ends {
     /// The save that may end it when the target finishes a Long Rest.
     #[serde(skip_serializing_if = "Option::is_none")]
     long_rest_save: Option<Save>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    destroyed: Option<Holding>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -479,6 +491,7 @@ enum Clause {
     RepeatOnce,
     Repeat,
     Instead,
+    UntilDestroyed,
     Lasting,
     Pushed,
     Moves,
@@ -527,6 +540,12 @@ static CLAUSES: LazyLock<Vec<(Clause, Regex)>> = LazyLock::new(|| {
             ),
         ),
         (Clause::Instead, format!(r"^the target has the ({c}) condition,? instead of the ({c}) condition(?:,? for (\d+) (minute|hour)s?)?")),
+        (
+            Clause::UntilDestroyed,
+            format!(
+                r"^{has} ({c}) condition until the ([a-z]+) is destroyed \(AC (\d+); HP (\d+); Vulnerability to ([A-Za-z, ]+) damage; Immunity to ([A-Za-z, ]+) damage\)"
+            ),
+        ),
         (Clause::Lasting, format!(r"^{has} ({c}) condition")),
         (
             Clause::Pushed,
@@ -636,6 +655,17 @@ fn outcome(text: &str) -> (Outcome, String) {
                 replaces: Some(named[1].clone()),
                 ..plain(named[0].clone(), Ends { rounds: rounds(&found, 3), ..Ends::default() })
             }),
+            Clause::UntilDestroyed => {
+                let holding = Holding {
+                    name: found[2].to_owned(),
+                    armor_class: number(&found[3]),
+                    hit_points: number(&found[4]),
+                    vulnerabilities: damage_types(&found[5]),
+                    immunities: damage_types(&found[6]),
+                };
+                let ends = Ends { destroyed: Some(holding), ..Ends::default() };
+                read.conditions.push(plain(named[0].clone(), ends));
+            }
             Clause::Lasting => read.conditions.push(plain(named[0].clone(), Ends::default())),
             Clause::Pushed => read.moves = Some(Moves { toward: false, feet: number(&found[1]) }),
             Clause::Moves => {
@@ -654,6 +684,12 @@ fn outcome(text: &str) -> (Outcome, String) {
 fn rounds(found: &Captures, at: usize) -> Option<i64> {
     let count = number(found.get(at)?.as_str());
     Some(count * if &found[at + 1] == "minute" { 10 } else { 600 })
+}
+
+/// The damage types in "Bludgeoning, Poison, and Psychic".
+fn damage_types(list: &str) -> Vec<String> {
+    static BETWEEN: LazyLock<Regex> = LazyLock::new(|| regex(r", and |, | and "));
+    BETWEEN.split(list).map(str::to_lowercase).collect()
 }
 
 /// Until the end of the target's next turn, when it repeats the save.
@@ -1503,6 +1539,11 @@ mod tests {
         assert_eq!(days.effects[0].failure.conditions[0].ends.long_rest_save.as_ref().unwrap().dc, 12);
         let stone = bite("First Failure: The target has the Restrained condition. The target repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition, instead of the Restrained condition, for 24 hours.");
         assert_eq!(stone.effects[0].second_failure.conditions[0].ends.rounds, Some(14_400));
+        let web = bite("Failure: The target has the Restrained condition until the web is destroyed (AC 10; HP 5; Vulnerability to Fire damage; Immunity to Bludgeoning, Poison, and Psychic damage).");
+        let web = web.effects[0].failure.conditions[0].ends.destroyed.clone().unwrap();
+        assert_eq!((web.name.as_str(), web.armor_class, web.hit_points), ("web", 10, 5));
+        assert_eq!(web.vulnerabilities, ["fire"]);
+        assert_eq!(web.immunities, ["bludgeoning", "poison", "psychic"]);
         let rest = told(&format!("{BITE}3 (1d6) Piercing damage, and the target has the Poisoned condition. Whenever the Poisoned target finishes a Long Rest, it is subjected to the following effect. Constitution Saving Throw: DC 15. Failure: The target glows. Success: The Poisoned condition ends."));
         let rest = &rest.entries["Bite"];
         assert_eq!(rest.hit.conditions[0].ends.long_rest_save.as_ref().unwrap().dc, 15);

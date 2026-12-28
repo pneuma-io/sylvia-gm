@@ -1,0 +1,4 @@
+# The fights in which a web holds somebody write tool names, inputs and stat block fields. The reader names the
+# book's words for what a web is made of.
+ruleset-names crates/sylvia-owner +16
+ruleset-names xtask +5

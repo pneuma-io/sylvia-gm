@@ -22750,12 +22750,12 @@ definitions:
       spelled: {"Bite": "Bite", "Claw": "Claw", "bite": "Bite", "claw": "Claw"}
       spellings: ["Bite", "Claw", "bite", "claw"]
       at_death: []
-      recharges: []
+      recharges: ["Web Strand"]
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "d6", "count": 1, "die": "6", "modifier": 2, "damage_type": "piercing"}, {"dice": "d4", "count": 1, "die": "4", "modifier": 0, "damage_type": "poison"}], "conditions": [{"condition": "poisoned", "ends": {"turn": "start", "whose": "source"}}]}}
         "Claw": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 4, "reach": 5}, "hit": {"damage": [{"dice": "2d4", "count": 2, "die": "4", "modifier": 2, "damage_type": "slashing"}]}}
-        "Web Strand": {"usable": false, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"one": true, "within": 30, "seen": true, "max_size_rank": 3}, "save": {"ability": "dexterity", "dc": 12}}], "not_built": ["Failure: The target has the Restrained condition until the web is destroyed (AC 10; HP 5; Vulnerability to Fire damage; Immunity to Bludgeoning, Poison, and Psychic damage)"]}
-      not_built: ["Web Walker", "Web Strand", "Reel"]
+        "Web Strand": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"one": true, "within": 30, "seen": true, "max_size_rank": 3}, "save": {"ability": "dexterity", "dc": 12}, "failure": {"conditions": [{"condition": "restrained", "ends": {"destroyed": {"name": "web", "armor_class": 10, "hit_points": 5, "vulnerabilities": ["fire"], "immunities": ["bludgeoning", "poison", "psychic"]}}}]}}]}
+      not_built: ["Web Walker", "Reel"]
       no_rule_needed: ["Spider Climb"]
       elsewhere: ["Multiattack"]
     "Ettin":
@@ -23241,11 +23241,11 @@ definitions:
       spelled: {"Bite": "Bite", "bite": "Bite"}
       spellings: ["Bite", "bite"]
       at_death: []
-      recharges: []
+      recharges: ["Web"]
       entries:
         "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 3, "damage_type": "piercing"}, {"dice": "2d6", "count": 2, "die": "6", "modifier": 0, "damage_type": "poison"}]}}
-        "Web": {"usable": false, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"one": true, "within": 60, "seen": true}, "save": {"ability": "dexterity", "dc": 13}}], "not_built": ["Failure: The target has the Restrained condition until the web is destroyed (AC 10; HP 5; Vulnerability to Fire damage; Immunity to Poison and Psychic damage)"]}
-      not_built: ["Web Walker", "Web"]
+        "Web": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"one": true, "within": 60, "seen": true}, "save": {"ability": "dexterity", "dc": 13}, "failure": {"conditions": [{"condition": "restrained", "ends": {"destroyed": {"name": "web", "armor_class": 10, "hit_points": 5, "vulnerabilities": ["fire"], "immunities": ["poison", "psychic"]}}}]}}]}
+      not_built: ["Web Walker"]
       no_rule_needed: ["Spider Climb"]
       elsewhere: []
     "Giant Toad":
@@ -50411,6 +50411,7 @@ state_kinds:
             ends_phase: {}
             over_at_turn: {}
             tied_to: {}
+            held_by_object: {}
             second_failure: {}
             source_is_magical: {type: boolean}
             wakes: {type: boolean}
@@ -51075,6 +51076,8 @@ state_kinds:
           feet: {type: number}
           turn: {type: integer}
       due_at_death: {type: [string, 'null']}
+      holds_source_id: {type: string}
+      holds_source_sequence: {type: integer}
       own_entries:
         type: object
         additionalProperties: {type: object}
@@ -78783,6 +78786,10 @@ tools:
         params:
           creature: '{combat.order_second}'
         condition: combat.order_second != null
+    - call: free_srd_creatures_after_fight
+      params:
+        lasting_state: '{_lasting_state_id}'
+      condition: lasting_state.has_creature_conditions == true and lasting_state.creature_condition_source_ids != null
     - set:
         field: combat.pending_reaction
         value: null
@@ -91435,7 +91442,7 @@ tools:
           field: _creature_condition_text
           value: _imposed_name
       - condition: _row_given.ends.turn == null and _row_given.ends.with == null and _row_given.ends.rounds == null and _row_given.ends.save_each_turn
-          != true and _row_given.ends.long_rest_save == null
+          != true and _row_given.ends.long_rest_save == null and _row_given.ends.destroyed == null
         on_true:
         - call: apply_srd_condition
           params:
@@ -91621,6 +91628,7 @@ tools:
           over_at_turn: _held_turn
           first_save_turn: null
           tied_to: _row_given.ends.with
+          held_by_object: null
           second_failure: _held_second
           wakes: _row_given.ends.wakes == true
           dispel_ongoing: false
@@ -91654,6 +91662,19 @@ tools:
       params:
         target_state: '{_target_state_id}'
         lasting_state: '{_lasting_state_id}'
+    - condition: _row_given.ends.destroyed != null
+      on_true:
+      - set:
+          field: _hold_handed
+          value:
+          - _row_given.ends.destroyed
+      - call: hold_srd_creature_with_object
+        params:
+          target_state: '{_target_state_id}'
+          source_id: '{_held_source_id}'
+          hold: '{_hold_handed}'
+          entry_name: '{entry_name}'
+          lasting_state: '{_lasting_state_id}'
     - condition: _row_given.condition == 'unconscious'
       on_true:
       - call: apply_srd_condition
@@ -91709,6 +91730,11 @@ tools:
         field: _creature_condition_text
         value: _held_name + ' while Grappled'
       condition: _row_given.ends.with == 'grappled'
+    - set:
+        field: _creature_condition_text
+        value: _held_name + ' until the ' + _row_given.ends.destroyed.name + ' is destroyed (Armor Class ' + text(_row_given.ends.destroyed.armor_class)
+          + ', ' + text(_row_given.ends.destroyed.hit_points) + ' Hit Points)'
+      condition: _row_given.ends.destroyed != null
     - set:
         field: _creature_condition_text
         value: _creature_condition_text + ', with a save at the end of each of its turns'
@@ -92409,6 +92435,217 @@ tools:
       type: integer
       required: false
       default: 0
+    - param_lasting_state_7bff8d20c3cf7d0f
+  hold_srd_creature_with_object:
+    description: Make the thing that holds a creature until it is destroyed, such as a web, so that an attack can be
+      made on it.
+    effects:
+    - set:
+        field: _hold_given
+        value: value_or(hold[0], null)
+    - set:
+        field: _hold_source
+        value: lasting_state.timed_condition_sources[source_id]
+    - set:
+        field: _hold_id
+        value: '''hold-'' + source_id + ''-'' + text(_hold_source.sequence)'
+    - create_entity:
+        id: _hold_id
+        kind: creature
+        value:
+          name: entry_name + ' on ' + target_state.name
+          source: entry_name
+          creature_kind: '''monster'''
+          creature_type: '''object'''
+          is_object: true
+          hp: _hold_given.hit_points
+          max_hp: _hold_given.hit_points
+          armor_class: _hold_given.armor_class
+          speed: 0
+          initiative_modifier: 0
+          proficiency_bonus: null
+          challenge_rating_eighths: null
+          size_rank: target_state.size_rank
+          is_alive: true
+          conditions: []
+          exhaustion_level: 0
+          temp_hp: 0
+          bloodied: false
+          stable: false
+          death_successes: 0
+          death_failures: 0
+          damage_immunities: _hold_given.immunities
+          damage_resistances: []
+          damage_vulnerabilities: _hold_given.vulnerabilities
+          resources: {}
+          resource_maxima: {}
+          saving_throw_modifiers: {}
+          holds_source_id: source_id
+          holds_source_sequence: _hold_source.sequence
+    - set:
+        field: lasting_state.timed_condition_sources.{source_id}.held_by_object
+        value: _hold_id
+    - call: find_srd_scene_body
+      params:
+        subject: '{_target_state_id}'
+      export_context:
+        _hold_body: _scene_body
+    - condition: _hold_body != null
+      on_true:
+      - set:
+          field: _hold_name
+          value: entry_name + ' on ' + target_state.name
+      - set:
+          field: _hold_metadata
+          value:
+            participant_ref: _hold_id
+            creature_type: '''object'''
+            plane: _hold_body.metadata.plane
+            lighting: _hold_body.metadata.lighting
+      - set:
+          field: _hold_seen
+          value:
+            player:
+              label: _hold_name
+              kind: '''object'''
+      - set:
+          field: _hold_metadata
+          value: merge(_hold_metadata, _hold_seen)
+        condition: _hold_body.metadata.player != null
+      - set:
+          field: _hold_place
+          value:
+            id: _hold_id
+            map_id: _hold_body.map_id
+            position: _hold_body.position
+            footprint: _hold_body.footprint
+            height: _hold_body.height
+            facing:
+            - 1
+            - 0
+            active: true
+            movement: '''passable'''
+            visibility: '''clear'''
+            metadata: _hold_metadata
+      - set:
+          field: _hold_bodies
+          value:
+          - _hold_place
+      - set:
+          field: _hold_before
+          value: lasting_state.spatial_scene.entities
+      - for_each:
+          collection: _hold_before
+          as: _hold_other
+          do:
+          - list_push:
+              list: _hold_bodies
+              value: _hold_other
+      - set:
+          field: lasting_state.spatial_scene.entities
+          value: _hold_bodies
+      - set:
+          field: lasting_state.spatial_scene.map.revision
+          value: lasting_state.spatial_scene.map.revision + 1
+    - narrate:
+        text: 'What holds {target_state.name} is {_hold_id}, in the same place. Any attack that hits it can destroy it and free
+          {target_state.name}, who can make that attack too. It is no combatant and takes no turn.'
+        style: system
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - name: source_id
+      type: string
+    - name: hold
+      type: array
+      items:
+        type: object
+    - name: entry_name
+      type: string
+    - param_lasting_state_7bff8d20c3cf7d0f
+  free_srd_creature_from_object:
+    description: The thing that held a creature is destroyed, so what it did to the creature ends.
+    effects:
+    - set:
+        field: object_state.hp
+        value: 0
+    - set:
+        field: object_state.is_alive
+        value: false
+    - condition: lasting_state.spatial_scene != null
+      on_true:
+      - set:
+          field: _hold_before
+          value: lasting_state.spatial_scene.entities
+      - set:
+          field: _hold_bodies
+          value: []
+      - for_each:
+          collection: _hold_before
+          as: _hold_other
+          do:
+          - list_push:
+              list: _hold_bodies
+              value: _hold_other
+            condition: _hold_other.id != _object_state_id
+      - set:
+          field: lasting_state.spatial_scene.entities
+          value: _hold_bodies
+      - set:
+          field: lasting_state.spatial_scene.map.revision
+          value: lasting_state.spatial_scene.map.revision + 1
+    - set:
+        field: _hold_source_id
+        value: object_state.holds_source_id
+    - set:
+        field: _hold_source
+        value: lasting_state.timed_condition_sources[_hold_source_id]
+    - condition: _hold_source.installed == true and _hold_source.sequence == object_state.holds_source_sequence
+      on_true:
+      - set:
+          field: _hold_target
+          value: _hold_source.target_state_id
+      - call: retire_srd_timed_condition_source
+        params:
+          lasting_state: '{_lasting_state_id}'
+          source_id: '{_hold_source_id}'
+      - call: refresh_srd_timed_condition_target
+        params:
+          target_state: '{_hold_target}'
+          lasting_state: '{_lasting_state_id}'
+      - narrate:
+          text: '{object_state.name} is destroyed, and holds nobody any more.'
+          style: system
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_object_state_4e91767521d0d63e
+    - param_lasting_state_7bff8d20c3cf7d0f
+  free_srd_creatures_after_fight:
+    description: With the fight over there is time to destroy whatever still holds a creature.
+    effects:
+    - set:
+        field: _after_ids
+        value: lasting_state.creature_condition_source_ids
+    - for_each:
+        collection: _after_ids
+        as: _after_id
+        do:
+        - set:
+            field: _after_source
+            value: lasting_state.timed_condition_sources[_after_id]
+        - call: free_srd_creature_from_object
+          params:
+            object_state: '{_after_source.held_by_object}'
+            lasting_state: '{_lasting_state_id}'
+          condition: _after_source.installed == true and _after_source.held_by_object != null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
     - param_lasting_state_7bff8d20c3cf7d0f
   end_srd_creature_conditions:
     description: End, or save again against, the conditions a stat block gave that are due now. Exports a row for the
@@ -172390,7 +172627,12 @@ tools:
         params:
           actor_state: '{_target_state_id}'
           lasting_state: '{_lasting_state_id}'
-        condition: target_state.creature_kind == 'monster'
+        condition: target_state.creature_kind == 'monster' and target_state.holds_source_id == null
+      - call: free_srd_creature_from_object
+        params:
+          object_state: '{_target_state_id}'
+          lasting_state: '{_lasting_state_id}'
+        condition: target_state.holds_source_id != null
       - condition: target_state.cursed_items != null
         on_true:
         - set:

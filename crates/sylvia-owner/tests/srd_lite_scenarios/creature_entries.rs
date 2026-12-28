@@ -1349,7 +1349,7 @@ fn the_game_master_hears_what_the_rules_leave_out() {
     .play(json!([committed(0)]), |directory| {
         assert_eq!(
             heard_of(directory, "stat block"),
-            ["The rules can't carry out these entries of its stat block yet: Web Walker, Web. Choose another of \
+            ["The rules can't carry out these entries of its stat block yet: Web Walker. Choose another of \
               its actions and don't narrate their effects."]
         );
     });
@@ -1395,12 +1395,12 @@ fn the_game_master_hears_what_the_rules_leave_out() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn an_entry_that_is_not_built_is_refused() {
     let fight = Fight {
-        id: "spider-web".into(),
-        prepared: vec![creature("wolf-1", "Spinner", json!({"stat_block": "Giant Spider"}))],
+        id: "not-built".into(),
+        prepared: vec![creature("wolf-1", "Old Rattle", json!({"stat_block": "Rust Monster"}))],
         second: "neri",
         bodies: wolf_and_bard(),
         turn: vec![
-            uses("wolf-1", "Web", json!({"targets": ["neri"]})),
+            uses("wolf-1", "Antennae", json!({"targets": ["neri"]})),
             uses("wolf-1", "Howl", json!({"targets": ["neri"]})),
         ],
         rolls: vec![],
@@ -1697,6 +1697,106 @@ fn a_blood_hawk_hurts_a_bloodied_target_more() {
         };
         fight.play_with(hp, vec![], json!([committed(2), holds("neri", "hp", json!(left))]), |_| {});
     }
+}
+
+/// What the first web of a campaign is called.
+const WEB: &str = "hold-tc01-1";
+const WEBBED: &str = "Restrained until the web is destroyed (Armor Class 10, 5 Hit Points)";
+
+/// A fight in which a Giant Spider's Web holds the bard, and then what `turn` says.
+fn a_web_holds_the_bard(id: &str, then: Vec<J>, rolls: Vec<J>) -> Fight {
+    let mut turn = vec![uses("wolf-1", "Web", json!({"targets": ["neri"]})), ends_the_turn()];
+    turn.extend(then);
+    let mut dice = vec![d20(2)];
+    dice.extend(rolls);
+    Fight {
+        id: id.into(),
+        prepared: vec![creature("wolf-1", "Long Leg", json!({"stat_block": "Giant Spider"}))],
+        second: "neri",
+        bodies: wolf_and_bard(),
+        turn,
+        rolls: dice,
+    }
+}
+
+/// The bard's dagger on the web that holds them.
+fn cuts_the_web() -> J {
+    let mut cut = bard_dagger_attack("resolve_combat_attack", "melee", false);
+    cut["arguments"]["target"] = json!(WEB);
+    cut
+}
+
+fn web_has(hit_points: i64) -> J {
+    holds(WEB, "hp", json!(hit_points))
+}
+
+/// A Giant Spider's Web holds its target until the web is destroyed. The one held can cut it, with the
+/// Disadvantage of a Restrained creature, and so can anyone else's attack. Fire burns it twice as fast and
+/// poison does nothing to it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_web_holds_until_it_is_destroyed() {
+    let round = |attack: J| vec![ends_the_turn(), wolf_attacks(attack), ends_the_turn()];
+    let bite = json!({"target": WEB, "attack_name": "Bite", "attack_modifier": 5,
+                      "damage_expression": "d8", "damage_modifier": 3});
+    let ember = json!({"target": WEB, "attack_name": "Ember", "attack_modifier": 5,
+                       "damage_expression": "d4", "damage_modifier": 1, "damage_type": "fire"});
+    // The spider's own turn comes round before its second attack, with the Web's recharge.
+    for (id, then, rolls, left) in [
+        ("web-cut", vec![cuts_the_web()], vec![d20(15), d20(15), d4(3)], 0),
+        ("web-missed", vec![cuts_the_web()], vec![d20(15), d20(2)], 5),
+        ("web-frayed", vec![cuts_the_web()], vec![d20(15), d20(15), d4(2)], 1),
+        ("web-bitten", round(bite), vec![d6(1), d20(15), d6(6), d6(6), d8(1)], 1),
+        ("web-burned", round(ember), vec![d6(1), d20(15), d4(2)], 0),
+    ] {
+        let fight = a_web_holds_the_bard(id, then, rolls);
+        let conditions = if left == 0 { json!([]) } else { json!(["restrained"]) };
+        let expect = json!([committed(2), web_has(left), holds("neri", "conditions", conditions)]);
+        let result = fight.result(&json!({"hp": 40}), vec![], expect, false, |directory| {
+            let shown = serde_json::to_string(&cards(directory)).unwrap();
+            assert!(shown.contains(WEBBED), "{shown}");
+            assert!(!shown.contains(WEB), "{shown}");
+            assert_eq!(heard_of(directory, WEB).len(), 1);
+        });
+        assert!(passed(&result), "{id}: {}", serde_json::to_string_pretty(&result).unwrap());
+    }
+}
+
+/// With the fight over there is time to cut a web, so nobody stays in one.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_web_is_cut_once_the_fight_is_over() {
+    a_web_holds_the_bard("web-fight-over", vec![], vec![])
+        .play(json!([committed(2), web_has(0), holds("neri", "conditions", json!([]))]), |_| {});
+}
+
+/// A web saved in the middle of a fight still holds after the campaign is opened again, and can be cut then.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_web_still_holds_when_the_campaign_is_opened_again() {
+    let (bard, state) = sturdy_bard(&json!({}));
+    let start = tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "wolf-1", "second_actor": "neri", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first", "combat_scenes": [field(wolf_and_bard())]}),
+    );
+    let strand = uses("wolf-1", "Web Strand", json!({"targets": ["neri"]}));
+    let spinner = creature("wolf-1", "Spinner", json!({"stat_block": "Ettercap"}));
+    let result = play_then(
+        json!({
+            "id": "web-reopened", "description": "A web holds the bard over a reopen.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": state}}],
+            "participants": [bard], "rolls": [d20(15), d20(5), d20(2), d20(15), d20(15), d4(3)], "steps": [
+                step("I wait.", vec![spinner, start, strand, ends_the_turn()], json!([
+                    committed(2), web_has(5), holds("neri", "conditions", json!(["restrained"]))])),
+                {"kind": "resume", "expect": []},
+                step("I cut myself loose.", vec![cuts_the_web()], json!([
+                    committed(0), web_has(0), holds("neri", "conditions", json!([]))]))
+            ]
+        }),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 /// A Death Dog's poison outlasts the fight; each Long Rest ends with a save against it.
@@ -2216,12 +2316,14 @@ fn plays_wrong(block: &str, name: &str, entry: &J, way: Way) -> Option<String> {
     bodies[0]["position"] = json!([start_at + beside, 0.0, 0.0]);
     bodies[1]["position"] = json!([start_at, 0.0, 0.0]);
     let hit_points = if dies { 20 } else { 40 };
-    // Once a fight is over there is time to stand up, so Prone is looked for on the bard's own turn.
-    let prone = names.iter().any(|name| name == "prone");
-    if prone && way.turns.is_multiple_of(2) {
+    // Once a fight is over there is time to stand up or to cut a web, so either is looked for on the bard's
+    // own turn.
+    let webbed = held.iter().any(|row| row["ends"]["destroyed"].is_object());
+    let passes = webbed || names.iter().any(|name| name == "prone");
+    if passes && way.turns.is_multiple_of(2) {
         turn.push(ends_the_turn());
     }
-    let ends = way.turns != 1 && !prone;
+    let ends = way.turns != 1 && !passes;
     let fight = Fight {
         id: id.clone(),
         prepared: vec![creature(

@@ -3,9 +3,9 @@
 Written by `cargo xtask srd-lite creatures` from the stat blocks the package carries. An entry in
 bold does nothing yet; one marked "in part" does the rest of what the book says.
 
-- Attacks and saves carried out whole: 461
+- Attacks and saves carried out whole: 463
 - Carried out in part: 76
-- Attacks and saves not carried out: 46
+- Attacks and saves not carried out: 44
 - Traits, reactions and other entries not carried out: 377
 
 ## Challenge Rating 0
@@ -72,7 +72,7 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 - Dryad: **Magic Resistance**; **Tree Stride**
 - Giant Hyena: **Rampage**
 - Giant Octopus: **Ink Cloud**
-- Giant Spider: **Web**: Failure: The target has the Restrained condition until the web is destroyed (AC 10; HP 5; Vulnerability to Fire damage; Immunity to Poison and Psychic damage); **Web Walker**
+- Giant Spider: **Web Walker**
 - Giant Toad: **Swallow**
 - Goblin Boss: **Redirect Attack**
 - Harpy: **Luring Song**: The harpy sings a magical melody, which lasts until the harpy’s Concentration ends on it. Wisdom Saving Throw: DC 11, each Humanoid and Giant in a 300-foot Emanation originating from the harpy when the song starts. Failure: The target has the Charmed condition until the song ends and repeats the save at the end of each of its turns. While Charmed, the target has the Incapacitated condition and ignores the Luring Song of other harpies. If the target is more than 5 feet from the harpy, the target moves on its turn toward the harpy by the most direct route, trying to get within 5 feet of the harpy. It doesn’t avoid Opportunity Attacks; however, before moving into damaging terrain (such as lava or a pit) and whenever it takes damage from a source other than the harpy, the target repeats the save. Success: The target is immune to this harpy’s Luring Song for 24 hours.
@@ -93,7 +93,7 @@ bold does nothing yet; one marked "in part" does the rest of what the book says.
 - Berserker: **Bloodied Frenzy**
 - Centaur Trooper: **Trampling Charge**: The centaur moves up to its Speed without provoking Opportunity Attacks and can move through the spaces of Medium or smaller creatures. Each creature whose space the centaur enters is targeted once by the following effect. Strength Saving Throw: DC 14. Failure: 7 (1d6 + 4) Bludgeoning damage, and the target has the Prone condition.
 - Cultist Fanatic: **Spiritual Weapon**
-- Ettercap: **Web Strand**: Failure: The target has the Restrained condition until the web is destroyed (AC 10; HP 5; Vulnerability to Fire damage; Immunity to Bludgeoning, Poison, and Psychic damage); **Web Walker**; **Reel**
+- Ettercap: **Web Walker**; **Reel**
 - Gargoyle: **Flyby**
 - Gelatinous Cube: **Engulf**: The cube moves up to its Speed without provoking Opportunity Attacks. The cube can move through the spaces of Large or smaller creatures if it has room inside itself to contain them (see the Ooze Cube trait). Dexterity Saving Throw: DC 12, each creature whose space the cube enters for the first time during this move. Failure: 10 (3d6) Acid damage, and the target is engulfed. An engulfed target is suffocating, can’t cast spells with a Verbal component, has the Restrained condition, and takes 10 (3d6) Acid damage at the start of each of the cube’s turns. When the cube moves, the engulfed target moves with it. An engulfed target can try to escape by taking an action to make a DC 12 Strength (Athletics) check. On a successful check, the target escapes and enters the nearest unoccupied space. Success: Half damage, and the target moves to an unoccupied space within 5 feet of the cube. If there is no unoccupied space, the target fails the save instead.; **Ooze Cube**; **Transparent**
 - Ghast: **Stench**: Constitution Saving Throw: DC 10, any creature that starts its turn in a 5-foot Emanation originating from the ghast. Failure: The target has the Poisoned condition until the start of its next turn. Success: The target is immune to this ghast’s Stench for 24 hours.
