@@ -1986,8 +1986,7 @@
       withoutLeading(item.summary, String(item.name || '')),
       classLevel,
     );
-    const madeOf = (/** @type {string} */ field) =>
-      preview.made_of?.[field] ? ` (${preview.made_of[field]})` : '';
+    const madeOf = (/** @type {string} */ field) => (preview.made_of?.[field] ? ` (${preview.made_of[field]})` : '');
     // Each figure shows only when the saved character has it.
     $('starter-character-stats').textContent = [
       Number.isFinite(actor.max_hp) ? `HP ${actor.max_hp}${madeOf('max_hp')}` : '',
