@@ -23117,3 +23117,282 @@ fn a_turn_the_rules_refuse_to_begin_leaves_every_message_answered() {
         0,
     );
 }
+
+/// The starter Monk as Iri, at level 10 with every Focus Point left.
+fn iri_at_level_ten() -> (J, J) {
+    starter_with("monk", "iri", |data, state| {
+        data.insert("level".into(), json!(10));
+        data.insert("classes".into(), json!([{"id": "monk", "level": 10}]));
+        state.insert("resources".into(), json!({"hit_die": 10, "focus_point": 10}));
+        state.insert("resource_maxima".into(), json!({"hit_die": 10, "focus_point": 10}));
+    })
+}
+
+/// Iri pays for Step of the Wind and brings `friend` along.
+fn iri_brings(friend: &str) -> J {
+    tool(
+        "use_monk_focus_action",
+        json!({"actor": "iri", "feature": "step_of_the_wind", "spend_focus": true,
+               "companion": [{"entity_id": friend, "distance": 5, "willing": true}]}),
+    )
+}
+
+fn iri_moves_to(x: f64, y: f64) -> J {
+    tool("move_srd_scene_creature", json!({"actor_state": "iri", "destination": [x, y, 0]}))
+}
+
+/// A fight in which Iri acts first, then Bram, then the wolf. On the map: Iri at the middle, Bram at
+/// `bram`, the wolf at `wolf_at`, then `others`. `prepared` runs before the fight starts, which is the
+/// last reply.
+fn iri_and_a_friend(
+    bram: [f64; 2],
+    wolf_at: [f64; 2],
+    prepared: Vec<J>,
+    others: Vec<J>,
+    geometry: Vec<J>,
+) -> Vec<J> {
+    let mut bodies = vec![
+        body("iri", [0.0, 0.0, 0.0], "humanoid"),
+        body("bram", [bram[0], bram[1], 0.0], "humanoid"),
+        body("wolf-1", [wolf_at[0], wolf_at[1], 0.0], "beast"),
+    ];
+    bodies.extend(others);
+    let ids: Vec<J> = bodies.iter().map(|one| one["id"].clone()).collect();
+    let mut scene = field(bodies);
+    scene["geometry"] = J::Array(geometry);
+    let mut replies = vec![wolf()];
+    replies.extend(prepared);
+    replies.extend([hostile("wolf-1", "iri"), hostile("wolf-1", "bram")]);
+    replies.push(tool("start_group_combat_encounter", json!({"combatants": ids, "combat_scenes": [scene]})));
+    replies
+}
+
+/// Plays `steps` for Iri and Bram, with `initiative` as the fighters' d20s in the map's order. Every
+/// `Companion` row a move's card showed is `rows`, in order.
+fn iri_carries(id: &str, initiative: &[i64], steps: Vec<J>, rows: &[&str]) {
+    let (monk, monk_state) = iri_at_level_ten();
+    let (fighter, fighter_state) = rift_member(1, "bram", Some("companion"));
+    let result = play_then(
+        json!({
+            "id": id, "description": "A Monk brings a friend along with Step of the Wind.", "covers": [],
+            "initial_state": [{"key": "entities", "value": {"iri": monk_state, "bram": fighter_state}}],
+            "participants": [monk, fighter], "rolls": rolled(20, initiative), "steps": steps
+        }),
+        |directory| assert_eq!(companion_rows(directory), rows, "{}", trace(directory).join("\n")),
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// What each committed move's card says about who came along, without the name it starts with.
+fn companion_rows(directory: &Path) -> Vec<String> {
+    let connection = rusqlite::Connection::open(directory.join("campaign.sqlite3")).unwrap();
+    let mut actions = connection
+        .prepare(
+            "SELECT result_json FROM actions WHERE tool_name = 'move_srd_scene_creature' ORDER BY resulting_revision",
+        )
+        .unwrap();
+    let results = actions.query_map([], |row| row.get::<_, String>(0)).unwrap();
+    results
+        .filter_map(|result| {
+            let result: J = serde_json::from_str(&result.unwrap()).unwrap();
+            let rows = result["result_card"]["summary"].as_array().expect("a card").clone();
+            let row = rows.into_iter().find(|row| row["label"] == "Companion")?;
+            let text = row["value"].as_str().unwrap();
+            Some(text[text.find(" comes").or_else(|| text.find(" stays")).unwrap() + 1..].to_owned())
+        })
+        .collect()
+}
+
+/// SRD 5.2.1 p. 52, Heightened Focus: "You move the creature with you until the end of your turn. The
+/// creature's movement doesn't provoke Opportunity Attacks." Bram ends the run beside Iri, past a
+/// wolf whose reach he crossed, and the wolf isn't asked. The game is closed and opened again between
+/// the Step and the run. When Bram walks back the same way on his own turn, the wolf is asked.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_friend_carried_past_an_enemy_draws_no_attack() {
+    let mut replies = iri_and_a_friend([0.0, 5.0], [10.0, 10.0], vec![], vec![], vec![]);
+    replies.push(iri_brings("bram"));
+    iri_carries(
+        "carried-past-a-wolf",
+        &[20, 10, 1],
+        vec![
+            step("I take Bram by the arm.", replies, json!([committed(4)])),
+            json!({"kind": "resume", "expect": []}),
+            step(
+                "And we run.",
+                vec![iri_moves_to(20.0, 0.0)],
+                json!([
+                    committed(0),
+                    stands(0, json!([20.0, 0.0, 0.0])),
+                    stands(1, json!([20.0, 5.0, 0.0])),
+                    {"subject": "state", "path": NO_SAVED_MOVE, "equals": null},
+                    {"subject": "state", "path": [ENTITIES, "wolf-1", "reaction_available"], "equals": true}
+                ]),
+            ),
+            step(
+                "Bram goes back for his hat.",
+                vec![
+                    ends_the_turn(),
+                    tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": [0, 5, 0]})),
+                ],
+                json!([
+                    committed(1),
+                    {"subject": "state", "path": [LASTING, "pending_srd_movement", "stage"], "equals": "selection"}
+                ]),
+            ),
+        ],
+        &["comes along"],
+    );
+}
+
+/// Bram stands where Iri is going. He moves with them, so he is never in the way: a step into his
+/// space takes him five feet on.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_carried_friend_is_never_in_the_way() {
+    let mut replies = iri_and_a_friend([5.0, 0.0], [40.0, 40.0], vec![], vec![], vec![]);
+    replies.extend([iri_brings("bram"), iri_moves_to(5.0, 0.0), iri_moves_to(20.0, 0.0)]);
+    iri_carries(
+        "carried-in-front",
+        &[20, 10, 1],
+        vec![step(
+            "I push Bram ahead of me.",
+            replies,
+            json!([committed(5), committed(6), stands(0, json!([20.0, 0.0, 0.0])), stands(1, json!([25.0, 0.0, 0.0]))]),
+        )],
+        &["comes along", "comes along"],
+    );
+}
+
+/// A fence runs between Iri's path and Bram's side of it. He can't end behind the fence, so he takes
+/// the nearest free place beside Iri on their side.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_carried_friend_ends_on_the_monks_side_of_a_wall() {
+    let fence = yard_wall("fence", [5.0, 3.0, 0.0], [20.0, 3.5, 10.0]);
+    let mut replies = iri_and_a_friend([0.0, 5.0], [40.0, 40.0], vec![], vec![], vec![fence]);
+    replies.extend([iri_brings("bram"), iri_moves_to(10.0, 0.0)]);
+    iri_carries(
+        "carried-round-a-fence",
+        &[20, 10, 1],
+        vec![step(
+            "Along the fence, quick.",
+            replies,
+            json!([committed(5), stands(0, json!([10.0, 0.0, 0.0])), stands(1, json!([5.0, 0.0, 0.0]))]),
+        )],
+        &["comes along"],
+    );
+}
+
+/// A horse is Large and fills ten feet, so it stands farther out, against Iri. The same fence keeps it
+/// from its own side of them.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_large_friend_is_carried_too() {
+    let fence = yard_wall("fence", [5.0, 3.0, 0.0], [20.0, 3.5, 10.0]);
+    let mut horse = wolf();
+    horse["arguments"]["creature_id"] = json!("horse-1");
+    horse["arguments"]["name"] = json!("Horse");
+    horse["arguments"]["size_rank"] = json!(3);
+    let mut replies = iri_and_a_friend(
+        [-40.0, 0.0],
+        [40.0, 40.0],
+        vec![horse],
+        vec![body("horse-1", [0.0, 7.5, 0.0], "beast")],
+        vec![fence],
+    );
+    replies.extend([iri_brings("horse-1"), iri_moves_to(10.0, 0.0)]);
+    iri_carries(
+        "carried-horse",
+        &[20, 10, 1, 2],
+        vec![step(
+            "Come on, girl.",
+            replies,
+            json!([committed(6), stands(0, json!([10.0, 0.0, 0.0])), stands(3, json!([2.5, 0.0, 0.0]))]),
+        )],
+        &["comes along"],
+    );
+}
+
+/// Iri runs into a blind alley past their dog, which fills its mouth. No place beside Iri is left, so Bram
+/// stays outside and the card says so. The run itself goes ahead.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_carried_friend_with_no_room_stays_behind() {
+    let alley = vec![
+        yard_wall("north", [2.6, 2.6, 0.0], [13.0, 3.0, 10.0]),
+        yard_wall("south", [2.6, -3.0, 0.0], [13.0, -2.6, 10.0]),
+        yard_wall("end", [12.6, -2.6, 0.0], [13.0, 2.6, 10.0]),
+    ];
+    let mut dog = wolf();
+    dog["arguments"]["creature_id"] = json!("dog-1");
+    dog["arguments"]["name"] = json!("Dog");
+    let iris_dog = tool(
+        "record_srd_creature_relationship",
+        json!({"actor_state": "iri", "toward_state": "dog-1", "attitude": "friendly", "is_ally": true}),
+    );
+    let mut replies = iri_and_a_friend(
+        [0.0, 5.0],
+        [40.0, 40.0],
+        vec![dog, iris_dog],
+        vec![body("dog-1", [5.0, 0.0, 0.0], "beast")],
+        alley,
+    );
+    replies.extend([iri_brings("bram"), iri_moves_to(10.0, 0.0)]);
+    iri_carries(
+        "carried-into-an-alley",
+        &[20, 10, 1, 2],
+        vec![step(
+            "In here!",
+            replies,
+            json!([committed(7), stands(0, json!([10.0, 0.0, 0.0])), stands(1, json!([0.0, 5.0, 0.0]))]),
+        )],
+        &["stays behind, no free place beside Iri Swift"],
+    );
+}
+
+/// The help lasts "until the end of your turn": when Iri runs again a round later, Bram stays.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_carried_friend_stays_on_the_next_turn() {
+    let mut replies = iri_and_a_friend([0.0, 5.0], [40.0, 40.0], vec![], vec![], vec![]);
+    replies.extend([
+        iri_brings("bram"),
+        iri_moves_to(10.0, 0.0),
+        ends_the_turn(),
+        ends_the_turn(),
+        ends_the_turn(),
+        iri_moves_to(20.0, 0.0),
+    ]);
+    iri_carries(
+        "carried-for-one-turn",
+        &[20, 10, 1],
+        vec![step(
+            "I run, and next round I run again.",
+            replies,
+            json!([committed(5), committed(9), stands(0, json!([20.0, 0.0, 0.0])), stands(1, json!([10.0, 5.0, 0.0]))]),
+        )],
+        &["comes along"],
+    );
+}
+
+/// "a willing creature within 5 feet of yourself": the map measures it, whatever the call says.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_friend_across_the_field_is_not_carried() {
+    let mut replies = iri_and_a_friend([0.0, 20.0], [40.0, 40.0], vec![], vec![], vec![]);
+    replies.push(iri_brings("bram"));
+    iri_carries(
+        "carried-from-afar",
+        &[20, 10, 1],
+        vec![step(
+            "Bram, with me!",
+            replies,
+            json!([
+                refused(4, "The companion must be willing and within 5 feet."),
+                holds("iri", "bonus_action", json!(1))
+            ]),
+        )],
+        &[],
+    );
+}

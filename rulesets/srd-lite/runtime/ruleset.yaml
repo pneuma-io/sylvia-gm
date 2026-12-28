@@ -55255,6 +55255,19 @@ tools:
           celestial_entry_choices: '{celestial_entry_choices}'
           known_spell_effect: '{known_spell_effect}'
         export_context: '*'
+      - condition: combat.step_wind_companion != null and combat.active_actor == _actor_state_id
+        on_true:
+        - call: carry_srd_step_wind_companion
+          params:
+            actor_state: '{_actor_state_id}'
+            companion_state: '{combat.step_wind_companion}'
+            previous_origin: '{_coordinate_move_origin}'
+          export_context:
+            _carry_text: _carry_text
+        - set:
+            field: _scene_movement_companion
+            value: _carry_text
+          condition: _carry_text != null
     - condition: _coordinate_first_exit == 0
       on_true:
       - call: srd_information_scene_entity
@@ -55985,7 +55998,8 @@ tools:
             == null or _space_body.metadata.plane == 'material') and (_space_mover.metadata.plane == null
             or _space_mover.metadata.plane == 'material'))) and _space_body.metadata.creature_type !=
             'spell_force' and _space_body.metadata.creature_type != 'object' and _space_body.metadata.is_object
-            != true
+            != true and (combat.step_wind_companion == null or combat.active_actor != _actor_state_id or _space_body.metadata.participant_ref
+            != combat.step_wind_companion)
           on_true:
           - call: read_srd_space_body_alive
             params:
@@ -129329,6 +129343,31 @@ tools:
     - require:
         condition: companion_state.size_rank >= 0 and companion_state.size_rank <= 3
         error: The companion must have a known size no larger than Large.
+    - call: find_srd_scene_body
+      params:
+        subject: '{_actor_state_id}'
+      export_context:
+        _companion_bearer: _scene_body
+    - call: find_srd_scene_body
+      params:
+        subject: '{_companion_state_id}'
+      export_context:
+        _companion_body: _scene_body
+    - condition: _companion_bearer != null and _companion_body != null
+      on_true:
+      - set:
+          field: _companion_bodies
+          value:
+          - _companion_bearer
+          - _companion_body
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_companion_bodies}'
+        export_context:
+          _companion_distance: _grid_distance
+      - require:
+          condition: _companion_distance <= 5
+          error: The companion must be willing and within 5 feet.
     - set:
         field: combat.step_wind_companion
         value: _companion_state_id
@@ -129363,6 +129402,371 @@ tools:
     parameters:
     - param_companion_state_14ca208ef1cac9a8
     - param_distance_77a7d4d0c3782f76
+  carry_srd_step_wind_companion:
+    description: On the Combat map, brings the companion of Step of the Wind along after one straight leg of
+      the Monk's move. It keeps its side of the Monk where that place is free, else takes the nearest free place
+      beside the Monk. The move is the Monk's, so it provokes no Opportunity Attack.
+    effects:
+    - set:
+        field: _carry_text
+        value: null
+    - call: find_srd_scene_body
+      params:
+        subject: '{_actor_state_id}'
+      export_context:
+        _carry_bearer: _scene_body
+    - call: find_srd_scene_body
+      params:
+        subject: '{_companion_state_id}'
+      export_context:
+        _carry_body: _scene_body
+    - condition: _carry_bearer != null and _carry_body != null
+      on_true:
+      - set:
+          field: _carry_plane
+          value: if(_carry_body.metadata.plane == null, 'material', _carry_body.metadata.plane)
+      - set:
+          field: _carry_start_patch
+          value:
+            position: previous_origin
+      - set:
+          field: _carry_bodies
+          value:
+          - merge(_carry_bearer, _carry_start_patch)
+          - _carry_body
+      - call: measure_srd_body_grid_distance
+        params:
+          bodies: '{_carry_bodies}'
+        export_context:
+          _carry_distance: _grid_distance
+      - condition: _carry_distance <= 5 and if(_carry_bearer.metadata.plane == null, 'material', _carry_bearer.metadata.plane)
+          == _carry_plane
+        on_true:
+        - call: place_srd_step_wind_companion
+          params:
+            actor_state: '{_actor_state_id}'
+            companion_state: '{_companion_state_id}'
+            bearer: '{_carry_bearer}'
+            body: '{_carry_body}'
+            plane: '{_carry_plane}'
+            previous_origin: '{previous_origin}'
+          export_context:
+            _carry_text: _carry_text
+        on_false:
+        - set:
+            field: combat.step_wind_companion
+            value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_companion_state_14ca208ef1cac9a8
+    - param_previous_origin_8e4e2acc838a208f
+  place_srd_step_wind_companion:
+    description: Finds the companion's place beside the Monk and moves it there. It keeps its own side; where
+      that isn't free it swings round the Monk, as little as it must, and stands against them. A place is free
+      when it is on the map, touches no other creature's space and no wall stands between it and the Monk. With
+      no free place the companion stays where it is.
+    effects:
+    - set:
+        field: _carry_text
+        value: companion_state.name + ' stays behind, no free place beside ' + actor_state.name
+    - call: read_srd_creature_space_width
+      params:
+        rank: '{actor_state.size_rank}'
+      export_context:
+        _carry_bearer_width: _space_width
+    - call: read_srd_creature_space_width
+      params:
+        rank: '{companion_state.size_rank}'
+      export_context:
+        _carry_width: _space_width
+    - set:
+        field: _carry_side
+        value: (_carry_bearer_width + _carry_width) * 0.5
+    - set:
+        field: _carry_to
+        value: null
+    - condition: body.metadata.levitate_source_id != null or body.metadata.telekinesis_source_id
+        != null or body.metadata.meld_stone_source_id != null or companion_state.imprisonment_cannot_move
+        == true
+      on_true:
+      - set:
+          field: _carry_text
+          value: companion_state.name + ' stays behind, held in place by a spell'
+      on_false:
+      - set:
+          field: _carry_kept
+          value:
+          - bearer.position[0] + body.position[0] - previous_origin[0]
+          - bearer.position[1] + body.position[1] - previous_origin[1]
+          - bearer.position[2] + body.position[2] - previous_origin[2]
+      - set:
+          field: _carry_places
+          value: []
+      - list_push:
+          list: _carry_places
+          value:
+            at: _carry_kept
+      - set:
+          field: _carry_side_x
+          value: body.position[0] - previous_origin[0]
+      - set:
+          field: _carry_side_y
+          value: body.position[1] - previous_origin[1]
+      - set:
+          field: _carry_apart
+          value: (_carry_side_x ** 2 + _carry_side_y ** 2) ** 0.5
+      - set:
+          field: _carry_side_x
+          value: if(_carry_apart > 0.000001, _carry_side_x, 1)
+      - set:
+          field: _carry_out
+          value: _carry_side * max(_carry_apart, if(_carry_apart > 0.000001, 0, 1)) ** -1
+      - set:
+          field: _carry_turns
+          value:
+          - along: 1
+            across: 0
+          - along: 0.9659258262890683
+            across: 0.25881904510252074
+          - along: 0.8660254037844387
+            across: 0.5
+          - along: 0.7071067811865476
+            across: 0.7071067811865476
+          - along: 0.5
+            across: 0.8660254037844387
+          - along: 0.25881904510252074
+            across: 0.9659258262890683
+          - along: 0
+            across: 1
+          - along: -0.25881904510252074
+            across: 0.9659258262890683
+          - along: -0.5
+            across: 0.8660254037844387
+          - along: -0.7071067811865476
+            across: 0.7071067811865476
+          - along: -0.8660254037844387
+            across: 0.5
+          - along: -0.9659258262890683
+            across: 0.25881904510252074
+          - along: -1
+            across: 0
+      - set:
+          field: _carry_ways
+          value:
+          - 1
+          - -1
+      - for_each:
+          collection: _carry_turns
+          as: _carry_turn
+          do:
+          - for_each:
+              collection: _carry_ways
+              as: _carry_way
+              do:
+              - set:
+                  field: _carry_at
+                  value:
+                  - bearer.position[0] + (_carry_side_x * _carry_turn.along - _carry_side_y * _carry_turn.across * _carry_way)
+                    * _carry_out
+                  - bearer.position[1] + (_carry_side_y * _carry_turn.along + _carry_side_x * _carry_turn.across * _carry_way)
+                    * _carry_out
+                  - _carry_kept[2]
+              - list_push:
+                  list: _carry_places
+                  value:
+                    at: _carry_at
+                condition: _carry_way == 1 or _carry_turn.across != 0
+      - call: collect_srd_creature_space_intervals
+        params:
+          actor_state: '{_companion_state_id}'
+          destination: '{body.position}'
+          endpoint: false
+          passage: false
+          whole_map: true
+        export_context:
+          _space_route_spots: _space_route_spots
+      - set:
+          field: _carry_floor
+          value: lasting_state.spatial_scene.map.bounds.min
+      - set:
+          field: _carry_ceiling
+          value: lasting_state.spatial_scene.map.bounds.max
+      - condition: plane != 'material'
+        on_true:
+        - set:
+            field: _carry_zones
+            value: lasting_state.spatial_scene.zones
+        - for_each:
+            collection: _carry_zones
+            as: _carry_zone
+            do:
+            - condition: _carry_zone.metadata.plane == plane and (_carry_zone.metadata.kind == 'srd_demiplane_room'
+                or _carry_zone.metadata.kind == 'srd_dwelling_room')
+              on_true:
+              - set:
+                  field: _carry_floor
+                  value: _carry_zone.shape.min
+              - set:
+                  field: _carry_ceiling
+                  value: _carry_zone.shape.max
+      - for_each:
+          collection: _carry_places
+          as: _carry_place
+          do:
+          - condition: _carry_to == null
+            on_true:
+            - set:
+                field: _carry_at
+                value: _carry_place.at
+            - set:
+                field: _carry_free
+                value: _carry_at[0] - _carry_width * 0.5 >= _carry_floor[0] and _carry_at[0] + _carry_width
+                  * 0.5 <= _carry_ceiling[0] and _carry_at[1] - _carry_width * 0.5 >= _carry_floor[1] and _carry_at[1]
+                  + _carry_width * 0.5 <= _carry_ceiling[1] and _carry_at[2] >= _carry_floor[2] and _carry_at[2]
+                  + body.height <= _carry_ceiling[2]
+            - condition: _carry_free == true
+              on_true:
+              - for_each:
+                  collection: _space_route_spots
+                  as: _carry_spot
+                  do:
+                  - set:
+                      field: _carry_free
+                      value: false
+                    condition: (_carry_spot.x - _carry_at[0]) ** 2 + (_carry_spot.y - _carry_at[1]) ** 2 < (_carry_spot.reach
+                      - 0.0001) ** 2 and _carry_spot.low < _carry_at[2] + body.height and _carry_spot.high > _carry_at[2]
+            - condition: _carry_free == true
+              on_true:
+              - call: check_srd_step_wind_companion_place
+                params:
+                  companion_state: '{_companion_state_id}'
+                  bearer: '{bearer}'
+                  body: '{body}'
+                  plane: '{plane}'
+                  destination: '{_carry_at}'
+                export_context:
+                  _carry_free: _carry_free
+            - set:
+                field: _carry_to
+                value: _carry_at
+              condition: _carry_free == true
+      - condition: _carry_to != null
+        on_true:
+        - call: move_srd_travel_subject
+          params:
+            subject: '{body.id}'
+            destination: '{_carry_to}'
+            plane: '{plane}'
+            teleport: false
+        - set:
+            field: _carry_text
+            value: companion_state.name + ' comes along'
+    - condition: _carry_to == null
+      on_true:
+      - require:
+          condition: ((bearer.position[0] - body.position[0]) ** 2 + (bearer.position[1] - body.position[1]) ** 2)
+            ** 0.5 >= _carry_side - 0.0001 or abs(bearer.position[2] - body.position[2]) >= body.height
+          error: Your companion has no free place to come along to, and you can't stop in their space. Choose
+            another place.
+      - set:
+          field: combat.step_wind_companion
+          value: null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_companion_state_14ca208ef1cac9a8
+    - name: bearer
+      type: object
+    - name: body
+      type: object
+    - name: plane
+      type: string
+    - param_previous_origin_8e4e2acc838a208f
+    - param_lasting_state_7bff8d20c3cf7d0f
+  check_srd_step_wind_companion_place:
+    description: Whether the companion can stand at one place beside the Monk. It only answers, and refuses nothing.
+    effects:
+    - set:
+        field: _carry_unmarked
+        value: plane == 'material'
+    - spatial_query:
+        scene: state.spatial_scene
+        operation: placement
+        query:
+          map_id: '{lasting_state.spatial_scene.map.id}'
+          moving_entity_id: '{body.id}'
+          origin: '{destination}'
+          exclude_entity_ids: []
+          metadata_filter:
+            key: plane
+            value: '{plane}'
+            missing_matches: '{_carry_unmarked}'
+          max_candidates: 10000
+      store_as: _carry_fit
+    - set:
+        field: _carry_free
+        value: _carry_fit.supported != true or (_carry_fit.found == true and _carry_fit.distance <= 0.000001)
+    - condition: _carry_free == true
+      on_true:
+      - set:
+          field: _carry_level
+          value:
+          - destination[0]
+          - destination[1]
+          - bearer.position[2]
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: sweep
+          query:
+            map_id: '{lasting_state.spatial_scene.map.id}'
+            moving_entity_id: '{bearer.id}'
+            destination: '{_carry_level}'
+            include_entities: false
+        store_as: _carry_sweep
+      - set:
+          field: _carry_free
+          value: _carry_sweep.supported == true and _carry_sweep.clear == true
+    - condition: _carry_free == true and lasting_state.has_solid_spell_walls == true
+      on_true:
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: sweep
+          query:
+            map_id: '{lasting_state.spatial_scene.map.id}'
+            moving_entity_id: '{body.id}'
+            destination: '{destination}'
+            include_entities: true
+        store_as: _carry_sweep
+      - set:
+          field: _carry_free
+          value: _carry_sweep.supported == true and _carry_sweep.clear == true
+    - condition: _carry_free == true and lasting_state.has_spell_magic_zones == true
+      on_true:
+      - call: check_srd_magic_zone_movement
+        params:
+          subject: '{body.id}'
+          destination: '{destination}'
+          plane: '{plane}'
+        export_context:
+          _carry_free: _magic_zone_movement_allowed
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_companion_state_14ca208ef1cac9a8
+    - name: bearer
+      type: object
+    - name: body
+      type: object
+    - name: plane
+      type: string
+    - param_destination_897e99fd4c074a9d
+    - param_lasting_state_7bff8d20c3cf7d0f
   derive_srd_jump_distance:
     effects:
     - moment:
@@ -157240,6 +157644,10 @@ tools:
         - label: Rider
           value:
             path: context._otherworldly_movement_rider_name
+          optional: true
+        - label: Companion
+          value:
+            path: context._scene_movement_companion
           optional: true
         - label: Mounted save
           value:
@@ -397933,6 +398341,10 @@ tools:
         - label: Turned
           value:
             path: context._flee_row.value
+          optional: true
+        - label: Companion
+          value:
+            path: context._scene_movement_companion
           optional: true
     parameters:
     - name: continue_movement
