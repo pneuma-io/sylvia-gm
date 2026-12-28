@@ -23117,3 +23117,119 @@ fn a_turn_the_rules_refuse_to_begin_leaves_every_message_answered() {
         0,
     );
 }
+
+/// Four characters built alike take the same level: the player's own on their card, a companion the Game Master
+/// levels, one on the recommended choices, and one whose player answers every choice and rolls a 3. `gain` is what
+/// the fixed value gives each of them, and the roll gives `rolled` on a die of `sides`.
+fn every_way_to_take_a_level_gives(
+    id: &str,
+    member: impl Fn(&str) -> (J, J),
+    given: &J,
+    gain: i64,
+    (sides, rolled): (i64, i64),
+) {
+    use sylvia_app::authority::advancement;
+    use sylvia_store::{AuthorityStore, StoreHandle};
+
+    let party = |rolls: J, steps: Vec<J>| {
+        let (mut participants, mut entities) = (Vec::new(), json!({}));
+        for name in ["hero", "ada", "wren", "odo"] {
+            let (mut participant, mut state) = member(name);
+            participant["data"]["party_role"] =
+                json!(if name == "hero" { "player_character" } else { "companion" });
+            state["advancement_target"] = json!(participant["data"]["level"].as_i64().unwrap() + 1);
+            participants.push(participant);
+            entities[name] = state;
+        }
+        json!({
+            "id": id, "description": "Every way to take a level gives the same Hit Points.", "covers": [],
+            "initial_state": [{"key": "entities", "value": entities}, {"key": "state", "value": rift_041_state()}],
+            "participants": participants, "rolls": rolls, "steps": steps
+        })
+    };
+    let had = member("hero").1["max_hp"].as_i64().unwrap();
+    let mut recommended = J::Null;
+    let waiting = play_then(party(json!([]), vec![]), |directory| {
+        let database = directory.join("campaign.sqlite3");
+        let (store, _thread) =
+            StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let plan = advancement::recommended_levels(&store, "scenario-campaign", "wren", json!({}));
+        recommended = runtime.block_on(plan).unwrap();
+    });
+    assert!(passed(&waiting), "{}", serde_json::to_string_pretty(&waiting).unwrap());
+    if recommended.is_null() {
+        return; // Played in another shard.
+    }
+    let level = &recommended["levels"][0];
+    let listed = |label: &str| {
+        let rows = level["gives"].as_array().unwrap();
+        rows.iter().find(|row| row["label"] == label).map(|row| row["value"].clone())
+    };
+    assert_eq!(listed("Maximum HP"), Some(json!(had + gain)), "{level}");
+    let has = |name: &str, gain: i64| {
+        ["max_hp", "hp"]
+            .map(|field| json!({"subject": "state", "path": [ENTITIES, name, field], "equals": had + gain}))
+    };
+    let press = |name: &str, picks: &J, gain: i64| {
+        let mut expect = vec![json!({"subject": "receipt", "path": ["status"], "equals": "committed"})];
+        expect.extend(has(name, gain));
+        json!({"kind": "player_action", "source": {"kind": "level_up"},
+               "selection": {"character": name, "picks": picks}, "expect": expect})
+    };
+    let mut rolling = given.clone();
+    rolling["hit_points"] = json!("roll");
+    let call =
+        tool("level_up_character", json!({"character": "ada", "character_state": "ada", "picks": given}));
+    let mut applied = vec![json!({"subject": "receipt", "path": ["status"], "equals": "committed"})];
+    applied.extend(has("ada", gain));
+    let steps = vec![
+        press("hero", given, gain),
+        json!({"kind": "gm_turn", "message": "Ada takes their next level.", "replies": [call], "expect": [
+            {"subject": "receipt", "path": ["choice", "choice_id"], "equals": "srd-level-up"}]}),
+        json!({"kind": "resolve_choice", "option": "apply", "expect": applied}),
+        press("wren", &level["picks"], gain),
+        press("odo", &rolling, rolled),
+    ];
+    let result = play_then(party(json!([{"sides": sides, "value": 3}]), steps), passes_startup_check);
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// Draconic Resilience gives 3 maximum Hit Points at Sorcerer level 3, however the level is taken: Constitution 13,
+/// 12 Hit Points at level 2, 20 at level 3.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn draconic_resilience_gives_its_hit_points_however_the_level_is_taken() {
+    let rules = character_rules();
+    let next = |member: &(J, J), mut given: J| {
+        let blank = rules.blank_character();
+        let mut character = Character { data: member.0["data"].clone(), state: member.1.clone(), ..blank };
+        character.state["advancement_target"] = json!(character.data["level"].as_i64().unwrap() + 1);
+        given["class"] = json!("sorcerer");
+        let level = rules.recommend(Stage::Advancement, &character, &given, &levels_to_20());
+        assert_eq!(level.card.missing, Vec::<String>::new());
+        level.card.picks
+    };
+    let sorcerer = |id: &str| {
+        let member = starter("sorcerer", id);
+        let second = next(&member, json!({}));
+        levelled_by(&rules, member, &[second])
+    };
+    let third = next(&sorcerer("hero"), json!({"subclass": "draconic_sorcery"}));
+    assert_eq!(sorcerer("hero").1["max_hp"], 12);
+    every_way_to_take_a_level_gives("level-draconic-resilience", sorcerer, &third, 8, (6, 7));
+}
+
+/// Dwarven Toughness gives 1 maximum Hit Point at every level, however the level is taken.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn dwarven_toughness_gives_its_hit_point_however_the_level_is_taken() {
+    let dwarf = |id: &str| {
+        starter_with("fighter", id, |sheet, state| {
+            sheet.insert("species".into(), json!("Dwarf"));
+            state.insert("max_hp".into(), json!(13));
+        })
+    };
+    let second = json!({"class": "fighter", "hit_points": "fixed"});
+    every_way_to_take_a_level_gives("level-dwarven-toughness", dwarf, &second, 9, (10, 6));
+}
