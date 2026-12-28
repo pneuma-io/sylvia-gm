@@ -396,6 +396,9 @@ tools:
   ruleset (for the rules Sylvia ships, to use Report a problem). A repaired version runs its step on that
   character again. Faults are a refusal, a value that couldn't be worked out, a sheet or a state field the
   rules don't allow, and a second run that changes something.
+- **Nobody is passed over in silence.** A character the campaign saves no state for is named under "Left as
+  it is" too. When this section can't be read at all, the update is refused, as nobody can tell whether it
+  has a step.
 - **Everything is saved together** with the new rules: an update that is cut off changes nobody.
 - **The player reads one line**, "The new rules also bring these characters up to date", with the names of
   those whose values moved, before and after taking the update. It says nothing about what moved, so put what the player will notice in the version's

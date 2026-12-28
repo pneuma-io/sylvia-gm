@@ -22,6 +22,7 @@ use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{ActionCommand, Participant, ParticipantFields, StateValue, WriterRole};
+use sylvia_domain::package_archive::admit_package_archive;
 use sylvia_domain::package_library::PackageCandidate;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 
@@ -198,7 +199,7 @@ fn entry(version: &str, corrections: &Json) -> Json {
 }
 
 /// One member of a new campaign: the character file they come from, their sheet's ropes and their
-/// state.
+/// state (null for none saved).
 struct Sailor {
     id: &'static str,
     file: String,
@@ -266,8 +267,9 @@ impl Voyage {
                 .unwrap()
             })
             .collect();
+        let with_state = party.iter().filter(|member| !member.state.is_null());
         let members: JsonMap =
-            party.iter().map(|member| (member.id.to_owned(), member.state.clone())).collect();
+            with_state.map(|member| (member.id.to_owned(), member.state.clone())).collect();
         let state = [
             StateValue::new(RULES, "crew", json!({})).unwrap(),
             StateValue::new(RULES, "entities", Json::Object(members)).unwrap(),
@@ -808,6 +810,53 @@ async fn a_character_the_step_cannot_settle_is_left_whole() {
     assert_eq!(voyage.preview(&repaired).await["saved_values"], json!({"updated": [COOK], "left": []}));
     voyage.update(&repaired).await;
     assert_eq!(voyage.member(COOK).await, (9, json!({"ropes": 1, "borrowed": false, "lent": 1})));
+    voyage.reopen().await;
+}
+
+/// A character the campaign saves no state for is named as left, never passed over.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_character_without_saved_state_is_named_as_left() {
+    let party = [
+        sailor(COOK, starter("cook"), 1, Json::Null),
+        sailor(MATE, starter("cook"), 1, json!({"ropes": 2, "borrowed": true})),
+    ];
+    let mut voyage = Voyage::sail("stateless", "stormy-crossing", &party).await;
+    let next = voyage.install_with("1.1.0", &json!([]), LENDS).await;
+    let shown = voyage.preview(&next).await;
+    let fault = "The campaign holds no saved state for this character.";
+    assert_eq!(shown["saved_values"], json!({"updated": [MATE], "left": [{"name": COOK, "fault": fault}]}));
+    voyage.update(&next).await;
+    voyage.reopen().await;
+}
+
+/// When the new version's rules for characters can't be read, nobody knows whether it has a step: the
+/// preview says so and the update can't be taken.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_update_whose_step_cannot_be_read_is_refused() {
+    let lending = json!({"ropes": 2, "borrowed": true});
+    let party = [sailor(COOK, starter("cook"), 1, lending.clone())];
+    let mut voyage = Voyage::sail("unreadable", "stormy-crossing", &party).await;
+    let broken = format!("{LENDS}    internal: true\n");
+    let (archive, install) = (crew("1.1.0", &json!([]), &broken), "crew-1.1.0");
+    // Published by a Sylvia that let it in: installing it today is refused.
+    let next = voyage
+        .store()
+        .call(move |store| {
+            install_package_archive(store, &archive, install).expect_err("its rules can't be read");
+            let admitted = admit_package_archive(&archive)?;
+            store.stage_package_archive(&admitted, install)?;
+            store.publish_package_archive(&admitted, install)
+        })
+        .await
+        .unwrap();
+    let shown = voyage.preview(&next).await;
+    let conflicts = shown["conflicts"].as_array().unwrap();
+    let path = format!("{RULES}.character_building");
+    assert!(conflicts.iter().any(|conflict| conflict["path"] == path.as_str()), "{conflicts:?}");
+    assert_eq!(shown["compatible"], false);
+    let refused = voyage.adopt(&next, &shown).await.unwrap_err();
+    assert!(refused.contains("rules_update_conflict"), "{refused}");
+    assert_eq!(voyage.member(COOK).await, (1, lending));
     voyage.reopen().await;
 }
 
