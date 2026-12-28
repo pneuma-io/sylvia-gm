@@ -109,8 +109,9 @@ fn names_no_wolf(directory: &Path, tool: &str) {
     }
 }
 
-/// Neri walks 10 ft from the wolf, which strikes or lets her go.
-fn neri_walks_off(strikes: bool) -> Vec<J> {
+/// Neri walks 10 ft from the wolf, which strikes or lets her go. She walks on unless she was `bitten`: its bite
+/// knocks her down, so the rest of her walk is off.
+fn neri_walks_off(strikes: bool, bitten: bool) -> Vec<J> {
     let prepare = json!({
         "reactor_state": "wolf-1", "actor_can_see_target": true, "target_can_see_actor": true,
         "take_reaction": strikes, "attack_modifier": 4, "damage_dice_count": 2, "damage_die_size": "4",
@@ -123,7 +124,7 @@ fn neri_walks_off(strikes: bool) -> Vec<J> {
     if strikes {
         replies.push(the_opportunity_attack_resolves());
     }
-    replies.extend([the_waiting_move(true), ends_the_fight()]);
+    replies.extend([the_waiting_move(!bitten), ends_the_fight()]);
     replies
 }
 
@@ -157,8 +158,8 @@ fn an_enemys_reaction_is_no_card_of_its_own() {
         "reaction-taken",
         herself,
         vec![at("wolf-1", 5.0, true)],
-        neri_walks_off(true),
-        vec![d20(15), json!({"sides": 4, "value": 1}), json!({"sides": 4, "value": 1})],
+        neri_walks_off(true, false),
+        vec![d20(1)],
         json!([vec![no_card(4), card(5, "title", json!("Opportunity Attack"))], walks_on(6)].concat()),
         |directory| is_private(directory, prepare, "Roll it with resolve_opportunity_attack"),
     );
@@ -166,7 +167,7 @@ fn an_enemys_reaction_is_no_card_of_its_own() {
         "reaction-let-go",
         herself,
         vec![at("wolf-1", 5.0, true)],
-        neri_walks_off(false),
+        neri_walks_off(false, false),
         vec![],
         json!([vec![no_card(4)], walks_on(5)].concat()),
         |directory| is_private(directory, prepare, "Do not tell the player that this creature could have"),
@@ -182,14 +183,14 @@ fn an_unseen_creatures_opportunity_attack_has_only_its_outcome_and_damage() {
         row("Outcome", json!("Hit"), true),
         row("Actor", json!(UNSEEN_ATTACKER), false),
         row("Target", json!("Neri Vale"), false),
-        row("Damage", json!(4), true)
+        row("Damage", json!(3), true)
     ]);
     meets(
         "reaction-unseen",
         herself,
         vec![at("wolf-1", 5.0, false)],
-        neri_walks_off(true),
-        vec![d20(15), json!({"sides": 4, "value": 1}), json!({"sides": 4, "value": 1})],
+        neri_walks_off(true, true),
+        vec![d20(15), json!({"sides": 6, "value": 1})],
         json!([no_card(4), card_summary(5, rows), card(5, "details", json!([]))]),
         |directory| {
             is_private(directory, "prepare_srd_coordinate_opportunity", "the player is shown nothing of it");
@@ -272,7 +273,7 @@ fn an_unseen_creatures_bite_has_only_its_outcome_and_damage() {
         ],
         bite,
         json!([
-            no_card(3),
+            committed(3),
             card_summary(
                 4,
                 json!([
