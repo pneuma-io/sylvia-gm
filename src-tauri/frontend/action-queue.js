@@ -17,6 +17,7 @@
     ACTION_QUEUE_PANEL_ID,
     existingPanelHost,
     gamePanels,
+    mapSpan,
     panelActionAvailable,
     panelActionSelection,
     panelIdentifierLabel,
@@ -408,6 +409,8 @@
     );
     const unit = mapSurface?.data?.map?.grid?.unit === 'ft' ? ' ft' : '';
     // A step names its actor by map id or by the actor the body stands for; either finds the token.
+    const bodyOf = (/** @type {string} */ actor) =>
+      (mapSurface?.data?.entities || []).find((/** @type {JsonRecord} */ entity) => bodyNames(entity).includes(actor));
     /** @type {Map<string, number[]>} */
     const places = new Map(
       (mapSurface?.data?.entities || [])
@@ -415,9 +418,7 @@
         .flatMap((/** @type {JsonRecord} */ entity) => bodyNames(entity).map((key) => [key, entity.position])),
     );
     const spellName = (/** @type {string} */ actor, /** @type {string} */ spell) =>
-      (mapSurface?.data?.entities || [])
-        .find((/** @type {JsonRecord} */ entity) => bodyNames(entity).includes(actor))
-        ?.castable_spells?.find((/** @type {JsonRecord} */ choice) => choice.spell === spell)?.label ||
+      bodyOf(actor)?.castable_spells?.find((/** @type {JsonRecord} */ choice) => choice.spell === spell)?.label ||
       spell.replace(/[_-]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
     /** @type {Map<string, { title: string, reach: string }>} */
     const words = new Map();
@@ -427,11 +428,9 @@
       const actor = selection.actor || step.actor;
       const point = Array.isArray(selection.aim_point) ? selection.aim_point : null;
       const from = places.get(actor);
-      const span =
-        step.status !== 'committed' && point && from
-          ? `${Math.round(Math.hypot(point[0] - from[0], point[1] - from[1]))}${unit}`
-          : '';
       const moving = /^move(?:-|$)/.test(step.source?.action_id || '');
+      const span =
+        step.status !== 'committed' && point && from ? `${mapSpan(bodyOf(actor), from, point, moving)}${unit}` : '';
       if (moving && point && step.status !== 'committed') places.set(actor, point);
       words.set(step.step_id, {
         title:

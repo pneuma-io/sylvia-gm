@@ -1,15 +1,15 @@
 {
-  "purpose": "Port difference rows 112 and 263, and `docs/rust-port/differences/a-crowd-is-walked-through.md`. Row 112: SRD Lite's refusal of a willing move that ends in another creature's occupied space names the input that chose it (\"Check input 'destination'.\"). Row 263: a control its tool's own fixed pre-condition words turn off gives those words instead of the general ones. The third: a move whose way round is longer than the movement left is refused in plain words. The fourth, `docs/rust-port/differences/one-distance-on-the-map.md`: a move that costs at most half a foot more than the movement left is allowed. Each record here replaces 0.4.1's recorded one for its identity, on every platform.",
+  "purpose": "Port difference rows 112 and 263, and `docs/rust-port/differences/a-crowd-is-walked-through.md` and `jump-on-the-map.md`. Row 112, now in `jump-on-the-map.md`'s words: SRD Lite's refusal of a move that ends in another creature's space names nobody. Row 263: a control its tool's own fixed pre-condition words turn off gives those words instead of the general ones. The third: a move whose way round is longer than the movement left is refused in plain words. The fourth, `docs/rust-port/differences/one-distance-on-the-map.md`: a move that costs at most half a foot more than the movement left is allowed. The fifth, `docs/rust-port/differences/a-way-out-of-a-solid.md`: a move that something the player's map doesn't show stops says there is no way, and a place past the edge of the map says so. Each record here replaces 0.4.1's recorded one for its identity, on every platform.",
   "rows": [
     112,
     263
   ],
   "records": {
     "33e9e4337165ba82cda3f7e3bd3a875a1ef8ee54dd933570f1107f92a5bcbb53": {
-      "reason": "A willing move cannot end in another creature's occupied space. Check input 'destination'."
+      "reason": "A move can't end there. Choose another spot."
     },
     "c84056898bcc748d4a38c7aba939105bcb5e22f63d77f17f6eaba1494ac8a751": {
-      "reason": "A willing move cannot end in another creature's occupied space. Check input 'destination'."
+      "reason": "A move can't end there. Choose another spot."
     },
     "2b11cd5eee0cb8133d119603ddfa4329c2b49700b83db245fcf1ece985050153": {
       "reason": "The caster does not have this spell prepared or listed in its stat block."
@@ -129,6 +129,18 @@
     },
     "ec7485aee3a3b668c3ad6a863671c9f54e88e2b8dc7bc30a985268468aa60d48": {
       "reason": null
+    },
+    "44365b6ba8adc2de0f2ad7e1aec7d6d4c7442cf7891107ebfe43003b22052243": {
+      "reason": "The rules can't find a way there. Choose a nearer spot."
+    },
+    "cce71ef928af56c3c699bbb426f65f1d7a187d87ec91c2c29a8559133804b469": {
+      "reason": "That would be past the edge of the map. Choose a nearer spot."
+    },
+    "eb17f7a5ca026afe5867df85e30e2cd9c4adc9f1be232bf33e0cc8e7a948a8a2": {
+      "reason": "The rules can't find a way there. Choose a nearer spot."
+    },
+    "f02add0faf920db7c83aba10f3d7f2992705919d4875d1b8440a65eb9641166b": {
+      "reason": "The rules can't find a way there. Choose a nearer spot."
     }
   }
 }
