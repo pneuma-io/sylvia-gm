@@ -25,6 +25,16 @@ pub struct StateSchema {
     pub required: bool,
     /// `"public"` (the default) or `"engine"`.
     pub visibility: String,
+    /// A made-up state of this shape for the checks to play; no campaign holds it.
+    pub example: Option<Json>,
+}
+
+impl StateSchema {
+    /// Whether a saved campaign meets the same declaration in both: all of it but the example.
+    pub fn same_contract(&self, other: &Self) -> bool {
+        let without = |schema: &Self| Self { example: None, ..schema.clone() };
+        without(self) == without(other)
+    }
 }
 
 /// Whether `part` is a binding: `\$[a-zA-Z_][a-zA-Z0-9_]{0,63}`, whole.
@@ -60,7 +70,7 @@ fn path(value: &Json) -> DomainResult<Vec<String>> {
 }
 
 const SCHEMA_FIELDS: &[&str] =
-    &["key", "schema", "references", "required", "visibility", "starting_level", "maximum_level"];
+    &["key", "schema", "references", "required", "visibility", "example", "starting_level", "maximum_level"];
 
 /// Where a Ruleset keeps the levels a campaign runs between: one of its declared starting-state keys,
 /// and the paths to the two numbers inside that key's value. The highest may be left out.
@@ -173,6 +183,7 @@ pub fn parse_state_schemas(value: &Json) -> DomainResult<Vec<StateSchema>> {
             references: parsed,
             required,
             visibility,
+            example: fields.get("example").map(owned_payload).transpose()?.map(Json::from),
         });
     }
     let mut keys: Vec<&str> = declarations.iter().map(|item| item.key.as_str()).collect();

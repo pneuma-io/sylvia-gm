@@ -1,0 +1,2 @@
+# One scenario pays purses named by their amount, one by one.
+ruleset-names crates/sylvia-owner +1

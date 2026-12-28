@@ -88,23 +88,26 @@ impl CampaignReads {
         .await
     }
 
-    /// Only the display may reuse offers. A submitted choice always goes through a fresh read.
+    /// Only the display may reuse offers. Taking a level always goes through a fresh read.
     pub async fn level_up_offers(
         &self,
         campaign_id: &str,
     ) -> Result<advancement::LevelUpOffers, super::actions::ActionError> {
-        Ok(self
+        let (offers, faults) = self
             .read(campaign_id, |store, id, last| {
+                let mut faults = super::level_trial::Faults::new();
                 if let Some(offers) = &last.offers {
-                    return Ok(offers.clone());
+                    return Ok((offers.clone(), faults));
                 }
-                let (offers, complete) = advancement::offers_on(store, id)?;
+                let (offers, complete) = advancement::offers_on(store, id, &mut faults)?;
                 if complete {
                     last.offers = Some(offers.clone());
                 }
-                Ok(offers)
+                Ok((offers, faults))
             })
-            .await?)
+            .await?;
+        advancement::keep_faults(&self.store, faults);
+        Ok(offers)
     }
 }
 

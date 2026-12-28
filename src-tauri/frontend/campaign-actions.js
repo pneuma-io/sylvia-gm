@@ -153,7 +153,7 @@
       if (!state.bridge.start_dm_session || waiting || tooSmall) return;
       activity = beginCampaignOpening(start);
       selectedStatus(activity, 'Campaign ready. Game Master is opening the adventure.');
-      const opening = runCampaignOpening(activity, start, null, 'Opening interrupted');
+      const opening = runCampaignOpening(activity, start, 'Opening interrupted');
       openingSettles = true;
       await opening;
       if (selectedActivityMatches(activity)) await refreshSelectedCampaign();
@@ -455,7 +455,7 @@
   /**
    * @typedef {{ sentence: string, window?: number, needed?: number, unread?: boolean }} SmallWindow
    * @typedef {{ campaignId: string, sessionId: string, turnId: string, attemptId: string,
-   *   smallWindow?: SmallWindow, levelUpChoice?: JsonRecord | null }} PendingStart
+   *   smallWindow?: SmallWindow }} PendingStart
    */
   const PENDING_STARTS_KEY = 'sylvia.pendingCampaignStarts.v1';
   /** @returns {Record<string, PendingStart>} */
@@ -482,18 +482,24 @@
     return start && start.campaignId && start.turnId && start.attemptId ? start : null;
   }
   /**
-   * The level-up offer this start waits for, saving the start, or null: the rules offer a level for
-   * a player character now, as at a Plan's starting level. The card then shows in the empty story.
-   * @param {PendingStart} start @returns {Promise<JsonRecord | null>}
+   * The offers a start waits for: every starting level the party can take now, a companion's as much
+   * as the player's own. One the rules can't give now holds nothing up; its card says why.
+   * @param {unknown} offers @returns {JsonRecord[]}
+   */
+  function startingOffers(offers) {
+    return Array.isArray(offers) ? offers.filter((offer) => offer?.holds_start === true) : [];
+  }
+  /**
+   * The level-up offers this start waits for, saving the start, or null: the rules offer the party
+   * levels now, as at a Plan's starting level. Their cards then show in the empty story.
+   * @param {PendingStart} start @returns {Promise<JsonRecord[] | null>}
    */
   async function startWaitsForLevelUp(start) {
     if (!state.bridge.session_history_page) return null;
     let offers;
     try {
       const page = await state.bridge.session_history_page(start.sessionId, null, 1);
-      offers = (Array.isArray(page?.level_up_offers) ? page.level_up_offers : []).filter(
-        (/** @type {JsonRecord} */ offer) => offer && typeof offer.character === 'string' && !offer.blocked,
-      );
+      offers = startingOffers(page?.level_up_offers);
     } catch {
       return null;
     }
@@ -501,9 +507,20 @@
     savePendingCampaignStarts({ ...pendingCampaignStarts(), [start.sessionId]: start });
     if (state.activeSessionId === start.sessionId) {
       await refreshSelectedCampaign();
-      setInlineStatus(startingLevelStatus(offers[0]));
+      setInlineStatus(startingLevelStatus(offers));
     }
-    return offers[0];
+    return offers;
+  }
+  /** What the waiting start asks of the player. @param {JsonRecord[]} offers */
+  function startingLevelStatus(offers) {
+    const [{ name, next_level: level }] = offers;
+    return offers.length === 1
+      ? `${name} starts this adventure at a higher level. Choose what level ${level} gives on the card in the story.`
+      : `${namesOf(offers)} start this adventure at a higher level. Choose what their levels give on the cards in the story.`;
+  }
+  /** @param {JsonRecord[]} offers @returns {string} */
+  function namesOf(offers) {
+    return new Intl.ListFormat('en', { type: 'conjunction' }).format(offers.map((offer) => String(offer.name)));
   }
   /** What the card says when the model's window can't be read. @type {SmallWindow} */
   const UNREAD_WINDOW = {
@@ -531,18 +548,14 @@
     }
   }
   /**
-   * Save the start to wait on the card when its opening is too large for the model, with the
-   * level-up choices it will send. A size nobody knows holds nothing back that the player has just
-   * asked for.
-   * @param {PendingStart} start @param {JsonRecord | null} [levelUpChoice] @returns {Promise<SmallWindow | null>}
+   * Save the start to wait on the card when its opening is too large for the model. A size nobody
+   * knows holds nothing back that the player has just asked for.
+   * @param {PendingStart} start @returns {Promise<SmallWindow | null>}
    */
-  async function startWaitsForWindow(start, levelUpChoice = null) {
+  async function startWaitsForWindow(start) {
     const smallWindow = await openingTooLarge(start);
     if (!smallWindow || smallWindow.unread) return null;
-    savePendingCampaignStarts({
-      ...pendingCampaignStarts(),
-      [start.sessionId]: { ...start, smallWindow, levelUpChoice },
-    });
+    savePendingCampaignStarts({ ...pendingCampaignStarts(), [start.sessionId]: { ...start, smallWindow } });
     if (state.activeSessionId === start.sessionId) {
       noteJustMeasured(start.sessionId);
       await refreshSelectedCampaign();
@@ -637,7 +650,7 @@
         return;
       }
       if (!smallWindow) {
-        void startPendingCampaign(start.sessionId, waiting.levelUpChoice || null, { anyway: true });
+        void startPendingCampaign(start.sessionId, { anyway: true });
         return;
       }
       if (smallWindow.sentence === waiting.smallWindow.sentence) return;
@@ -656,13 +669,18 @@
       openingDependsOn(state.displayHistory?.context) !== measuredFor
     );
   }
-  /** What the waiting start asks of the player, in the Ruleset's words when it gives them. @param {JsonRecord} offer */
-  function startingLevelStatus(offer) {
-    const name = String(offer.name || 'Your character');
-    const words = typeof offer.labels?.starting_level_status === 'string' ? offer.labels.starting_level_status : '';
-    return words
-      ? words.replace(/\{name\}/g, name).replace(/\{level\}/g, String(offer.next_level))
-      : `${name} starts this adventure at level ${offer.next_level}. Choose what they gain, then start the adventure.`;
+  /**
+   * What the waiting start still needs, naming whose levels are left, for the message box.
+   * @param {string | null} sessionId @returns {string} '' when no start waits
+   */
+  function startingLevelsLeft(sessionId) {
+    if (!pendingCampaignStart(sessionId)) return '';
+    const left = startingOffers(state.displayHistory?.context?.level_up_offers);
+    if (!left.length) return 'Choose the starting level on the card in the story. The adventure starts after that.';
+    const [has, cards] = left.length === 1 ? ['has', 'card'] : ['have', 'cards'];
+    const one = left.length === 1 && !(Number(left[0].earned_level) > Number(left[0].next_level));
+    const levels = one ? 'a starting level' : 'starting levels';
+    return `${namesOf(left)} still ${has} ${levels} to take on the ${cards} in the story. The adventure starts after that.`;
   }
   /** @param {string} sessionId */
   function dropPendingCampaignStart(sessionId) {
@@ -673,11 +691,10 @@
     }
   }
   /**
-   * A waiting start the saved story has moved past, settled as the story draws, so the card's
-   * button never waits on a start that can't run: a chat with its start event or any story message
-   * saved has started, and the record goes; with no open level-up offer left the record goes and
-   * the opening runs without choices. The owner's bookkeeping evidence, such as a failed attempt's
-   * end, starts nothing.
+   * A waiting start, settled as the story draws. A chat with its start event or any story message
+   * saved has started, and the record goes. With no level left to choose the record goes and the
+   * opening runs. The owner's bookkeeping evidence, such as a failed attempt's end, and the result
+   * of a level taken on the card start nothing.
    * @param {string | null} sessionId @param {JsonRecord[]} messages
    * @param {JsonRecord | null | undefined} context the history page's context, when it loaded
    */
@@ -685,7 +702,9 @@
     const start = pendingCampaignStart(sessionId);
     if (!start) return;
     const started = messages.some(
-      (message) => message?.kind !== 'evidence' || message.content?.kind === 'campaign_start',
+      (message) =>
+        message?.content?.kind === 'campaign_start' ||
+        (message?.kind !== 'evidence' && !['tool_call', 'tool_result'].includes(message?.content?.event_type)),
     );
     if (started) {
       dropPendingCampaignStart(start.sessionId);
@@ -698,8 +717,8 @@
     }
     const offers = context?.level_up_offers;
     if (!Array.isArray(offers)) return;
-    if (offers.some((offer) => offer && typeof offer.character === 'string' && !offer.blocked)) return;
-    void startPendingCampaign(start.sessionId, null);
+    if (startingOffers(offers).length) return;
+    void startPendingCampaign(start.sessionId);
   }
   /**
    * The campaign's open turn now. Stop Session and Resume open a new turn while a start waits, and
@@ -731,15 +750,13 @@
     return activity;
   }
   /**
-   * The Game Master's opening, with the level-up card's choices when there are any.
-   * @param {JsonRecord} activity @param {PendingStart} start @param {JsonRecord | null} [levelUpChoice]
+   * The Game Master's opening.
+   * @param {JsonRecord} activity @param {PendingStart} start
    * @param {string} [interrupted] the activity's words when the opening fails
    */
-  async function runCampaignOpening(activity, start, levelUpChoice = null, interrupted = 'Generation was interrupted') {
+  async function runCampaignOpening(activity, start, interrupted = 'Generation was interrupted') {
     try {
-      const opening = levelUpChoice
-        ? state.bridge.start_dm_session(start.campaignId, start.sessionId, start.turnId, levelUpChoice)
-        : state.bridge.start_dm_session(start.campaignId, start.sessionId, start.turnId);
+      const opening = state.bridge.start_dm_session(start.campaignId, start.sessionId, start.turnId);
       startStreamHeartbeat(activity, true);
       const opened = await opening;
       if (opened?.interruption) throw new Error('The opening response was interrupted.');
@@ -754,22 +771,16 @@
       refreshActivityControls(activity);
     }
   }
-  /** A refused card leaves the opening as it was; the card waits in the story with the reason. @param {JsonRecord | null} opened */
-  function reportRefusedStartingLevel(opened) {
-    const reason = typeof opened?.level_up_choice_refused === 'string' ? opened.level_up_choice_refused : '';
-    if (reason) setInlineStatus(`${reason.replace(/\.$/, '')}. Choose again on the level-up card in the story.`);
-  }
   /**
-   * The level-up card's button before the opening: start the adventure with its choices, on the
-   * campaign's open turn. A start that fails with choices waits again, so the card can send them
-   * once more; one that has saved its start event is the story's from then on.
-   * An opening too large for the model waits on its card first, unless the player starts it anyway.
-   * @param {string} sessionId @param {JsonRecord | null} levelUpChoice @param {{ anyway?: boolean }} [options]
+   * Start the adventure that waited for its starting levels, on the campaign's open turn. From here
+   * its start event is the story's: one that fails is retried there. An opening too large for the
+   * model waits on its card first, unless the player starts it anyway.
+   * @param {string} sessionId @param {{ anyway?: boolean }} [options]
    */
-  async function startPendingCampaign(sessionId, levelUpChoice, { anyway = false } = {}) {
+  async function startPendingCampaign(sessionId, { anyway = false } = {}) {
     const saved = pendingCampaignStart(sessionId);
     if (!saved || !state.bridge.start_dm_session) return;
-    if (!anyway && (await startWaitsForWindow(saved, levelUpChoice))) return;
+    if (!anyway && (await startWaitsForWindow(saved))) return;
     if (!pendingCampaignStart(sessionId)) return;
     // The card was read from its top; the story is followed from here on.
     if (saved.smallWindow && state.activeSessionId === sessionId) followStoryLatest();
@@ -782,13 +793,10 @@
       attemptId: saved.attemptId,
     };
     try {
-      const opened = await runCampaignOpening(activity, start, levelUpChoice);
-      if (selectedActivityMatches(activity)) {
-        await refreshSelectedCampaign();
-        reportRefusedStartingLevel(opened);
-      } else await refreshCampaignIndex();
+      await runCampaignOpening(activity, start);
+      if (selectedActivityMatches(activity)) await refreshSelectedCampaign();
+      else await refreshCampaignIndex();
     } catch (e) {
-      if (levelUpChoice) savePendingCampaignStarts({ ...pendingCampaignStarts(), [start.sessionId]: start });
       if (selectedActivityMatches(activity)) {
         try {
           await refreshSelectedCampaign();
@@ -838,14 +846,8 @@
       return 'Choose a model for this chat before sending.';
     if (campaignDisplayPending()) return dm ? 'Loading the campaign…' : 'Loading the chat…';
     if (dm && waitingSmallWindow(state.activeSessionId)) return 'Choose another model, or start anyway on the card.';
-    if (dm && pendingCampaignStart(state.activeSessionId)) {
-      // The Ruleset's words for its level-up card, when it gives them.
-      const offers = state.displayHistory?.context?.level_up_offers;
-      const prompt = (Array.isArray(offers) ? offers : [])
-        .map((offer) => offer?.labels?.starting_level_prompt)
-        .find((text) => typeof text === 'string' && text);
-      return prompt || 'Choose the starting level on the card, then start the adventure.';
-    }
+    const levelsLeft = dm ? startingLevelsLeft(state.activeSessionId) : '';
+    if (levelsLeft) return levelsLeft;
     return 'Sending is unavailable right now.';
   }
   // Keep input admission derived from the authoritative session and turn lifecycle.

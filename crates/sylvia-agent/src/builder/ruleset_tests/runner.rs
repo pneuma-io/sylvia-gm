@@ -40,6 +40,7 @@ use sylvia_app::authority::player_projection::player_projection;
 use sylvia_app::authority::sequence_owner::AuthoritySequences;
 use sylvia_app::authority::{content_reads, direct_actions, player_reads, snapshots, turn_reads, turns};
 use sylvia_app::bundled_packages::BundledPackages;
+use sylvia_app::character_building::Stage;
 use sylvia_app::knowledge_search;
 use sylvia_app::package_mechanic::VALUE_NOT_WORKED_OUT;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
@@ -786,9 +787,6 @@ async fn play_turn(
     request.automatic_response = automatic;
     // `ooc` (Sylvia's own scenarios): what the player writes out of character beside the message.
     request.ooc_text = step.get("ooc").and_then(Json::as_str).map(str::to_owned);
-    // `level_up_choice` (Sylvia's own scenarios): the player sends the story's level-up card, whose
-    // choices the owner writes as the player's OOC request.
-    request.level_up_choice = step.get("level_up_choice").and_then(Json::as_object).cloned();
     // `redirect` (Sylvia's own scenarios): the player's message continues the game from the latest
     // interrupted turn instead of retrying it; with `discard`, as "Discard and send" leaves a failed
     // turn (what it saved stays saved).
@@ -824,23 +822,6 @@ async fn play_turn(
         return Ok(());
     }
     let outcome = context.session_loop.run(request, observed).await;
-    // `refused` (Sylvia's own scenarios): the owner refuses the player's input before the turn
-    // starts (a level-up card it can't send). The receipt is `{refused: <message>}`.
-    if flag(step, "refused") {
-        let mut receipt = JsonMap::new();
-        match outcome {
-            Err(SessionFailure::Turn(TurnFailure::Coded(error))) => {
-                receipt.insert("refused".into(), error.message.into());
-            }
-            Err(failure) => return Err(failure.into()),
-            Ok(_) => {
-                return Err(ScenarioError::Script("The turn ran; the script expected a refusal.".into()))
-            }
-        }
-        played.tool_results = Vec::new();
-        played.receipt = Some(receipt);
-        return Ok(());
-    }
     // `fails` (Sylvia's own scenarios): the script's `fail` or `refuse` reply ends the turn
     // interrupted. The receipt is `{retry_offered}`, with what the window says (`said`) when the model
     // service ended it.
@@ -1005,14 +986,46 @@ async fn play_action(
             request.confirmation = answer.get("confirmation").and_then(Json::as_str).map(str::to_owned);
         }
     }
-    let answer = direct_actions::player_action(store, OWNER_ID, &request).await?;
+    let answer = direct_actions::player_action(store, OWNER_ID, &request).await;
+    // `refused` (Sylvia's own scenarios): the action is refused, and the receipt says why.
+    if flag(step, "refused") {
+        let Err(error) = answer else {
+            return Err(ScenarioError::Script("The action ran; the script expected a refusal.".into()));
+        };
+        played.receipt = Some(JsonMap::from_iter([("refused".into(), error.into_coded().message.into())]));
+        return Ok(());
+    }
+    let answer = answer?;
     played.receipt = Some(plain::player_action(&answer));
+    Ok(())
+}
+
+/// One `level_up_card` step (Sylvia's own scenarios): the player opens the level-up card of
+/// `character` and answers it with `picks`; with `between_levels: true`, the card of the choices open to
+/// them outside a level. The receipt is the card as the page then shows it.
+async fn read_level_up_card(
+    store: &StoreHandle,
+    step: &JsonMap,
+    played: &mut Played,
+) -> Result<(), ScenarioError> {
+    played.tool_results = Vec::new();
+    let character = required(step, "character")?.as_str().unwrap_or_default();
+    let picks = step.get("picks").cloned().unwrap_or_else(|| Json::Object(JsonMap::new()));
+    let stage = match step.get("between_levels") {
+        Some(Json::Bool(true)) => Stage::BetweenLevels,
+        _ => Stage::Advancement,
+    };
+    let card =
+        sylvia_app::authority::advancement::character_offer(store, CAMPAIGN_ID, character, stage, picks)
+            .await?;
+    played.receipt = Some(card);
     Ok(())
 }
 
 /// One `resolve_choice` step (Sylvia's own scenarios): the player answers the campaign's pending
 /// mechanics choice with its `option`, at the revision the question was asked at, as the story's
-/// choice card does. The receipt is the action's.
+/// choice card does. The receipt is the action's, or `{refused: <message>}` on a step marked
+/// `refused`: the answer the owner turns down, with the reason the card shows.
 async fn play_choice(
     store: &StoreHandle,
     index: usize,
@@ -1035,8 +1048,19 @@ async fn play_choice(
         session_id: Some(SESSION_ID.into()),
         choice_sequence: i64::try_from(pending.prior_answers.len()).unwrap_or(i64::MAX),
     };
-    let execution =
-        sylvia_app::authority::actions::resolve_mechanics_choice(store, OWNER_ID, &command).await?;
+    let answered = sylvia_app::authority::actions::resolve_mechanics_choice(store, OWNER_ID, &command).await;
+    let execution = match answered {
+        Err(error) if flag(step, "refused") => {
+            let mut receipt = JsonMap::new();
+            receipt.insert("refused".into(), error.into_coded().message.into());
+            played.receipt = Some(receipt);
+            return Ok(());
+        }
+        Ok(_) if flag(step, "refused") => {
+            return Err(ScenarioError::Script("The answer was taken; the script expected a refusal.".into()))
+        }
+        answered => answered?,
+    };
     played.receipt = Some(plain::execution(&execution));
     Ok(())
 }
@@ -1142,7 +1166,9 @@ async fn play_rules_update(
         return Err(ScenarioError::raised("RulesUpdateUnavailable"));
     };
     played.updates += 1;
-    if store.session_context(SESSION_ID).await?.session.fields().status == SessionStatus::Active {
+    // While a choice waits for its answer the app won't stop the session, so the update is read beside it.
+    let waiting = store.call(|store| store.mechanics_choice_is_pending(CAMPAIGN_ID)).await?;
+    if !waiting && store.session_context(SESSION_ID).await?.session.fields().status == SessionStatus::Active {
         stop_session(context, false).await?;
     }
     let options = campaign_rules_update_options(store, bundled, CAMPAIGN_ID).await?;
@@ -1227,6 +1253,7 @@ async fn play_step(
         Some("gm_turn") => play_turn(context, index, step, false, provider, played).await,
         Some("player_action_response") => play_turn(context, index, step, true, provider, played).await,
         Some("player_action") => play_action(store, index, step, played).await,
+        Some("level_up_card") => read_level_up_card(store, step, played).await,
         Some("action_sequence") => play_sequence(store, index, step, played).await,
         Some("saved_queue") => read_saved_queue(store, played).await,
         Some("rules_update") => play_rules_update(context, index, played).await,
@@ -1253,13 +1280,22 @@ async fn play_step(
     let expect = items(required(step, "expect")?)?;
     // `level_up_offers` (Sylvia's own scenarios): the story's level-up cards, read only when a
     // step expects them.
-    if expect.iter().any(|item| item.get("subject").and_then(Json::as_str) == Some("level_up_offers")) {
+    let expected =
+        |subject| expect.iter().any(|item| item.get("subject").and_then(Json::as_str) == Some(subject));
+    if expected("level_up_offers") {
         let offers = sylvia_app::authority::advancement::level_up_offers(store, CAMPAIGN_ID).await?;
         observations
             .insert("level_up_offers".into(), Json::Array(offers.into_iter().map(Json::Object).collect()));
     }
+    // `response_action` (Sylvia's own scenarios): the player's action Execute would have answered.
+    if expected("response_action") {
+        let panels =
+            sylvia_app::authority::campaign_panels::campaign_panels(store, CAMPAIGN_ID, None).await?;
+        let action = panels.get("response_action").cloned().unwrap_or(Json::Null);
+        observations.insert("response_action".into(), action);
+    }
     // `whats_next` (Sylvia's own scenarios): what the page tells the player they can do now.
-    if expect.iter().any(|item| item.get("subject").and_then(Json::as_str) == Some("whats_next")) {
+    if expected("whats_next") {
         let next = sylvia_app::authority::whats_next::whats_next(store, SESSION_ID, CAMPAIGN_ID).await?;
         observations.insert("whats_next".into(), next.map_or(Json::Null, Json::Object));
     }

@@ -2,9 +2,11 @@
 
 use super::bridge::StateBridge;
 use super::context::{ChoiceControl, Combat, ExecutionContext, Extras, NestedMode, ProcedureExecutor};
-use super::effects::{execute_effects, refresh_entity_snapshots};
+use super::effects::execute_effects;
 use super::error::ExecError;
 use super::failed_values;
+use super::feature_use;
+use super::snapshots::refresh_entity_snapshots;
 use super::spending::{self, BridgeCounts, Ledger, Plan};
 use super::template::resolve_wording;
 use crate::dice::Dice;
@@ -38,6 +40,9 @@ pub struct ToolResult {
     /// A refusing precondition's own words for the player (its `reason`), when it declares them:
     /// the first failed precondition's.
     pub player_reason: Option<String>,
+    /// What that precondition says answers it (its `opens`): the character's card of choices outside
+    /// a level.
+    pub player_opens: Option<String>,
 }
 
 impl Default for ToolResult {
@@ -57,6 +62,7 @@ impl Default for ToolResult {
             private_random_sampled: false,
             cost: Vec::new(),
             player_reason: None,
+            player_opens: None,
         }
     }
 }
@@ -219,6 +225,10 @@ pub trait ToolHost {
     /// The Ruleset's resources and the turn boundaries that refresh them; `None` when it
     /// declares no resources, so nothing is spent or refreshed.
     fn ledger(&self) -> Option<&Ledger> {
+        None
+    }
+    /// What the Ruleset's characters have and do at its moments; `None` when it declares none.
+    fn features(&self) -> Option<&super::moments::Features> {
         None
     }
 }
@@ -464,7 +474,7 @@ const NAMED_ENTITY_PARAMETERS: [&str; 8] =
     clippy::too_many_arguments,
     reason = "takes each input separately; not yet grouped into a parameter struct"
 )]
-fn build_context<'a>(
+pub(super) fn build_context<'a>(
     tool: &ExecTool,
     params: &Dict,
     bridge: Option<&'a mut (dyn StateBridge + 'static)>,
@@ -602,7 +612,7 @@ fn collect_narrative(ctx: &ExecutionContext<'_>) -> Dict {
 
 /// The narrative directives variable's items.
 fn collect_directives(ctx: &ExecutionContext<'_>) -> Result<Vec<Value>, ExecError> {
-    match ctx.vars.get("_narrative_directives") {
+    match ctx.vars.get(super::effects::NARRATIVE_DIRECTIVES) {
         None => Ok(Vec::new()),
         Some(Value::List(items) | Value::Tuple(items)) => Ok((**items).clone()),
         Some(Value::Str(text)) => Ok(text.chars().map(|c| Value::str(c.to_string())).collect()),
@@ -691,20 +701,29 @@ pub fn prepare_tool_context<'a>(
     }
     let mut ctx = build_context(tool, &merged, bridge, host, combat, budget, dice, choice, procedure, mode);
     inject_distance_vars(tool, &merged, &mut ctx);
+    // Who has a feature comes before anything the use of it needs.
+    if let Some(refused) = feature_use::check(tool_name, host.features(), &mut ctx)? {
+        let mut result = failure_with_context(&ctx, refused.error.clone(), "precondition")?;
+        result.failure_reasons = vec![refused.error];
+        result.player_reason = Some(refused.reason);
+        return Ok(Prepared::Result(Box::new(result)));
+    }
     let mut failures: Vec<String> = Vec::new();
     let mut player_reason: Option<String> = None;
+    let mut player_opens: Option<String> = None;
     let mut evaluation_error: Option<String> = None;
     let conditions = match &tool.pre_conditions {
         Value::List(items) | Value::Tuple(items) => (**items).clone(),
         _ => Vec::new(),
     };
     for condition in &conditions {
-        let (expression, template, reason) = match condition {
-            Value::Str(text) => (text.to_string(), "Pre-condition failed".to_owned(), None),
+        let (expression, template, reason, opens) = match condition {
+            Value::Str(text) => (text.to_string(), "Pre-condition failed".to_owned(), None, None),
             Value::Dict(map) => (
                 map.get("condition").map_or_else(String::new, Value::to_str),
                 map.get("error").map_or_else(|| "Pre-condition failed".to_owned(), Value::to_str),
                 map.get("reason").map(Value::to_str),
+                map.get("opens").map(Value::to_str),
             ),
             other => {
                 return Err(ExecError::Python {
@@ -722,6 +741,7 @@ pub fn prepare_tool_context<'a>(
                 let message = resolve_wording(&template, &ctx);
                 if failures.is_empty() {
                     player_reason = reason.map(|reason| resolve_wording(&reason, &ctx));
+                    player_opens = opens;
                 }
                 if !failures.contains(&message) && failures.len() < 64 {
                     failures.push(message);
@@ -734,7 +754,9 @@ pub fn prepare_tool_context<'a>(
             }
         }
     }
-    if !failures.is_empty() {
+    // A look isn't told no while another condition couldn't be worked out: the answer isn't known.
+    let unknown = budget.dry_run.get() && evaluation_error.is_some();
+    if !failures.is_empty() && !unknown {
         if evaluation_error.is_some() && failures.len() < 64 {
             failures.push(
                 "The Ruleset could not evaluate another precondition. If the declared inputs are complete, report a Ruleset defect."
@@ -745,6 +767,7 @@ pub fn prepare_tool_context<'a>(
         let mut result = failure_with_context(&ctx, first, "precondition")?;
         result.failure_reasons = failures;
         result.player_reason = player_reason;
+        result.player_opens = player_opens;
         return Ok(Prepared::Result(Box::new(result)));
     }
     if let Some(error) = evaluation_error {
@@ -806,10 +829,16 @@ fn settle(
     let Some(bridge) = ctx.state_bridge.as_deref_mut() else {
         return Ok(None);
     };
+    if ctx.budget.dry_run.get()
+        && (ledger.ends_fight(&tool.name) || ledger.turn_start.contains_key(&tool.name))
+    {
+        return Err(ExecError::effect("call", "This effect is unavailable inside a dry run"));
+    }
     let mut wrote = false;
     if ledger.ends_fight(&tool.name) {
         for entity in bridge.entity_ids() {
             wrote |= spending::refresh(bridge, &ledger.resources, None, &entity, &evaluate)?;
+            wrote |= feature_use::turns_stopped(bridge, &entity)?;
         }
         spending::set_turns_running(bridge, false);
     }
@@ -886,6 +915,9 @@ pub fn execute_tool(
             spending::charge(bridge, &charges)?;
         }
         refresh_entity_snapshots(&mut ctx)?;
+    }
+    if mode != NestedMode::Preflight && !budget.dry_run.get() {
+        feature_use::begin(tool_name, host.features(), &mut ctx)?;
     }
     let tool = host.tool(tool_name).expect("prepared tools exist");
     let effects = tool.effects.clone();

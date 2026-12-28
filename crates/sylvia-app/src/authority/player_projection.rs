@@ -7,7 +7,8 @@
 
 use super::actions::ActionError;
 use super::content_reads::CatalogTool;
-use super::direct_actions::{check_player_action, player_control_scope, Failure};
+use super::direct_actions::{check_player_action, player_control_scope};
+use super::failure::Failure;
 use super::narration_attempts::can_redirect_interruption;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::{Json, JsonMap};

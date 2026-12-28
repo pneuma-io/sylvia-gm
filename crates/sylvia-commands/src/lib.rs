@@ -83,6 +83,7 @@ player_commands! {
     ExecuteActionSequence = "execute_action_sequence",
     PlayerOptions = "player_options",
     PlayerActionAvailability = "player_action_availability",
+    CharacterOffer = "character_offer",
     ExecutePlayerAction = "execute_player_action",
     PreviewPlayerAction = "preview_player_action",
     ExecutePanelAction = "execute_panel_action",
@@ -120,6 +121,7 @@ pub async fn answer(context: &CommandHost, command: PlayerCommand, params: &Json
         C::PlayerActionAvailability => {
             actions::handle_player_action_availability(context, parse(params)?).await
         }
+        C::CharacterOffer => actions::handle_character_offer(context, parse(params)?).await,
         C::ExecutePlayerAction => actions::handle_execute_player_action(context, parse(params)?, false).await,
         C::PreviewPlayerAction => actions::handle_execute_player_action(context, parse(params)?, true).await,
         C::PreviewPanelAction => {

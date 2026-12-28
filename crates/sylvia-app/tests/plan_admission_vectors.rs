@@ -98,6 +98,51 @@ fn plan_spatial_and_network_admission_match_python() {
         if id == "srd-coordinate-map" {
             fields.shift_remove("castable_spells");
         }
+        // An item the record never named is newer than it. So is a name that says where the count goes,
+        // or is such a name with its number filled in. Every other name is as it was.
+        if let Some(original) = old["source"]["fields"].get("item_names") {
+            let names = fields["item_names"]["value"].as_object_mut().unwrap();
+            let patterns: Vec<(String, String)> = names
+                .values()
+                .filter_map(|name| name.as_str()?.split_once("{count}"))
+                .map(|(before, after)| (before.to_owned(), after.to_owned()))
+                .collect();
+            assert!(names.values().all(|name| name.as_str().is_some_and(|name| !name.trim().is_empty())));
+            names.retain(|item, _| original["value"].get(item).is_some());
+            let is_counted = |name: &str| {
+                patterns.iter().any(|(before, after)| {
+                    let count =
+                        name.strip_prefix(before.as_str()).and_then(|rest| rest.strip_suffix(after.as_str()));
+                    count.is_some_and(|count| {
+                        count == "{count}" || (!count.is_empty() && count.bytes().all(|b| b.is_ascii_digit()))
+                    })
+                })
+            };
+            let counted: Vec<String> = names
+                .iter()
+                .filter(|(_, name)| name.as_str().is_some_and(is_counted))
+                .map(|(item, _)| item.clone())
+                .collect();
+            for item in counted {
+                names[&item] = original["value"][&item].clone();
+            }
+        }
+        // The marks of a magic weapon, and a weapon's name in separate words, are newer than the record.
+        if old["source"]["fields"].get("equipment").is_some() {
+            let table = fields["equipment"]["value"].as_object_mut().unwrap();
+            let marks = table.shift_remove("weapon_marks").unwrap();
+            assert_eq!(marks, json!(["+1", "+2", "+3"]));
+            for weapon in table["weapons"].as_array_mut().unwrap() {
+                let weapon = weapon.as_object_mut().unwrap();
+                // A Lance can be held in both hands, which the record didn't let it.
+                if weapon["id"] == "lance" {
+                    assert_eq!(weapon.insert("versatile".into(), json!(false)), Some(json!(true)));
+                }
+                let Some(words) = weapon.shift_remove("words") else { continue };
+                let words = words.as_str().unwrap().split(' ').collect::<Vec<_>>();
+                assert!(words.len() > 1 && words.concat() == weapon["id"], "{words:?}");
+            }
+        }
         if let Some(original) = old["source"]["fields"].get("spell_categories") {
             let times = fields.shift_remove("spell_casting_times").unwrap();
             let summaries = fields.shift_remove("spell_summaries");

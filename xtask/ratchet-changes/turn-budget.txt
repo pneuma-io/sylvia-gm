@@ -1,0 +1,8 @@
+# Scenarios and tests of the action, Bonus Action, attacks and Haste action as costs name SRD Lite's own actions; #1209 lists the lines.
+ruleset-names crates/sylvia-app +7
+ruleset-names crates/sylvia-owner +30
+ruleset-names tests +4
+# The page draws these controls' hand-written costs until the page reads the rules' answer; then the data drops them.
+ruleset-check sylvia.srd-lite.bg3:control_cost_hint +30
+# Six refusals got the player's words.
+ruleset-check sylvia.srd-lite.bg3:precondition_reason_missing -6

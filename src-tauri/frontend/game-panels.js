@@ -45,6 +45,11 @@
     'renderObjectivesPanel',
     'renderPartyPanel',
   ]);
+  const { controlPicks, keepPick, pickRowsMarkup } = lateBound('SylviaControlPicks', [
+    'controlPicks',
+    'keepPick',
+    'pickRowsMarkup',
+  ]);
   const {
     captureTacticalPreviewHeights,
     castTemplate,
@@ -124,6 +129,7 @@
   const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
   const { respondToPlayerAction, submitInput } = lateBound('SylviaPlayLoop', ['respondToPlayerAction', 'submitInput']);
   const { applySidebarWidth } = lateBound('SylviaShell', ['applySidebarWidth']);
+  const { openChoicesCard } = lateBound('SylviaLevelUpCard', ['openChoicesCard']);
   // ---- End of imports ----
   /**
    * An element of the rendered panels: a section, details, select, input or button the markup below writes, with the
@@ -244,6 +250,7 @@
       'data-character-actor',
       'data-inventory-character',
       'data-tactical-cell',
+      'data-control-pick',
     ].find((name) => active.hasAttribute(name));
     if (attribute)
       return {
@@ -1041,8 +1048,9 @@
     );
     if (!found) return { granted: own || !(actionBindsActor(action) || messageAction(action)) ? false : null };
     if (options.revision === state.panelProjection.revision && options.queue_asked === queueAsked()) return found;
-    const { granted, asks_gm, cost_declared } = found;
-    return { granted, asks_gm, cost_declared, available: false, reason: 'Checking whether this action is available…' };
+    const { granted, asks_gm, cost_declared, choices } = found;
+    const reason = 'Checking whether this action is available…';
+    return { granted, asks_gm, cost_declared, choices, available: false, reason };
   }
   // The character a control's answer is read for: the map's or network's acting creature, or the
   // panel's character.
@@ -1326,6 +1334,9 @@
       const needed = mapSelectionNeeded(surface, action);
       if (needed) return needed;
     }
+    const selection = panelSelection(surface, action, partyActorId, pieceId);
+    const unpicked = controlPicks(surface, action, partyActorId, selection)?.reason;
+    if (unpicked) return unpicked;
     if (action.checks_required) {
       const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId));
       const queueing = sequenceModeActive() && surface.renderer !== 'piece_table';
@@ -1510,6 +1521,16 @@
     return !panelActionBlockedReason(surface, action, partyActorId, pieceId);
   }
   /**
+   * Whether `reason` waits for choices on the character's own card, which this window's story can show.
+   * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null | undefined} actorId
+   * @param {string | null | undefined} pieceId @param {string} reason
+   */
+  function waitsForChoices(surface, action, actorId, pieceId, reason) {
+    if (!reason || !actorId || window.__sylviaPanelContext) return false;
+    const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId, pieceId));
+    return check?.opens === 'between_levels' && reason === panelPlayerReason(check.reason);
+  }
+  /**
    * What an equipment button says when the change it makes takes more than what the turn gives for
    * free, or ''. What it takes is the rules' own answer for this exact change; the words are the policy's.
    * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} [partyActorId]
@@ -1523,14 +1544,17 @@
     const paid = taken.some((/** @type {JsonRecord} */ price) => price.resource !== free && price.amount > 0);
     return paid ? String(note) : '';
   }
-  // A panel action button's state: disabled with its reason, or nothing.
+  // A panel action button's state: off with its reason, or nothing. One off for want of a choice can
+  // be pressed: it opens the card.
   /**
    * @param {JsonRecord} surface @param {JsonRecord} action
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelActionState(surface, action, partyActorId = null, pieceId = null) {
     const reason = panelActionBlockedReason(surface, action, partyActorId, pieceId);
-    return reason ? `disabled title="${escapeHtml(reason)}" aria-description="${escapeHtml(reason)}"` : '';
+    if (!reason) return '';
+    const off = waitsForChoices(surface, action, partyActorId, pieceId, reason) ? 'data-opens-choices' : 'disabled';
+    return `${off} title="${escapeHtml(reason)}" aria-description="${escapeHtml(reason)}"`;
   }
   function panelIntentPending() {
     return (
@@ -1598,6 +1622,17 @@
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelActionSelection(surface, action, partyActorId = null, pieceId = null) {
+    const selection = panelSelection(surface, action, partyActorId, pieceId);
+    if (!selection && Object.keys(action.bindings || {}).length) return selection;
+    const picked = controlPicks(surface, action, partyActorId, selection);
+    return picked ? { ...selection, choices: picked.values } : selection;
+  }
+  // What the panel itself gives a control: its character, and what is selected on it.
+  /**
+   * @param {JsonRecord} surface @param {JsonRecord} action
+   * @param {string | null} [partyActorId] @param {string | null} [pieceId]
+   */
+  function panelSelection(surface, action, partyActorId = null, pieceId = null) {
     if (surface.renderer === 'piece_table') return window.SylviaPieceTable.selection(surface.data, action, pieceId);
     if (['party', 'unit_list'].includes(surface.renderer) && partyActorId) return { actor: partyActorId };
     if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) return tacticalActionSelection(surface, action);
@@ -1825,6 +1860,70 @@
     }
     why.textContent = reason;
   }
+  // Turns a control's button off with its reason, or on. One that `opens` the character's card of
+  // choices can still be pressed. A feature button says why in words on the button itself; true when
+  // this one did.
+  /** @param {PanelElement} button @param {string} reason @param {boolean} opens */
+  function showActionReason(button, reason, opens) {
+    /** @type {any} */ (button).disabled = Boolean(reason) && !opens;
+    if (opens) button.dataset.opensChoices = '';
+    else delete button.dataset.opensChoices;
+    button.title = reason;
+    button.setAttribute('aria-description', reason);
+    const why = button.querySelector?.('[data-action-why]');
+    if (!why) return false;
+    why.textContent = reason || why.dataset.actionWhy || '';
+    button.classList.toggle('is-off', Boolean(reason));
+    return true;
+  }
+  // How long typing in a pick rests before the owner is asked about it.
+  const TYPING_PAUSE_MS = 300;
+
+  /**
+   * Puts what each control asks the player to pick beside its button, wherever a panel draws it.
+   * @param {JsonRecord | null} projection @param {PanelElement} container
+   */
+  function placeControlPicks(projection, container) {
+    container.querySelectorAll('[data-panel-action-id]').forEach((button) => {
+      const { panelActionId, panelActorId, panelPieceId } = button.dataset;
+      const surface = projection?.surfaces.find(
+        (/** @type {JsonRecord} */ item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
+      );
+      const action = surface?.actions?.find((/** @type {JsonRecord} */ item) => item.id === panelActionId);
+      if (!action) return;
+      const asked = () =>
+        controlPicks(surface, action, panelActorId, panelSelection(surface, action, panelActorId, panelPieceId));
+      const control = asked();
+      const rows = control ? pickRowsMarkup(control.picks, control.id) : '';
+      if (!rows) return;
+      const holder = document.createElement('div');
+      holder.className = 'control-with-picks';
+      button.replaceWith(holder);
+      holder.append(button);
+      holder.insertAdjacentHTML('beforeend', rows);
+      holder.querySelectorAll('[data-control-pick]').forEach((element) => {
+        const field = /** @type {any} */ (element);
+        const [, input] = JSON.parse(field.dataset.controlPick);
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let typing;
+        field.addEventListener('input', () => {
+          const now = asked();
+          if (now) keepPick(now, input, field.value);
+          const reason = panelActionBlockedReason(surface, action, panelActorId, panelPieceId);
+          showActionReason(button, reason, waitsForChoices(surface, action, panelActorId, panelPieceId, reason));
+          // The button waits for the answer on what is typed, so it is asked without leaving the field.
+          clearTimeout(typing);
+          if (field.tagName !== 'SELECT')
+            typing = setTimeout(() => void refreshPanelActionChecks(projection, container), TYPING_PAUSE_MS);
+        });
+        // Another input can follow a list's value, so its rows are drawn again; the rest are only checked.
+        field.addEventListener('change', () => {
+          if (field.tagName === 'SELECT') renderRulesetPanelProjection(projection);
+          else void refreshPanelActionChecks(projection, container);
+        });
+      });
+    });
+  }
   /** @param {JsonRecord | null} projection @param {PanelElement} container */
   async function refreshPanelActionChecks(projection, container) {
     if (!projection || !state.bridge?.player_action_availability || selectedSessionIsWorking()) return;
@@ -1855,16 +1954,7 @@
     const apply = () =>
       currentButtons().forEach(({ button, surface, action, actor, piece, key }) => {
         const reason = panelActionBlockedReason(surface, action, actor, piece);
-        button.disabled = Boolean(reason);
-        button.title = reason;
-        button.setAttribute('aria-description', reason);
-        // A feature button says why in words on the button itself.
-        const why = button.querySelector?.('[data-action-why]');
-        if (why) {
-          why.textContent = reason || /** @type {HTMLElement} */ (why).dataset.actionWhy || '';
-          button.classList.toggle('is-off', Boolean(reason));
-          return;
-        }
+        if (showActionReason(button, reason, waitsForChoices(surface, action, actor, piece, reason))) return;
         const paid = button.querySelector?.('[data-paid-change]');
         if (paid) paid.textContent = paidChangeNote(surface, action, actor);
         const strip = button.closest('.map-commit-strip');
@@ -1988,6 +2078,7 @@
         state.panelActionChecks.set(key, {
           available: response.results[index].available === true,
           reason: typeof response.results[index].reason === 'string' ? response.results[index].reason : '',
+          opens: response.results[index].opens || null,
           preview: response.results[index].preview || null,
           map_preview: response.results[index].map_preview || null,
           cost: response.results[index].cost || null,
@@ -2618,20 +2709,35 @@
     return refs.off_hand || (saved.main_hand === saved.off_hand && !weapon?.versatile && weapon?.hands !== 2 ? 2 : 1);
   }
   /**
-   * The weapons a set holds, main hand first. A weapon held in both hands is saved in each and is one weapon here;
-   * two copies of the same weapon are two.
+   * The magic item one carried copy of a weapon is, or null. The Ruleset saves them as `magic_items`.
+   * @param {JsonRecord} entity @param {string} weapon @param {number} serial
+   * @returns {JsonRecord | null}
+   */
+  function magicCopy(entity, weapon, serial) {
+    const items = Array.isArray(entity.magic_items) ? entity.magic_items : [];
+    return items.find((/** @type {JsonRecord} */ item) => item?.weapon === weapon && item.copy === serial) || null;
+  }
+  /**
+   * The weapons a set holds by the names a player reads, main hand first. A weapon held in both hands is saved in
+   * each and is one weapon here; two copies of the same weapon are two.
    * @param {JsonRecord} entity @param {string} setId
    */
   function heldWeapons(entity, setId) {
     const saved = entity.weapon_sets?.[setId] || {};
     const refs = entity.weapon_copy_refs?.[setId] || {};
     const held = [saved.main_hand, saved.off_hand].filter(Boolean);
-    if (held.length < 2 || held[0] !== held[1]) return held;
+    const names = [
+      [saved.main_hand, refs.main_hand],
+      [saved.off_hand, refs.off_hand],
+    ]
+      .filter(([weapon]) => weapon)
+      .map(([weapon, copy]) => magicCopy(entity, weapon, copy)?.name || panelIdentifierLabel(weapon));
+    if (held.length < 2 || held[0] !== held[1]) return names;
     const weapon = (state.panelProjection?.surfaces || [])
       .flatMap((/** @type {JsonRecord} */ surface) => surface.data?.equipment?.weapons || [])
       .find((/** @type {JsonRecord} */ item) => item.id === held[0]);
     const onlyOne = !refs.off_hand && carriedCount(entity, held[0]) === 1;
-    return onlyOne || offHandCopy(saved, refs, weapon) === (refs.main_hand || 1) ? [held[0]] : held;
+    return onlyOne || offHandCopy(saved, refs, weapon) === (refs.main_hand || 1) ? [names[0]] : names;
   }
   // The active weapon set as "Set: main / off", or a plain note when no set or no held item is selected.
   /** @param {JsonRecord | undefined} entity */
@@ -2639,7 +2745,7 @@
     const sets = entity?.weapon_sets;
     if (!sets || typeof sets !== 'object') return '';
     const active = sets.active_set;
-    const held = active ? heldWeapons(entity, active).map(panelIdentifierLabel) : [];
+    const held = active ? heldWeapons(entity, active) : [];
     if (!active || !held.length) return '<div class="weapon-set-line panel-unit-meta">No weapon set in hand</div>';
     return `<div class="weapon-set-line"><span>${escapeHtml(panelIdentifierLabel(active))}</span> ${escapeHtml(held.join(' / '))}</div>`;
   }
@@ -3490,6 +3596,7 @@
     disconnectTacticalObservers();
     keepPressAcrossRedraw(container);
     container.innerHTML = recovery + markup + effectsNotice;
+    placeControlPicks(projection, container);
     for (const saved of savedCharacterGroups) {
       const panel = container.querySelector(`[data-panel-id="${CSS.escape(/** @type {string} */ (saved.surfaceId))}"]`);
       const details = panel?.querySelector(`[data-character-stat="${CSS.escape(saved.stat)}"]`);
@@ -3499,10 +3606,13 @@
       }
     }
     if (savedCharacterFocus) {
-      container
+      const focused = container
         .querySelector(`[data-panel-id="${CSS.escape(savedCharacterFocus.surfaceId)}"]`)
-        ?.querySelector(savedCharacterFocus.selector)
-        ?.focus({ preventScroll: true });
+        ?.querySelector(savedCharacterFocus.selector);
+      focused?.focus({ preventScroll: true });
+      // Words being typed go on from their end.
+      const field = /** @type {any} */ (focused);
+      if (field?.type === 'text') field.setSelectionRange(field.value.length, field.value.length);
     }
     container.querySelectorAll('.sequence-issue').forEach((issue) => {
       issue.open = openQueueIssues.has(queueIssueKey(issue));
@@ -3750,6 +3860,10 @@
     ]).forEach((button) => {
       button.addEventListener('click', async () => {
         const blocked = panelGateReason();
+        if ('opensChoices' in button.dataset) {
+          if (!openChoicesCard(button.dataset.panelActorId)) setInlineStatus(button.title, 'panels');
+          return;
+        }
         if (blocked) setInlineStatus(blocked, 'panels');
         if (
           blocked ||
@@ -4176,9 +4290,11 @@
     mapTokenDecorations,
     messageAction,
     mapSpan,
+    magicCopy,
     movementLeft,
     offHandCopy,
     notOffered,
+    optionActorId,
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,

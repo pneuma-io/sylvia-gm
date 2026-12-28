@@ -213,7 +213,7 @@
   /**
    * @param {string} text
    * @param {{ builderStart?: boolean, builderSessionId?: string | null, playerAction?: PlayerAction | null,
-   *   campaignEndingChoice?: unknown, levelUpChoice?: unknown, builderQuestionAnswers?: unknown, discardInterruption?: boolean,
+   *   campaignEndingChoice?: unknown, builderQuestionAnswers?: unknown, discardInterruption?: boolean,
    *   queued?: QueuedSend | null, withNote?: boolean }} [options]
    */
   async function submitInput(
@@ -223,7 +223,6 @@
       builderSessionId = null,
       playerAction = null,
       campaignEndingChoice = null,
-      levelUpChoice = null,
       builderQuestionAnswers = null,
       discardInterruption = false,
       queued = null,
@@ -231,8 +230,6 @@
     } = {},
   ) {
     if (builderSessionId && !builderStart) return;
-    // The app writes the turn for a choice made on an app card: an ending, or a level-up.
-    const appChoice = campaignEndingChoice || levelUpChoice;
     // A queued message goes to the session it was written in, whichever chat is open now.
     const sessionId = queued?.sessionId || playerAction?.sessionId || builderSessionId || state.activeSessionId;
     if (state.deletingBuilderChats.has(sessionId)) return;
@@ -243,10 +240,11 @@
     const compact = text.trim() === '/compact' && !playerAction && !builderStart && !queued;
     const oocText = queued
       ? queued.oocText
-      : withNote && !compact && !playerAction && !appChoice && sessionRole === 'dm'
+      : withNote && !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm'
         ? $('ooc-input').value
         : '';
-    if ((!playerAction && !builderStart && !appChoice && !text.trim() && !oocText.trim()) || !sessionId) return;
+    if ((!playerAction && !builderStart && !campaignEndingChoice && !text.trim() && !oocText.trim()) || !sessionId)
+      return;
     if (!state.bridge || !state.bridge.submit_session_input) {
       setInlineStatus('Model session configuration required');
       return;
@@ -294,7 +292,7 @@
     }
     // Plain input may leave an interrupted turn behind it once the player chooses to, and waits
     // its turn while the Game Master works or queued actions save (sent when they end).
-    const plainDmInput = sessionRole === 'dm' && !compact && !playerAction && !appChoice;
+    const plainDmInput = sessionRole === 'dm' && !compact && !playerAction && !campaignEndingChoice;
     if (plainDmInput && (activityIsWorking(activity) || queueLane?.pending)) {
       queueSend(activity, text, oocText, Boolean(queueLane?.pending) && !activityIsWorking(activity));
       return;
@@ -315,7 +313,7 @@
       sessionRole !== 'builder' &&
       (!campaign ||
         !campaign.turn_id ||
-        (unfinished && !playerAction && ((!unfinished.can_redirect && !discarding) || appChoice)))
+        (unfinished && !playerAction && ((!unfinished.can_redirect && !discarding) || campaignEndingChoice)))
     ) {
       if (activity.retryBasis && plainDmInput && campaign?.turn_id) {
         // Ask on the interrupted turn's card: Retry it, or discard it and send this message.
@@ -344,15 +342,21 @@
       player_action_id: playerAction?.actionId || null,
       automatic_response: Boolean(playerAction?.automatic),
       campaign_ending_choice: campaignEndingChoice,
-      ...(levelUpChoice ? { level_up_choice: levelUpChoice } : {}),
       ...(builderQuestionAnswers ? { builder_question_answers: builderQuestionAnswers } : {}),
       redirect_interruption_id:
-        !compact && !playerAction && !appChoice && sessionRole === 'dm'
+        !compact && !playerAction && !campaignEndingChoice && sessionRole === 'dm'
           ? activity.retryBasis?.interruption_id || null
           : null,
       discard_interruption: discarding,
     };
-    if (!queued && !playerAction && !builderStart && !appChoice && !compact && state.activeSessionId === sessionId) {
+    if (
+      !queued &&
+      !playerAction &&
+      !builderStart &&
+      !campaignEndingChoice &&
+      !compact &&
+      state.activeSessionId === sessionId
+    ) {
       currentDictation()?.cancel('', { announce: false });
     }
     if (state.activeSessionId === sessionId) {
@@ -364,7 +368,7 @@
     activity.ownerId = compact || sessionRole === 'builder' ? sessionId : campaignId;
     // A queued message already left the message box, which may hold the player's next one.
     activity.pendingInput =
-      queued || playerAction || compact || appChoice || builderQuestionAnswers
+      queued || playerAction || compact || campaignEndingChoice || builderQuestionAnswers
         ? null
         : { sessionId, messageId: command.message_id, text, oocText };
     // The player's own Send, choice or Execute in this window shows the newest story; a queued
@@ -381,7 +385,7 @@
       const result = await submission;
       if (!currentActivity(activity)) return;
       clearAcceptedInput(activity);
-      if (!playerAction && !compact && !appChoice && !builderQuestionAnswers) {
+      if (!playerAction && !compact && !campaignEndingChoice && !builderQuestionAnswers) {
         controllers.tutorials?.notify(activity.sessionRole === 'dm' ? 'player-message' : 'builder-message', sessionId);
       }
       // Stop finishes only after this request settles, so a Stop in flight still reads `stopping`;

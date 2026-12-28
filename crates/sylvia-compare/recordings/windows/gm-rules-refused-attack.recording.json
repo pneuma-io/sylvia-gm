@@ -12556,32 +12556,6 @@
           "title": "Initiative",
           "version": 1
          },
-         "spatial_evidence": [
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "snapshot",
-           "ordered_result_sha256": "892aec90d37efbd5a531013022c45d2b085cf909f833bd604bd86ebabbea9e0a",
-           "query": {
-            "kind": "snapshot",
-            "map_id": "practice"
-           },
-           "snapshot_id": "70313473b7a0ab3c904a3e6659aef86964bfb752820da1d3577bb2b31b7bc637"
-          },
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "snapshot",
-           "ordered_result_sha256": "892aec90d37efbd5a531013022c45d2b085cf909f833bd604bd86ebabbea9e0a",
-           "query": {
-            "kind": "snapshot",
-            "map_id": "practice"
-           },
-           "snapshot_id": "70313473b7a0ab3c904a3e6659aef86964bfb752820da1d3577bb2b31b7bc637"
-          }
-         ],
          "status": "committed",
          "tool": "start_combat_encounter_entities"
         },
@@ -13728,32 +13702,6 @@
          {
           "message": "Combat encounter Initiative order established from canonical creature states.",
           "level": "combat"
-         }
-        ],
-        "spatial_evidence": [
-         {
-          "operation": "snapshot",
-          "map_id": "practice",
-          "geometry_revision": 1,
-          "snapshot_id": "70313473b7a0ab3c904a3e6659aef86964bfb752820da1d3577bb2b31b7bc637",
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "ordered_result_sha256": "892aec90d37efbd5a531013022c45d2b085cf909f833bd604bd86ebabbea9e0a"
-         },
-         {
-          "operation": "snapshot",
-          "map_id": "practice",
-          "geometry_revision": 1,
-          "snapshot_id": "70313473b7a0ab3c904a3e6659aef86964bfb752820da1d3577bb2b31b7bc637",
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "ordered_result_sha256": "892aec90d37efbd5a531013022c45d2b085cf909f833bd604bd86ebabbea9e0a"
          }
         ],
         "result_card": {
@@ -15527,32 +15475,6 @@
          "title": "Initiative",
          "version": 1
         },
-        "spatial_evidence": [
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "snapshot",
-          "ordered_result_sha256": "892aec90d37efbd5a531013022c45d2b085cf909f833bd604bd86ebabbea9e0a",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "snapshot_id": "70313473b7a0ab3c904a3e6659aef86964bfb752820da1d3577bb2b31b7bc637"
-         },
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "snapshot",
-          "ordered_result_sha256": "892aec90d37efbd5a531013022c45d2b085cf909f833bd604bd86ebabbea9e0a",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "snapshot_id": "70313473b7a0ab3c904a3e6659aef86964bfb752820da1d3577bb2b31b7bc637"
-         }
-        ],
         "status": "committed",
         "tool": "start_combat_encounter_entities"
        }
@@ -16813,32 +16735,6 @@
           "title": "Initiative",
           "version": 1
          },
-         "spatial_evidence": [
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "snapshot",
-           "ordered_result_sha256": "892aec90d37efbd5a531013022c45d2b085cf909f833bd604bd86ebabbea9e0a",
-           "query": {
-            "kind": "snapshot",
-            "map_id": "practice"
-           },
-           "snapshot_id": "70313473b7a0ab3c904a3e6659aef86964bfb752820da1d3577bb2b31b7bc637"
-          },
-          {
-           "algorithm_version": "sylvia.spatial.supercover.v2",
-           "geometry_revision": 1,
-           "map_id": "practice",
-           "operation": "snapshot",
-           "ordered_result_sha256": "892aec90d37efbd5a531013022c45d2b085cf909f833bd604bd86ebabbea9e0a",
-           "query": {
-            "kind": "snapshot",
-            "map_id": "practice"
-           },
-           "snapshot_id": "70313473b7a0ab3c904a3e6659aef86964bfb752820da1d3577bb2b31b7bc637"
-          }
-         ],
          "status": "committed",
          "tool": "start_combat_encounter_entities"
         },
@@ -19347,32 +19243,6 @@
          "title": "Initiative",
          "version": 1
         },
-        "spatial_evidence": [
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "snapshot",
-          "ordered_result_sha256": "892aec90d37efbd5a531013022c45d2b085cf909f833bd604bd86ebabbea9e0a",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "snapshot_id": "70313473b7a0ab3c904a3e6659aef86964bfb752820da1d3577bb2b31b7bc637"
-         },
-         {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "practice",
-          "operation": "snapshot",
-          "ordered_result_sha256": "892aec90d37efbd5a531013022c45d2b085cf909f833bd604bd86ebabbea9e0a",
-          "query": {
-           "kind": "snapshot",
-           "map_id": "practice"
-          },
-          "snapshot_id": "70313473b7a0ab3c904a3e6659aef86964bfb752820da1d3577bb2b31b7bc637"
-         }
-        ],
         "status": "committed",
         "tool": "start_combat_encounter_entities"
        },
@@ -21451,32 +21321,6 @@
            "title": "Initiative",
            "version": 1
           },
-          "spatial_evidence": [
-           {
-            "algorithm_version": "sylvia.spatial.supercover.v2",
-            "geometry_revision": 1,
-            "map_id": "practice",
-            "operation": "snapshot",
-            "ordered_result_sha256": "892aec90d37efbd5a531013022c45d2b085cf909f833bd604bd86ebabbea9e0a",
-            "query": {
-             "kind": "snapshot",
-             "map_id": "practice"
-            },
-            "snapshot_id": "70313473b7a0ab3c904a3e6659aef86964bfb752820da1d3577bb2b31b7bc637"
-           },
-           {
-            "algorithm_version": "sylvia.spatial.supercover.v2",
-            "geometry_revision": 1,
-            "map_id": "practice",
-            "operation": "snapshot",
-            "ordered_result_sha256": "892aec90d37efbd5a531013022c45d2b085cf909f833bd604bd86ebabbea9e0a",
-            "query": {
-             "kind": "snapshot",
-             "map_id": "practice"
-            },
-            "snapshot_id": "70313473b7a0ab3c904a3e6659aef86964bfb752820da1d3577bb2b31b7bc637"
-           }
-          ],
           "status": "committed",
           "tool": "start_combat_encounter_entities"
          },

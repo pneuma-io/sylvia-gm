@@ -55,6 +55,7 @@ pub mod map_segment_preview;
 pub mod network_graph;
 pub mod no_ruleset_party;
 pub mod no_ruleset_workspace;
+mod package_host;
 pub mod package_library;
 pub mod package_materialization;
 pub mod package_materializer;

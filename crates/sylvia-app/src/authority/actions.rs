@@ -10,13 +10,16 @@
 //! `RulesetPreconditionRejected` its safe reason), and what the store raises as
 //! [`ActionError::Store`], whose coded refusals carry their class.
 
+use super::common::participant_context;
 use crate::common::rejected_with;
+use crate::package_mechanic::{ControlNames, RunNotes};
+use crate::ruleset_check::panel_characters::{CHARACTER_ROOTS, CHOICE_ROOTS};
 use sylvia_base::{CodedError, Json, JsonMap};
 use sylvia_domain::authority::{
     canonical_payload_is_safe, mechanic_outcome_is_safe, validate_authority_identity, ActionCommand,
-    ActionReceipt, ActionStatus, AwaitingChoiceReceipt, CampaignRecord, LifecycleState, MechanicContext,
-    MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceResolution, PackageLock, PackageLockEntry,
-    Participant, PendingMechanicsAction, PlayerProjection, PlayerProjectionKind,
+    ActionReceipt, ActionStatus, AwaitingChoiceReceipt, CampaignRecord, CampaignState, LifecycleState,
+    MechanicContext, MechanicOutcome, MechanicsChoiceAnswer, MechanicsChoiceResolution, PackageLock,
+    PackageLockEntry, PendingMechanicsAction, PlayerProjection, PlayerProjectionKind,
     ResolveMechanicsChoiceCommand, TurnStatus,
 };
 use sylvia_domain::json_read::same_value;
@@ -139,21 +142,24 @@ fn admit(
     Ok(())
 }
 
-pub(super) fn participant_context(participant: &Participant) -> Json {
-    let fields = participant.fields();
-    let text = |value: &Option<String>| value.as_deref().map_or(Json::Null, Json::from);
-    let mut payload = JsonMap::new();
-    payload.insert("participant_id".into(), fields.participant_id.as_str().into());
-    payload.insert("kind".into(), fields.kind.as_str().into());
-    payload.insert("package_id".into(), fields.package_id.as_str().into());
-    payload.insert("package_version".into(), fields.package_version.as_str().into());
-    payload.insert("package_sha256".into(), text(&fields.package_sha256));
-    payload.insert("schema_id".into(), text(&fields.schema_id));
-    payload.insert("schema_sha256".into(), text(&fields.schema_sha256));
-    payload.insert("validation_status".into(), fields.validation_status.as_str().into());
-    payload.insert("adaptation_id".into(), text(&fields.adaptation_id));
-    payload.insert("data".into(), Json::Object(fields.data.clone()));
-    Json::Object(payload)
+/// The names a control's own declarations read for a character, as the ruleset check reads them
+/// (`rules_controls`): its participant record and its entity, and for a choice the campaign's
+/// state and fight. `definitions` comes from the Ruleset itself, and `value` is a listed value.
+pub(super) fn character_names(
+    campaign: &CampaignState,
+    package_id: &str,
+    character: Option<&str>,
+) -> ControlNames {
+    let root = |key: &str| campaign.state.get(&format!("{package_id}.{key}")).cloned().unwrap_or(Json::Null);
+    let [record, entity] = CHARACTER_ROOTS;
+    let [state, combat, _, _] = CHOICE_ROOTS;
+    let mut names = ControlNames::from([state, combat].map(|key| (key, root(key))));
+    if let Some(character) = character {
+        let participant = campaign.participants.iter().find(|item| item.participant_id() == character);
+        names.insert(record, &participant.map_or(Json::Null, participant_context));
+        names.insert(entity, root("entities").get(character).unwrap_or(&Json::Null));
+    }
+    names
 }
 
 /// The checks on a typed outcome: identities of the state mutations, participant mutations and
@@ -209,7 +215,7 @@ fn safe_tool_failure_outcome() -> MechanicOutcome {
 }
 
 /// Why an action that declares `failed_values: refuse` was refused, for the player and the Game
-/// Master. A kept diagnostic names the value.
+/// Master; one that carries out the player's choices has words of its own. A kept diagnostic names the value.
 const NOTHING_CHANGED: &str = "This rule couldn't be worked out, so nothing has changed.";
 
 fn clipped(text: &str) -> String {
@@ -367,10 +373,11 @@ pub(crate) async fn execute_action_in_work(
         if let Some(preparation) = &boundary.preparation {
             let text = |key: &str| preparation.get(key).cloned().unwrap_or(Json::Null);
             let actor_parameter = sylvia_domain::json_read::python_text(&text("actor_parameter"));
-            let actor = parameters.get(&actor_parameter).cloned().unwrap_or(Json::Null);
+            let actor = parameters.get(&actor_parameter).and_then(Json::as_str);
+            // Each character's events are in order; whose come first is the player's to say.
             let normal_event = same_value(&Json::from(command.package_id.as_str()), &text("package_id"))
                 && same_value(&Json::from(command.tool_name.as_str()), &text("intent"))
-                && same_value(&actor, &boundary.actor_id.clone().map_or(Json::Null, Json::from));
+                && boundary.eligible_actors.iter().any(|waiting| Some(&*waiting.actor_id) == actor);
             // A Campaign File review that changes nothing is not play.
             let unchanged_review = options.campaign_file_update && options.campaign_file_commands.is_empty();
             if !normal_event && !unchanged_review {
@@ -503,6 +510,7 @@ fn measured_inputs(
         parameters: parameters.clone(),
         participants,
         choice_resolution: None,
+        by_player: false,
     };
     match crate::action_guarantees::measure_facts(&tool.execute, &tool.input_schema, &measuring) {
         Ok(measured) => Ok(measured),
@@ -556,6 +564,7 @@ fn execute_on(
         parameters: parameters.clone(),
         participants,
         choice_resolution: None,
+        by_player: player_action_origin.is_some(),
     };
     let key = (command.campaign_id.clone(), command.action_id.clone());
     let mut pending_payload = JsonMap::new();
@@ -578,8 +587,8 @@ fn execute_on(
         inner.pending_tools.retain(|(known, _)| *known != key);
         inner.pending_tools.push((key.clone(), projection));
     });
-    let mut rolled = Vec::new();
-    let outcome = run_mechanic(store, narration, command, package, &tool, &context, &mut rolled);
+    let mut notes = RunNotes::default();
+    let outcome = run_mechanic(store, narration, command, package, &tool, &context, &mut notes);
     narration.with(|inner| inner.pending_tools.retain(|(known, _)| *known != key));
     let (mut outcome, status) = outcome.map_err(|failure| match failure {
         ExecuteFailure::Domain(error) => measured(error),
@@ -606,7 +615,7 @@ fn execute_on(
                 initiating_session_id: command.initiating_session_id.as_deref(),
                 choice,
                 player_action_origin,
-                after_roll: !rolled.is_empty(),
+                after_roll: !notes.rolled.is_empty(),
             })?;
         return Ok(Decided::Awaiting(awaiting_receipt(&pending)));
     }
@@ -705,10 +714,40 @@ fn holder(command: &ActionCommand, path: &str) -> Option<(String, String)> {
     }
 }
 
+/// Keeps the private record of a run that failed in the rules themselves: a diagnostic for each value they
+/// couldn't work out, or the failure in the admin audit. A refusal is no mistake.
+fn keep_mistake(
+    narration: &sylvia_store::narration::NarrationState,
+    package_id: &str,
+    tool_name: &str,
+    failure: crate::package_mechanic::MechanicFailure,
+) -> sylvia_store::StoreResult<()> {
+    use crate::package_mechanic::{not_worked_out, MechanicFailure};
+    match failure {
+        MechanicFailure::NotWorkedOut(values) => {
+            for failed in values {
+                narration.record_mechanics_diagnostic(not_worked_out(failed, true));
+            }
+            Ok(())
+        }
+        MechanicFailure::Failed { message, cause, .. } => {
+            let mut audit = JsonMap::new();
+            audit.insert("kind".into(), "ruleset_execution_defect".into());
+            audit.insert("package_id".into(), package_id.into());
+            audit.insert("tool_name".into(), tool_name.into());
+            audit.insert("error".into(), clipped(&message).into());
+            audit.insert("cause".into(), cause.map_or(Json::Null, |cause| clipped(&cause).into()));
+            narration.record_admin_full_audit(Json::Object(audit))
+        }
+        MechanicFailure::Rejected(_) => Ok(()),
+    }
+}
+
 /// The mechanic run: a `RulesetPreconditionRejected` is raised, and so is a refusal for a value that
 /// couldn't be worked out, with a kept diagnostic for each; any other failure, an unsafe
 /// outcome or one that writes outside the package's state is a Ruleset defect, recorded in the
-/// admin audit, and commits the safe failure outcome. The dice it rolls are added to `rolled`.
+/// admin audit, and commits the safe failure outcome. One that ran out on its way leaves a kept
+/// diagnostic, whatever comes of it.
 fn run_mechanic(
     store: &AuthorityStore,
     narration: &sylvia_store::narration::NarrationState,
@@ -716,28 +755,25 @@ fn run_mechanic(
     package: &PackageLockEntry,
     tool: &super::content_reads::CatalogTool,
     context: &MechanicContext,
-    rolled: &mut Vec<sylvia_engine::dice::RolledDie>,
+    notes: &mut RunNotes,
 ) -> Result<(MechanicOutcome, ActionStatus), ExecuteFailure> {
-    use crate::package_mechanic::{not_worked_out, MechanicFailure};
+    use crate::package_mechanic::MechanicFailure;
     let defect =
         |error: String, cause: Option<String>| -> Result<(MechanicOutcome, ActionStatus), ExecuteFailure> {
-            let mut audit = JsonMap::new();
-            audit.insert("kind".into(), "ruleset_execution_defect".into());
-            audit.insert("package_id".into(), command.package_id.as_str().into());
-            audit.insert("tool_name".into(), command.tool_name.as_str().into());
-            audit.insert("error".into(), clipped(&error).into());
-            audit.insert("cause".into(), cause.map_or(Json::Null, |cause| clipped(&cause).into()));
-            narration.record_admin_full_audit(Json::Object(audit))?;
+            let mistake = MechanicFailure::package_runtime(&error, cause);
+            keep_mistake(narration, &command.package_id, &command.tool_name, mistake)?;
             Ok((safe_tool_failure_outcome(), ActionStatus::Failed))
         };
-    let outcome = match tool.execute.execute_noting(context, rolled) {
+    let ran = tool.execute.execute_noting(context, notes);
+    notes.keep_ran_out(narration, &command.package_id, &command.tool_name);
+    let outcome = match ran {
         Ok(outcome) => outcome,
         Err(MechanicFailure::Rejected(error)) => return Err(error.into()),
         Err(MechanicFailure::NotWorkedOut(failed)) => {
-            for failed in failed {
-                narration.record_mechanics_diagnostic(not_worked_out(failed, true));
-            }
-            return Err(DomainError::ruleset_precondition_rejected(NOTHING_CHANGED, &[])?.into());
+            let mistake = MechanicFailure::NotWorkedOut(failed);
+            keep_mistake(narration, &command.package_id, &command.tool_name, mistake)?;
+            let reason = tool.execute.mistaken().unwrap_or(NOTHING_CHANGED);
+            return Err(DomainError::ruleset_precondition_rejected(reason, &[])?.into());
         }
         Err(MechanicFailure::Failed { message, cause, .. }) => {
             if let Some(refusal) = input_refusal(&message, cause.as_deref(), command) {
@@ -875,10 +911,18 @@ pub async fn resolve_mechanics_choice(
     let decided = {
         let (pending, command, basis, package, resolution) =
             (pending.clone(), command.clone(), basis, package.clone(), resolution.clone());
-        let synthetic = synthetic.clone();
+        let (synthetic, handle) = (synthetic.clone(), store.clone());
         store
             .call(move |store| {
-                Ok(resolve_on(store, &pending, &command, &synthetic, &basis, &package, resolution, None))
+                let mut notes = RunNotes::default();
+                let decided = resolve_on(
+                    store, &pending, &command, &synthetic, &basis, &package, resolution, None, &mut notes,
+                );
+                notes.keep_ran_out(handle.narration(), &pending.package_id, &pending.tool_name);
+                if let Some(mistake) = notes.mistake {
+                    keep_mistake(handle.narration(), &pending.package_id, &pending.tool_name, mistake)?;
+                }
+                Ok(decided)
             })
             .await?
     };
@@ -988,6 +1032,7 @@ fn resumed_on(
             })
             .collect(),
         choice_resolution: resolution,
+        by_player: pending.player_action_origin.is_some(),
     };
     Ok(Resumed { tool, context, derived_facts })
 }
@@ -1016,8 +1061,9 @@ fn resolve_on(
     package: &PackageLockEntry,
     resolution: MechanicsChoiceResolution,
     set_aside: Option<JsonMap>,
+    notes: &mut RunNotes,
 ) -> Result<Decided, ExecuteFailure> {
-    Ok(match answered_on(store, pending, command, synthetic, basis, package, resolution, set_aside)? {
+    Ok(match answered_on(store, pending, command, synthetic, basis, package, resolution, set_aside, notes)? {
         Answered::Asks { answer, next, after_roll } => {
             Decided::Awaiting(store.advance_mechanics_choice(pending, &answer, &next, after_roll)?)
         }
@@ -1047,6 +1093,7 @@ fn answered_on(
     package: &PackageLockEntry,
     resolution: MechanicsChoiceResolution,
     set_aside: Option<JsonMap>,
+    notes: &mut RunNotes,
 ) -> Result<Answered, ExecuteFailure> {
     let Resumed { tool, context, derived_facts } =
         resumed_on(store, pending, synthetic, basis, package, Some(resolution.clone()))?;
@@ -1054,15 +1101,15 @@ fn answered_on(
     let refused_as =
         |reason: &str| ExecuteFailure::Domain(rejected_with(reason, "mechanics_choice_resolution_failed"));
     let failed = || refused_as(CHOICE_NOT_CARRIED_OUT);
-    let mut rolled = Vec::new();
-    let mut outcome = match tool.execute.execute_noting(&context, &mut rolled) {
+    let mut outcome = match tool.execute.execute_noting(&context, notes) {
         Ok(outcome) => outcome,
         // The Ruleset's own reason, where it gave one; the page ends the sentence.
         Err(MechanicFailure::Rejected(error)) => {
             let reason = error.mechanics().and_then(|details| details.refusal_reasons.first());
             return Err(reason.map_or_else(failed, |reason| refused_as(reason.trim_end_matches('.'))));
         }
-        Err(MechanicFailure::NotWorkedOut(_) | MechanicFailure::Failed { .. }) => {
+        Err(failure @ (MechanicFailure::NotWorkedOut(_) | MechanicFailure::Failed { .. })) => {
+            notes.mistake = Some(failure);
             let before = MechanicContext { choice_resolution: earlier_answers(pending), ..context };
             let asked_again = tool.execute.dice_before(&before, &pending.choice).is_some();
             return Err(if asked_again { failed() } else { refused_as(QUESTION_CHANGED) });
@@ -1092,7 +1139,7 @@ fn answered_on(
         return Ok(Answered::Asks {
             answer: Box::new(answer),
             next: Box::new(next),
-            after_roll: !rolled.is_empty(),
+            after_roll: !notes.rolled.is_empty(),
         });
     }
     // The pending choice's own origin, or the answer's.

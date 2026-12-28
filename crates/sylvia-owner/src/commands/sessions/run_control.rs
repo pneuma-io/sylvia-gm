@@ -196,25 +196,6 @@ fn ending_choice(params: &JsonMap) -> CodedResult<Option<JsonMap>> {
     Ok(value.as_object().cloned())
 }
 
-/// The submit shell's level-up card choices: absent, or an object naming its character. The
-/// owner checks the rest against the character's offer.
-pub(crate) fn level_up_choice(params: &JsonMap) -> CodedResult<Option<JsonMap>> {
-    let Some(value) = params.get("level_up_choice").filter(|value| !value.is_null()) else {
-        return Ok(None);
-    };
-    let valid = match value {
-        Json::Object(choice) => {
-            matches!(choice.get("character"), Some(Json::String(id)) if !id.is_empty())
-                && sylvia_domain::package_library::canonical_json_bytes(value).len() <= 16 * 1024
-        }
-        _ => false,
-    };
-    if !valid {
-        return Err(protocol("Level-up choice is invalid"));
-    }
-    Ok(value.as_object().cloned())
-}
-
 /// One player input to a DM session or a Builder chat. Its parameters are read as its checks
 /// reach them, before the loop runs. A provider failure keeps the provider-error reply.
 pub(crate) async fn handle_submit_session_input(
@@ -224,7 +205,6 @@ pub(crate) async fn handle_submit_session_input(
     use crate::dispatch_types::Failure;
     use sylvia_domain::authority::WriterRole;
     let ending = ending_choice(params)?;
-    let level_up = level_up_choice(params)?;
     let builder_start: bool = field(params, "builder_start")?;
     let player_action_id: Option<String> = field(params, "player_action_id")?;
     let automatic_response: bool = field(params, "automatic_response")?;
@@ -247,13 +227,7 @@ pub(crate) async fn handle_submit_session_input(
         Some(_) => return Err(protocol("ooc_text must be text").into()),
     };
     let blank = sylvia_base::text::strip(&user_text).is_empty();
-    if blank
-        && ooc_text.is_none()
-        && !builder_start
-        && player_action_id.is_none()
-        && ending.is_none()
-        && level_up.is_none()
-    {
+    if blank && ooc_text.is_none() && !builder_start && player_action_id.is_none() && ending.is_none() {
         return Err(protocol("user_text or ooc_text must be nonempty").into());
     }
     if player_action_id.is_some() && (!user_text.is_empty() || ooc_text.is_some()) {
@@ -276,7 +250,6 @@ pub(crate) async fn handle_submit_session_input(
         if builder_start
             || player_action_id.is_some()
             || ending.is_some()
-            || level_up.is_some()
             || ooc_text.is_some()
             || redirect_given
         {
@@ -322,17 +295,6 @@ pub(crate) async fn handle_submit_session_input(
             || redirect_given)
     {
         return Err(protocol("Ending choices require an idle GM ending without other input").into());
-    }
-    if level_up.is_some()
-        && (role != WriterRole::Dm
-            || ending.is_some()
-            || builder_start
-            || player_action_id.is_some()
-            || !user_text.is_empty()
-            || ooc_text.is_some()
-            || redirect_given)
-    {
-        return Err(protocol("Level-up choices require an idle GM session without other input").into());
     }
     if builder_start && role != WriterRole::Builder {
         return Err(protocol("builder_start is available only to Builder sessions").into());
@@ -518,7 +480,6 @@ pub(crate) async fn handle_submit_session_input(
     );
     request.ooc_text = ooc_text.clone();
     request.campaign_ending_choice = ending.clone();
-    request.level_up_choice = level_up.clone();
     request.input_kind = if player_action_id.is_some() {
         sylvia_agent::session_loop::SessionInputKind::PlayerActionResponse
     } else {
@@ -709,14 +670,9 @@ params! {
 
 /// The campaign's opening GM turn, once. A session whose start event and opening narration are
 /// both saved answers `already_started`; otherwise the opening runs through the loop.
-///
-/// A `level_up_choice` from the level-up card before the start goes to the GM with the opening's
-/// application event once the card's own check admits it. A refused choice leaves the opening as
-/// it would be without one, and the reply's `level_up_choice_refused` says why.
 pub(crate) async fn handle_start_dm_session(
     ctx: &DispatchContext,
     p: StartDmSession,
-    level_up: Option<Json>,
 ) -> crate::dispatch_types::DispatchResult {
     use sylvia_domain::authority::WriterRole;
     use sylvia_domain::session::SessionMessageKind;
@@ -756,24 +712,8 @@ pub(crate) async fn handle_start_dm_session(
     let adapter = dm_adapter(ctx, provider, plan_text, plan)?;
     let suffix = &sylvia_base::hash::sha256_hex(campaign_id.as_bytes())[..24];
     let message_id = format!("message-campaign-start-{suffix}");
-    let (starting_level_choice, refused) = match has_start_event {
-        // A start already saved keeps the choices it was saved with.
-        true => (saved_starting_level_choice(&context.messages, &message_id), None),
-        false => match level_up.as_ref().and_then(Json::as_object) {
-            Some(fields) => {
-                let checked = sylvia_app::authority::advancement::level_up_choice_text(
-                    &ctx.store,
-                    &session_id,
-                    &message_id,
-                    fields,
-                )
-                .await
-                .map_err(sylvia_app::authority::actions::ActionError::into_coded);
-                checked_starting_level(level_up.clone().unwrap_or_default(), checked)
-            }
-            None => (None, None),
-        },
-    };
+    // A start already saved keeps the choices it was saved with.
+    let starting_level_choice = saved_starting_level_choice(&context.messages, &message_id);
     let mut request = sylvia_agent::session_loop::SessionRunRequest::new(
         session_id,
         turn_id.clone(),
@@ -783,24 +723,7 @@ pub(crate) async fn handle_start_dm_session(
     );
     request.input_kind = sylvia_agent::session_loop::SessionInputKind::CampaignStart;
     request.starting_level_choice = starting_level_choice;
-    let mut reply = session_run_reply(ctx.campaign_loop.run(request, adapter.for_turn(&turn_id)).await)?;
-    if let (Some(reason), Some(fields)) = (refused, reply.as_object_mut()) {
-        fields.insert("level_up_choice_refused".into(), reason.into());
-    }
-    Ok(reply)
-}
-
-/// The card's choices with their request once checked; refused, no choices and the reason the
-/// player is shown. Only a refusal's own words reach the player.
-fn checked_starting_level(
-    choice: Json,
-    checked: Result<String, CodedError>,
-) -> (Option<StartingLevelChoice>, Option<String>) {
-    match checked {
-        Ok(text) => (Some(StartingLevelChoice { choice, text }), None),
-        Err(error) if error.code == "command_rejected" => (None, Some(error.message)),
-        Err(_) => (None, Some("The level-up choices could not be checked".to_owned())),
-    }
+    session_run_reply(ctx.campaign_loop.run(request, adapter.for_turn(&turn_id)).await)
 }
 
 /// The level-up choices a saved campaign start carries, so the same start is appended again.
@@ -1006,26 +929,6 @@ mod tests {
         for value in [json!(0), json!(false), json!([]), json!({})] {
             assert!(redirect_requested(Some(&value)), "{value}");
         }
-    }
-
-    #[test]
-    fn a_refused_starting_level_leaves_the_start_without_choices_and_says_why() {
-        let choice = json!({"character": "wren", "level": 2});
-        let request = "Level-up choices for Wren, character level 2:".to_owned();
-        assert_eq!(
-            checked_starting_level(choice.clone(), Ok(request.clone())),
-            (Some(StartingLevelChoice { choice: choice.clone(), text: request }), None)
-        );
-        let stale = CodedError::new("command_rejected", "This level-up card is out of date");
-        assert_eq!(
-            checked_starting_level(choice.clone(), Err(stale)),
-            (None, Some("This level-up card is out of date".to_owned()))
-        );
-        let broken = CodedError::new("internal_error", "database is locked");
-        assert_eq!(
-            checked_starting_level(choice, Err(broken)),
-            (None, Some("The level-up choices could not be checked".to_owned()))
-        );
     }
 
     #[test]

@@ -401,12 +401,16 @@ impl RulesetTestProvider {
         } else if reply.get("kind").and_then(Json::as_str) == Some("tool") {
             let tool = reply.get("tool").and_then(Json::as_str).unwrap_or_default();
             let arguments = reply.get("arguments").cloned().unwrap_or(Json::Null);
-            // A tool reply's `not_offered` (Sylvia's own scenarios): the model calls a tool this
-            // request doesn't let it call.
-            let not_offered = reply.get("not_offered") == Some(&Json::Bool(true));
+            // In Sylvia's own scenarios the model may call a tool this request doesn't offer: with
+            // `not_offered` the request mustn't offer it, with `from_memory` it may.
+            let said = |key: &str| reply.get(key) == Some(&Json::Bool(true));
             let matches = match aliases_of(tool) {
-                offered if not_offered && offered.is_empty() => vec![tool.to_owned()],
-                _ if not_offered => return Err(self.fail("The scripted operation is available here.")),
+                offered if offered.is_empty() && (said("not_offered") || said("from_memory")) => {
+                    vec![tool.to_owned()]
+                }
+                _ if said("not_offered") => {
+                    return Err(self.fail("The scripted operation is available here."))
+                }
                 offered => offered,
             };
             if matches.len() != 1 {

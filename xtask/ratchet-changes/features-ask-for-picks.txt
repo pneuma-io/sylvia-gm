@@ -1,0 +1,5 @@
+# What a use needs picked is written into its control's own plain data.
+json-maps crates/sylvia-app +2
+# Lantern Post's oil, read as `actor_state`, in a test of the section's check and in a play.
+ruleset-names crates/sylvia-app +1
+ruleset-names crates/sylvia-owner +1

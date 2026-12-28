@@ -113,9 +113,18 @@ pub trait StateBridge {
     ) -> Result<Value, ExecError> {
         Err(ExecError::Python { class: "AttributeError", message: "spatial_query".into() })
     }
+    /// The zones on the map a spatial query read.
+    fn spatial_zones(&mut self, _scene_path: &str) -> u64 {
+        0
+    }
     fn spatial_mutation(&mut self, _scene_path: &str, _request: &Value) -> Result<Value, ExecError> {
         Err(ExecError::Python { class: "AttributeError", message: "spatial_mutation".into() })
     }
+    /// What it holds now, for [`StateBridge::put_back`]. Neither has a default: a bridge that did
+    /// nothing would keep what a `dry_run` step takes back.
+    fn hold(&self) -> Held;
+    /// Goes back to what it held then.
+    fn put_back(&mut self, held: Held);
     fn register_spatial_private_variable(&mut self, _name: &str) {}
     fn register_state_parameter(&mut self, _name: &str, _source: &str) {}
     fn register_spatial_aggregate(&mut self, _name: &str, _source: &Value) {}
@@ -231,6 +240,24 @@ pub fn nested_set(value: &mut Dict, path: &str, replacement: Value) -> Result<()
     Ok(())
 }
 
+/// What a bridge held when a `dry_run` step began.
+pub struct Held {
+    state: Dict,
+    entities: Dict,
+    combat: Dict,
+    participants: Dict,
+    spatial: super::spatial_bridge::HeldSpatial,
+    /// The fight as a bridge around the one that made this shows it, when that one keeps its own.
+    pub shown_combat: Option<Dict>,
+}
+
+impl Held {
+    /// This, with what `later` knows of the rule's own names, such as which are private.
+    pub(super) fn with_names_of(self, later: Self) -> Self {
+        Self { spatial: later.spatial, ..self }
+    }
+}
+
 #[derive(Debug)]
 pub struct MemoryStateBridge {
     pub namespace: String,
@@ -302,6 +329,22 @@ impl MemoryStateBridge {
         match self.entities.get_mut(entity_id) {
             Some(Value::Dict(map)) => Ok(Arc::make_mut(map)),
             _ => Err(ExecError::key_error(entity_id)),
+        }
+    }
+
+    /// Puts a finished character back: `data` as the participant's sheet and `state` as its
+    /// entity, whole. What changed becomes this run's mutations like any other write.
+    pub fn replace_character(&mut self, id: &str, data: &Value, state: &Value) -> Result<(), ExecError> {
+        let (Value::Dict(data), Value::Dict(state)) = (mutable_json(data), mutable_json(state)) else {
+            return Err(ExecError::type_error("A character's sheet and state must be objects"));
+        };
+        *self.entity_mut(id)? = (*state).clone();
+        match self.participants.get_mut(id) {
+            Some(Value::Dict(participant)) => {
+                Arc::make_mut(participant).insert("data".into(), Value::Dict(data));
+                Ok(())
+            }
+            _ => Err(ExecError::key_error(id)),
         }
     }
 
@@ -503,6 +546,10 @@ impl StateBridge for MemoryStateBridge {
         Ok(Value::from_json(&self.spatial.snapshot(scene_path, &scene)?))
     }
 
+    fn spatial_zones(&mut self, scene_path: &str) -> u64 {
+        self.spatial.zones(scene_path)
+    }
+
     fn spatial_query(
         &mut self,
         scene_path: &str,
@@ -538,6 +585,25 @@ impl StateBridge for MemoryStateBridge {
         let field = scene_path.strip_prefix("state.").unwrap_or(scene_path);
         self.write_field("state", field, Value::from_json(&Json::Object(advanced)))?;
         Ok(Value::from_json(&result))
+    }
+
+    fn hold(&self) -> Held {
+        Held {
+            state: self.state.clone(),
+            entities: self.entities.clone(),
+            combat: self.combat.clone(),
+            participants: self.participants.clone(),
+            spatial: self.spatial.hold(),
+            shown_combat: None,
+        }
+    }
+
+    fn put_back(&mut self, held: Held) {
+        self.state = held.state;
+        self.entities = held.entities;
+        self.combat = held.combat;
+        self.participants = held.participants;
+        self.spatial.put_back(held.spatial);
     }
 
     fn register_spatial_private_variable(&mut self, name: &str) {

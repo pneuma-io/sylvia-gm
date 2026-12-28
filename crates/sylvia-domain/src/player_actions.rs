@@ -1,7 +1,7 @@
 //! The owner's marker for a direct player action.
 //!
 //! [`player_control_origin`] identifies the declared UI control a player used (a panel action, a
-//! saved result-card button or a mechanics choice), and [`valid_player_action_consequence`]
+//! saved result-card button, the level-up card or a mechanics choice), and [`valid_player_action_consequence`]
 //! recognises the marker that may survive a failed, fully rolled-back mechanic. The stored
 //! authority verifier uses the second to refuse a damaged profile. Both are pure JSON rules over
 //! domain types, so they live here, below the store; the rest of the player actions are in
@@ -29,6 +29,7 @@ str_enum! {
     ControlKind {
         Panel = "panel",
         ResultCard = "result_card",
+        LevelUp = "level_up",
         MechanicsChoice = "mechanics_choice",
     }
 }
@@ -94,6 +95,9 @@ pub fn player_control_origin(
             ("button_index", index.clone()),
         ]);
     }
+    if kind == Some(ControlKind::LevelUp) && keys_are(source, &["kind"]) {
+        return extend(vec![("control", ControlKind::LevelUp.as_str().into())]);
+    }
     if kind == Some(ControlKind::MechanicsChoice)
         && keys_are(
             source,
@@ -157,6 +161,8 @@ pub fn valid_player_action_consequence(payload: &JsonMap, expected_revision: i64
         })
     } else if control == Some(ControlKind::Panel) {
         json!({"kind": "panel", "surface_id": get("surface_id"), "action_id": get("panel_action_id")})
+    } else if control == Some(ControlKind::LevelUp) {
+        json!({"kind": "level_up"})
     } else {
         json!({"kind": "result_card", "action_id": get("source_action_id"), "button_index": get("button_index")})
     };

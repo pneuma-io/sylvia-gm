@@ -984,6 +984,18 @@ fn ease_choices(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'s
     Some(())
 }
 
+/// The same question for a number: one that took whole numbers may take any number. Its limits are
+/// compared whole. The other way round stops the update, since an earlier call may hold a fraction.
+fn ease_number(before: &JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) {
+    let is = |schema: &JsonMap, kind: &str| schema.get("type").and_then(Json::as_str) == Some(kind);
+    if is(before, "integer") && is(after, "number") {
+        after.insert("type".into(), "integer".into());
+        if !classes.contains(&"widened_number_inputs") {
+            classes.push("widened_number_inputs");
+        }
+    }
+}
+
 /// Whether every source document stays: its id, its document, its media type and its licence. Its
 /// version and hash say which text of the document a version was made from, and a Ruleset compiled
 /// from `ruleset-source.yaml` names that file here and a Setting names its own files, so both change
@@ -996,8 +1008,8 @@ fn keeps_source_documents(before: &[ContentSourceAuthority], after: &[ContentSou
 }
 
 /// Takes out of an input what the review accepts, at every depth: its description, which tells the
-/// model what to pass and never decides whether a call is valid, its first type, its choices, and
-/// `ease_inputs` for every object inside it. It goes through an object's `properties` and an
+/// model what to pass and never decides whether a call is valid, its first type, its choices, a whole
+/// number that became any number, and `ease_inputs` for every object inside it. It goes through an object's `properties` and an
 /// array's `items`, and nowhere else. Whatever it leaves is compared whole.
 fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'static str>) -> Option<()> {
     for schema in [&mut *before, &mut *after] {
@@ -1007,6 +1019,7 @@ fn ease_inside(before: &mut JsonMap, after: &mut JsonMap, classes: &mut Vec<&'st
     }
     ease_first_type(before, after, classes);
     ease_choices(before, after, classes)?;
+    ease_number(before, after, classes);
     if [&*before, &*after].iter().all(|schema| schema.get("properties").and_then(Json::as_object).is_some()) {
         let closed = before.get("additionalProperties") == Some(&Json::Bool(false))
             && !before.contains_key("patternProperties");
@@ -1313,7 +1326,8 @@ fn compare(
         report.report(&format!("{path}.tools.{}", prior.name), contract_changed);
     }
     for prior in &old.state_schemas {
-        if new.state_schemas.iter().rev().find(|item| item.key == prior.key) != Some(prior) {
+        let other = new.state_schemas.iter().rev().find(|item| item.key == prior.key);
+        if !other.is_some_and(|other| prior.same_contract(other)) {
             report.report(&format!("{path}.state_schemas.{}", prior.key), contract_changed);
         }
     }
@@ -1519,14 +1533,17 @@ fn review(
     if state.lifecycle != LifecycleState::Active || state.writer != WriterRole::Dm {
         report.report("campaign", "Select an active, playable campaign.");
     }
-    if store.current_open_turn(campaign_id)?.is_some()
+    // A waiting choice keeps the session open, so it is the one thing to put right first.
+    if store.pending_mechanics_action(campaign_id)?.is_some() {
+        report.report(
+            "session",
+            "A choice is still waiting for your answer in the story. Answer it, then update.",
+        );
+    } else if store.current_open_turn(campaign_id)?.is_some()
         || !snapshot.turns.iter().any(|(_, status)| *status == TurnStatus::Completed)
     {
         report
             .report("session", "Use Stop Session to reach a completed TURN checkpoint, then preview again.");
-    }
-    if store.pending_mechanics_action(campaign_id)?.is_some() {
-        report.report("session", "Resolve the pending rules decision before updating.");
     }
     for context in store.campaign_session_contexts(campaign_id, &[])? {
         let queue = context.messages.iter().rev().find(|message| {
@@ -1777,6 +1794,9 @@ fn review(
         notice.push_str(
             "Actions describe their inputs more fully, and some can be left for Sylvia to work out. ",
         );
+    }
+    if flag("widened_number_inputs") {
+        notice.push_str("Some actions take fractions where they took whole numbers. ");
     }
     if flag("retired_unavailable_actions") {
         notice.push_str("Actions that always refused are removed. ");
@@ -2086,6 +2106,27 @@ mod tests {
             }
             let first_list = tool_input_change(&open[at], &before[at], None);
             assert_eq!(first_list.unwrap(), ["changed_input_choices"], "{at}");
+        }
+    }
+
+    /// A whole number may become any number, in an input and inside one, with its limits as they were.
+    /// Any number that must now be whole stops the update, and so does a limit that changes with it.
+    #[test]
+    fn a_whole_number_may_become_any_number() {
+        let shapes = |tons: serde_json::Value| {
+            let [object, list] = inside(json!({"tons": tons}), None);
+            [schema(json!({"tons": tons}), &["tons"]), object, list]
+        };
+        let whole = shapes(json!({"type": "integer", "minimum": 0, "maximum": 5}));
+        let any = shapes(json!({"type": "number", "minimum": 0, "maximum": 5}));
+        let less = shapes(json!({"type": "number", "minimum": 0, "maximum": 4}));
+        let text = shapes(json!({"type": "string"}));
+        for at in 0..3 {
+            let change = tool_input_change(&whole[at], &any[at], None);
+            assert_eq!(change.unwrap(), ["widened_number_inputs"], "{at}");
+            for (before, after) in [(&any, &whole), (&whole, &less), (&whole, &text)] {
+                assert!(tool_input_change(&before[at], &after[at], None).is_none(), "{at}");
+            }
         }
     }
 

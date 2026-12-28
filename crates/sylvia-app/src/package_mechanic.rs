@@ -4,34 +4,41 @@
 //! [`materialize_player_action_previewer`] check and preview a player's direct action on copied
 //! state, the previewer through the player-known scene boundary.
 
+use crate::character_building::action::{self, NotTaken};
+use crate::character_building::card::mistaken;
+use crate::character_building::{Rules, Stage, Unavailable};
+use crate::package_host::{runtime_parameters, PackageHost};
 use crate::package_runtime::{parse_runtime, validate_runtime_declaration, PackageRuntimeFailure};
 use crate::player_actions::{PlayerControls, SpatialOperation};
 use crate::result_cards::{project_activity_label, project_result_card};
 use crate::shipped_rules;
 use serde_json::json;
 use std::cell::Cell;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::collections::BTreeSet;
+use std::sync::{Arc, OnceLock};
 use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome, MechanicsChoiceRequest};
 use sylvia_domain::error::DomainError;
-use sylvia_domain::package_library::{canonical_json_bytes, ToolDeclaration};
+use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDeclaration, ToolDeclaration};
 use sylvia_engine::dice::{Dice, RolledDie};
-use sylvia_engine::exec::bridge::{json_safe, mutable_json, nested_get};
+use sylvia_engine::exec::bridge::{json_safe, nested_get, Held};
 use sylvia_engine::exec::context::{deep_copy, ChoiceControl, NestedMode, ProcedureExecutor};
-use sylvia_engine::exec::procedures::ExecProcedure;
-use sylvia_engine::exec::spending::{BridgeCounts, Cost, Ledger, TurnCount};
+use sylvia_engine::exec::spending::{BridgeCounts, Cost, TurnCount};
 use sylvia_engine::exec::tool::{holder_count, prepare_tool_context, reads_open, Prepared, ToolResult};
 use sylvia_engine::exec::ExecutionContext;
 use sylvia_engine::exec::{
     execute_tool, Combat, ExecError, ExecTool, FailedValue, MemoryStateBridge, StateBridge, ToolHost,
 };
+use sylvia_engine::expr::eval::{Limit, RanOut, RanOutAt};
 use sylvia_engine::expr::value::{Dict, Value};
 use sylvia_engine::expr::ExecutionBudget;
 use sylvia_engine::ruleset::action_guarantees::ActionGuarantees;
-use sylvia_engine::ruleset::expression_names::{roots_read, step_names, tool_names};
+use sylvia_engine::ruleset::character_building::ACTION_PARAMETERS;
+use sylvia_engine::ruleset::character_features::Feature;
+use sylvia_engine::ruleset::expression_names::roots_read;
 use sylvia_engine::ruleset::runtime_tables::RuntimeTables;
+use sylvia_store::narration::NarrationState;
 
 /// The kind of a consequence that records one value a rule couldn't work out: `rule`, `value` as
 /// the ruleset writes it, `reason` and `player_told`. It is private: the player's page and the Game
@@ -40,6 +47,9 @@ pub const VALUE_NOT_WORKED_OUT: &str = "value_not_worked_out";
 /// The result field that says part of an action's rule couldn't be worked out. The player's page
 /// shows a sentence of its own for it.
 pub const PART_NOT_WORKED_OUT: &str = "part_not_worked_out";
+/// The kind of the kept diagnostic for an action that looked for a way and ran out
+/// ([`RunNotes::keep_ran_out`]).
+pub const RAN_OUT_ON_THE_WAY: &str = "ran_out_on_the_way";
 const NOT_WORKED_OUT_FOR_THE_GM: &str =
     "Part of this rule couldn't be worked out, so that part did nothing. The \
      action went ahead. Narrate only what the result shows.";
@@ -49,8 +59,8 @@ const NOT_WORKED_OUT_FOR_THE_GM: &str =
 pub enum MechanicFailure {
     /// The Ruleset refusing, which the owner passes on.
     Rejected(DomainError),
-    /// A tool that declares `failed_values: refuse` met these values it couldn't work out, so the
-    /// run writes nothing.
+    /// A tool that declares `failed_values: refuse`, or one that saves the player's choices, met
+    /// these values it couldn't work out, so the run writes nothing.
     NotWorkedOut(Vec<FailedValue>),
     /// Any other failure: its class, message and cause, which the owner records in its
     /// `ruleset_execution_defect` audit.
@@ -84,6 +94,45 @@ pub(crate) fn not_worked_out(failed: FailedValue, refused: bool) -> JsonMap {
     }))
 }
 
+/// What a run leaves beside its outcome or its failure, the steps it resolves first included.
+#[derive(Default)]
+pub(crate) struct RunNotes {
+    /// The dice it rolled.
+    pub(crate) rolled: Vec<RolledDie>,
+    /// Each time it looked for a way and ran out.
+    ran_out: Vec<RanOut>,
+    /// Why an answered question's run failed in the rules themselves.
+    pub(crate) mistake: Option<MechanicFailure>,
+}
+
+impl RunNotes {
+    /// Keeps a private record of each time the run of `tool_name` looked for a way and ran out: which
+    /// limit, where, and what it had used. The player is only told to choose a nearer spot.
+    pub(crate) fn keep_ran_out(&self, narration: &NarrationState, package_id: &str, tool_name: &str) {
+        for ran_out in &self.ran_out {
+            narration.record_mechanics_diagnostic(object(json!({
+                "kind": RAN_OUT_ON_THE_WAY,
+                "package_id": package_id,
+                "tool_name": tool_name,
+                "limit": match ran_out.limit {
+                    Limit::Operations => "operations",
+                    Limit::Price => "price_of_the_way",
+                    Limit::MapRecords => "map_records",
+                },
+                "at": match ran_out.at {
+                    RanOutAt::BeforeTheMove => "before_the_move",
+                    RanOutAt::OnTheRoute => "on_the_way",
+                    RanOutAt::AfterTheMove => "after_the_move",
+                },
+                "operations": ran_out.operations,
+                "route_operations": ran_out.route_operations,
+                "legs": ran_out.legs,
+                "zones": ran_out.zones,
+            })));
+        }
+    }
+}
+
 /// A Ruleset refusal, or a failure when its reason is not model-safe.
 fn rejected(reason: &str, reasons: &[String]) -> MechanicFailure {
     match DomainError::ruleset_precondition_rejected(reason, reasons) {
@@ -92,166 +141,6 @@ fn rejected(reason: &str, reasons: &[String]) -> MechanicFailure {
             MechanicFailure::Failed { class: "ValueError", message: error.message().into(), cause: None }
         }
     }
-}
-
-/// The tools, configuration, definitions and procedures a package mechanic executes with.
-/// Execution never writes the configuration or definitions (values are copy-on-write), so one
-/// host is shared by every mechanic of a runtime.
-pub(crate) struct PackageHost {
-    tools: HashMap<String, ExecTool>,
-    ruleset_config: Value,
-    definitions: Value,
-    procedures: Vec<ExecProcedure>,
-    ledger: Option<Ledger>,
-    /// The names each tool and each procedure has, so a value's text is a formula or plain text.
-    tool_names: BTreeMap<String, Arc<BTreeSet<String>>>,
-    procedure_names: BTreeMap<String, Arc<BTreeSet<String>>>,
-}
-
-impl PackageHost {
-    fn new(runtime: &RuntimeTables) -> Self {
-        let section = |key: &str| match runtime
-            .ruleset
-            .iter()
-            .find(|(k, _)| matches!(k, Data::Str(text) if text == key))
-        {
-            Some((_, value @ Data::Dict(_))) => sylvia_engine::exec::tool::data_value(value),
-            _ => Value::dict(Dict::new()),
-        };
-        Self {
-            tools: runtime
-                .tools
-                .iter()
-                .filter_map(|(name, tool)| match name {
-                    Data::Str(name) => Some((name.clone(), ExecTool::from_def(name, tool))),
-                    _ => None,
-                })
-                .collect(),
-            ruleset_config: section("features"),
-            definitions: section("definitions"),
-            procedures: runtime
-                .procedures
-                .iter()
-                .filter_map(|(name, procedure)| match name {
-                    Data::Str(name) => Some(ExecProcedure::from_def(name, procedure)),
-                    _ => None,
-                })
-                .collect(),
-            ledger: Ledger::read(runtime),
-            tool_names: tool_names(&Data::Dict(runtime.ruleset.clone())),
-            procedure_names: runtime
-                .procedures
-                .iter()
-                .filter_map(|(name, procedure)| match name {
-                    Data::Str(name) => Some((name.clone(), Arc::new(step_names(&procedure.steps)))),
-                    _ => None,
-                })
-                .collect(),
-        }
-    }
-
-    /// One host per parsed runtime, for the 16 most recently used runtimes. The host is
-    /// immutable, so sharing it cannot change a result.
-    pub(crate) fn shared(runtime: &Arc<RuntimeTables>) -> Arc<Self> {
-        type Entries = Vec<(Arc<RuntimeTables>, Arc<PackageHost>)>;
-        static HOSTS: OnceLock<Mutex<Entries>> = OnceLock::new();
-        let hosts = HOSTS.get_or_init(|| Mutex::new(Vec::new()));
-        let mut entries = hosts.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(index) = entries.iter().position(|(known, _)| Arc::ptr_eq(known, runtime)) {
-            let entry = entries.remove(index);
-            let host = entry.1.clone();
-            entries.push(entry);
-            return host;
-        }
-        let host = Arc::new(Self::new(runtime));
-        entries.push((runtime.clone(), host.clone()));
-        while entries.len() > 16 {
-            entries.remove(0);
-        }
-        host
-    }
-}
-
-impl ToolHost for PackageHost {
-    fn tool(&self, name: &str) -> Option<&ExecTool> {
-        self.tools.get(name)
-    }
-    fn ruleset_config(&self) -> &Value {
-        &self.ruleset_config
-    }
-    fn definitions(&self) -> &Value {
-        &self.definitions
-    }
-    fn procedures(&self) -> &[ExecProcedure] {
-        &self.procedures
-    }
-    fn ledger(&self) -> Option<&Ledger> {
-        self.ledger.as_ref()
-    }
-    fn tool_names(&self, tool: &str) -> Option<Arc<BTreeSet<String>>> {
-        self.tool_names.get(tool).cloned()
-    }
-    fn procedure_names(&self, procedure: &str) -> Option<Arc<BTreeSet<String>>> {
-        self.procedure_names.get(procedure).cloned()
-    }
-    /// Nested calls: a declared tool's state-bound parameters are bound, keeping the arguments the
-    /// Ruleset passed explicitly.
-    fn nested_parameters(
-        &self,
-        tool: &str,
-        params: Dict,
-        bridge: Option<&dyn StateBridge>,
-    ) -> Result<Dict, ExecError> {
-        match (self.tools.get(tool), bridge) {
-            (Some(tool), Some(bridge)) => runtime_parameters(tool, &params, bridge, true),
-            _ => Ok(params),
-        }
-    }
-}
-
-/// One Ruleset-owned parameter read from package state.
-fn bound_runtime_parameter(bridge: &dyn StateBridge, path: &str) -> Result<Value, ExecError> {
-    let (root, child_path) = path.split_once('.').unwrap_or((path, ""));
-    if child_path.is_empty() {
-        return Err(ExecError::package_runtime("Runtime state-bound parameter path is invalid"));
-    }
-    let value = match root {
-        "combat" => nested_get(&Value::dict(bridge.combat().clone()), child_path),
-        "state" => bridge.read_field("state", child_path)?,
-        // Rejected by runtime validation before materialization.
-        _ => return Err(ExecError::package_runtime("Runtime state-bound parameter root is unsupported")),
-    };
-    if value == Value::None {
-        return Err(ExecError::package_runtime(format!(
-            "Runtime state-bound parameter '{path}' is unavailable"
-        )));
-    }
-    Ok(deep_copy(&value))
-}
-
-/// Bind public inputs to authority, and fill declared defaults; internal Ruleset calls keep their
-/// explicit arguments.
-pub(crate) fn runtime_parameters(
-    tool: &ExecTool,
-    parameters: &Dict,
-    bridge: &dyn StateBridge,
-    preserve_explicit: bool,
-) -> Result<Dict, ExecError> {
-    let Value::Dict(bound) = mutable_json(&Value::dict(parameters.clone())) else { unreachable!("a dict") };
-    let mut bound = (*bound).clone();
-    for parameter in &tool.parameters {
-        let name = parameter.name.to_str();
-        if parameter.from_state != Value::None && !(preserve_explicit && bound.contains_key(&name)) {
-            let path = match &parameter.from_state {
-                Value::Str(path) => path.to_string(),
-                other => other.to_str(),
-            };
-            bound.insert(name, bound_runtime_parameter(bridge, &path)?);
-        } else if !bound.contains_key(&name) && parameter.default != Value::None {
-            bound.insert(name, deep_copy(&parameter.default));
-        }
-    }
-    Ok(bound)
 }
 
 /// Whether `text` may be repeated to the model: a match of `[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}`,
@@ -355,6 +244,8 @@ struct Inner {
     host: OnceLock<Arc<PackageHost>>,
     /// The runtime's `action_guarantees`, read on first use.
     guarantees: OnceLock<Option<Arc<ActionGuarantees>>>,
+    /// The character rules, when this tool is the one that takes a level by them.
+    character_rules: Option<(Arc<Rules>, Stage)>,
 }
 
 /// One exact package declaration compiled into a data-only closure. Cloning shares it; two
@@ -379,12 +270,15 @@ impl PartialEq for PackageMechanic {
     }
 }
 
+/// `participants` are the package's character declarations: a level is held to the schema and the
+/// state kind of the one it builds.
 pub fn materialize_package_mechanic(
     package_id: &str,
     package_version: &str,
     package_sha256: &str,
     declaration: &ToolDeclaration,
     runtime_bytes: &(impl crate::package_runtime::RuntimeBytes + ?Sized),
+    participants: &[ParticipantArtifactDeclaration],
 ) -> Result<PackageMechanic, PackageRuntimeFailure> {
     if package_id == "wotc.srd.5.2.1" {
         return Err(crate::package_runtime::rejection(
@@ -393,6 +287,16 @@ pub fn materialize_package_mechanic(
     }
     let runtime = parse_runtime(package_id, runtime_bytes)?;
     validate_runtime_declaration(&runtime, declaration)?;
+    let character_rules = match carries_out(&runtime, &declaration.name) {
+        Some(stage) => match Rules::of_package(package_id, runtime_bytes, participants) {
+            Ok(rules) => Some((Arc::new(rules), stage)),
+            Err(Unavailable::NoCharacterBuilding) => None,
+            Err(Unavailable::Invalid(errors)) => {
+                return Err(crate::package_runtime::rejection(&errors.join("; ")))
+            }
+        },
+        None => None,
+    };
     Ok(PackageMechanic(Arc::new(Inner {
         package_id: package_id.to_owned(),
         package_version: package_version.to_owned(),
@@ -402,7 +306,16 @@ pub fn materialize_package_mechanic(
         runtime,
         host: OnceLock::new(),
         guarantees: OnceLock::new(),
+        character_rules,
     })))
+}
+
+/// The flow of the runtime's `character_building` that names `tool` as its `action`.
+fn carries_out(runtime: &RuntimeTables, tool: &str) -> Option<Stage> {
+    use sylvia_engine::ruleset::character_building::{flow_actions, SECTION};
+    let actions = flow_actions(runtime.section(SECTION)?);
+    let (flow, _) = actions.iter().find(|(_, action)| action == tool)?;
+    [Stage::Advancement, Stage::BetweenLevels].into_iter().find(|stage| stage.name() == *flow)
 }
 
 /// A runtime's `action_guarantees`, if it declares any. Package admission validated the section,
@@ -416,16 +329,16 @@ impl PackageMechanic {
     /// Run the tool once against `context`, with the host's action guarantees when its runtime
     /// declares them (`crate::action_guarantees`).
     pub fn execute(&self, context: &MechanicContext) -> Result<MechanicOutcome, MechanicFailure> {
-        self.execute_noting(context, &mut Vec::new())
+        self.execute_noting(context, &mut RunNotes::default())
     }
 
-    /// [`Self::execute`], with every die the action rolls added to `rolled`.
+    /// [`Self::execute`], adding to `notes`.
     pub(crate) fn execute_noting(
         &self,
         context: &MechanicContext,
-        rolled: &mut Vec<RolledDie>,
+        notes: &mut RunNotes,
     ) -> Result<MechanicOutcome, MechanicFailure> {
-        crate::action_guarantees::execute(self, context, rolled)
+        crate::action_guarantees::execute(self, context, notes)
     }
 
     /// The dice an action had rolled when it stopped to ask `context`'s question, which is still
@@ -436,9 +349,9 @@ impl PackageMechanic {
         context: &MechanicContext,
         question: &MechanicsChoiceRequest,
     ) -> Option<Vec<RolledDie>> {
-        let mut rolled = Vec::new();
-        let outcome = self.execute_noting(context, &mut rolled).ok()?;
-        (outcome.choice.as_ref() == Some(question)).then_some(rolled)
+        let mut notes = RunNotes::default();
+        let outcome = self.execute_noting(context, &mut notes).ok()?;
+        (outcome.choice.as_ref() == Some(question)).then_some(notes.rolled)
     }
 
     pub(crate) fn tool_name(&self) -> &str {
@@ -447,6 +360,28 @@ impl PackageMechanic {
 
     pub(crate) fn namespace(&self) -> &str {
         &self.0.package_id
+    }
+
+    /// The package's character rules, when this tool is the action that takes a level by them.
+    pub(crate) fn level_rules(&self) -> Option<&Rules> {
+        self.rules_of(Stage::Advancement)
+    }
+
+    /// The package's character rules, when this tool is the action that carries out `stage`.
+    pub(crate) fn rules_of(&self, stage: Stage) -> Option<&Rules> {
+        self.0.character_rules.as_ref().filter(|(_, own)| *own == stage).map(|(rules, _)| &**rules)
+    }
+
+    /// What the player reads when this tool, which carries out their choices, can't because of a mistake in
+    /// the rules; `None` for every other tool.
+    pub(crate) fn mistaken(&self) -> Option<&'static str> {
+        self.0.character_rules.as_ref().map(|(_, stage)| mistaken(*stage))
+    }
+
+    /// Whether only the player's card runs this tool: the action of the choices asked outside a level.
+    /// The campaign's catalog leaves it out, so the Game Master is not offered it and can't call it.
+    pub(crate) fn runs_from_a_card_only(&self) -> bool {
+        self.rules_of(Stage::BetweenLevels).is_some()
     }
 
     /// Whether the runtime declares this tool as an end of the turn.
@@ -463,31 +398,30 @@ impl PackageMechanic {
 
     /// Run one tool of this runtime once against `context`. `name` is the declared tool for an
     /// ordinary call; the host's guarantees run others (a completion's dry run, a boundary's
-    /// resolution), each with `salt` added to the seed's basis so its dice are its own. An
-    /// `isolated` run (a dry run, a measurement) draws every roll from its own seeded stream, even
-    /// when a scripted or recorded source is installed for the process, so the rolls that stream
-    /// gives the real calls don't move; its result is thrown away. A boundary's resolution draws
-    /// from the campaign's saved revision and the step instead of the call and the reply it runs in:
-    /// a refused end saves nothing, so ending the turn again gives the unfinished action the same
-    /// roll, and any later turn or fight begins from a later revision and rolls anew.
+    /// resolution), each with `salt` added to the seed's basis so its dice are its own. A
+    /// run that isn't [`Rolls::Campaign`] (a dry run, a measurement, a preview) is thrown away. A
+    /// boundary's resolution draws from the campaign's saved revision and the step instead of the call
+    /// and the reply it runs in: a refused end saves nothing, so ending the turn again gives the
+    /// unfinished action the same roll, and any later turn or fight begins from a later revision and
+    /// rolls anew.
     pub(crate) fn run(
         &self,
         name: &str,
         context: &MechanicContext,
         salt: Option<&str>,
-        isolated: bool,
+        rolls: Rolls,
     ) -> Result<MechanicOutcome, MechanicFailure> {
-        self.run_noting(name, context, salt, isolated, &mut Vec::new())
+        self.run_noting(name, context, salt, rolls, &mut RunNotes::default())
     }
 
-    /// [`Self::run`], with every die it rolls added to `rolled`.
+    /// [`Self::run`], adding to `notes`.
     pub(crate) fn run_noting(
         &self,
         name: &str,
         context: &MechanicContext,
         salt: Option<&str>,
-        isolated: bool,
-        rolled: &mut Vec<RolledDie>,
+        rolls: Rolls,
+        notes: &mut RunNotes,
     ) -> Result<MechanicOutcome, MechanicFailure> {
         let inner = &*self.0;
         let host = inner.host.get_or_init(|| PackageHost::shared(&inner.runtime)).clone();
@@ -512,7 +446,7 @@ impl PackageMechanic {
         });
         let parameters_json = json_safe(&Value::dict(parameters.clone()))?;
         let mut basis = JsonMap::new();
-        if salt.is_none() || isolated {
+        if salt.is_none() || !matches!(rolls, Rolls::Campaign) {
             basis.insert("turn_id".into(), Json::String(context.turn_id.clone()));
             basis.insert("action_id".into(), Json::String(context.action_id.clone()));
         } else {
@@ -533,6 +467,30 @@ impl PackageMechanic {
         basis.insert("parameters".into(), parameters_json.clone());
         let digest = sylvia_base::hash::sha256(canonical_json_bytes(&Json::Object(basis)));
         let seed = u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"));
+        // The picks are checked before the action runs, and the character is finished after.
+        let level = match inner.character_rules.as_ref().filter(|_| name == inner.tool_name) {
+            None => None,
+            Some((rules, stage)) => {
+                let given = object(parameters_json.clone());
+                match rules.begin_level(*stage, &given, &context.state, &context.participants) {
+                    Ok(level) => Some(level),
+                    Err(NotTaken::Refused(lines)) => {
+                        let first = lines.first().map_or("", String::as_str);
+                        return Err(rejected(first, &lines));
+                    }
+                    Err(NotTaken::Defect(defect)) => {
+                        return Err(MechanicFailure::package_runtime(
+                            "Package mechanic execution failed",
+                            Some(defect),
+                        ))
+                    }
+                }
+            }
+        };
+        let parameters = match &level {
+            Some(level) => level.inputs(&parameters, !context.by_player),
+            None => parameters,
+        };
         let mut dice = Dice::new();
         let shipped =
             shipped_rules::is_shipped(&inner.package_id, &inner.package_version, &inner.package_sha256);
@@ -554,13 +512,21 @@ impl PackageMechanic {
                 )
             })
         };
-        let executed = if isolated {
-            // A source of the run's own takes precedence over an installed one.
-            dice.use_roll_source(Box::new(sylvia_engine::dice_stream::DiceStream::from_u64(seed)), execute).0
-        } else {
-            execute(&mut dice)
+        // A source of the run's own takes precedence over an installed one.
+        let executed = match rolls {
+            Rolls::Campaign => execute(&mut dice),
+            Rolls::Isolated => {
+                dice.use_roll_source(
+                    Box::new(sylvia_engine::dice_stream::DiceStream::from_u64(seed)),
+                    execute,
+                )
+                .0
+            }
+            Rolls::Lowest => dice.use_roll_source(Box::new(Edge { highest: false }), execute).0,
+            Rolls::Highest => dice.use_roll_source(Box::new(Edge { highest: true }), execute).0,
         };
-        rolled.extend_from_slice(dice.rolled());
+        notes.rolled.extend_from_slice(dice.rolled());
+        notes.ran_out.extend(budget.ran_out_on.take());
         let result = match executed {
             Ok(result) => result,
             Err(ExecError::Suspended(request)) => {
@@ -642,6 +608,38 @@ impl PackageMechanic {
                 })
             }
         };
+        let mut published = published;
+        let mut disagreements = Vec::new();
+        if let Some(level) = &level {
+            // The player has read what their choices give, so they get all of it or keep what they had.
+            let failed = budget.failed_values.borrow();
+            if failed.iter().any(|failed| failed.felt) {
+                return Err(MechanicFailure::NotWorkedOut(failed.clone()));
+            }
+            drop(failed);
+            let defect =
+                |defect| MechanicFailure::package_runtime("Package mechanic execution failed", Some(defect));
+            disagreements = level.finish(&mut bridge).map_err(defect)?;
+            let answered = context.choice_resolution.is_some();
+            if let Some(choice) = level.unsaved(&mut bridge, answered).map_err(defect)? {
+                return Err(MechanicFailure::NotWorkedOut(vec![FailedValue {
+                    rule: name.to_owned(),
+                    value: format!("picks.{choice}"),
+                    reason: "The action didn't save this pick: the character is still asked for it".into(),
+                    felt: true,
+                }]));
+            }
+            // The result shows the finished character.
+            let [character, character_state, _] = ACTION_PARAMETERS;
+            if let Some(Value::Str(id)) = parameters.get(character) {
+                if published.contains_key(character) {
+                    published.insert(character.into(), bridge.get_participant(id)?);
+                }
+                if published.contains_key(character_state) {
+                    published.insert(character_state.into(), bridge.get_entity(id)?);
+                }
+            }
+        }
         // Spatial results, and what was copied from them, stay private.
         let private = bridge.spatial().private_variables();
         let visible_context: Dict = published.into_iter().filter(|(key, _)| !private.contains(key)).collect();
@@ -749,6 +747,8 @@ impl PackageMechanic {
             consequence.insert("evidence".into(), Json::Object(item));
             consequences.push(consequence);
         }
+        let character = parameters_json.get(ACTION_PARAMETERS[0]).cloned().unwrap_or(Json::Null);
+        consequences.extend(disagreements.iter().map(|found| action::consequence(&character, found)));
         Ok(MechanicOutcome {
             result: safe_result,
             mutations: bridge.mutations()?,
@@ -756,6 +756,31 @@ impl PackageMechanic {
             consequences,
             choice: None,
         })
+    }
+}
+
+/// Where a run's rolls come from ([`PackageMechanic::run`]). All but the first leave the campaign's
+/// dice, and a scripted or recorded source installed for the process, where they were.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Rolls {
+    /// The action's own dice.
+    Campaign,
+    /// The run's own seeded stream.
+    Isolated,
+    /// Every die at its lowest face.
+    Lowest,
+    /// Every die at its highest face.
+    Highest,
+}
+
+/// Every roll at one end of its range.
+struct Edge {
+    highest: bool,
+}
+
+impl sylvia_engine::dice::RollSource for Edge {
+    fn randint(&mut self, a: i128, b: i128) -> sylvia_engine::error::EngineResult<i128> {
+        Ok(if self.highest { b } else { a })
     }
 }
 
@@ -901,6 +926,10 @@ impl StateBridge for PlayerViewBridge {
         Ok(Value::from_json(&self.inner.spatial_mut().snapshot(scene_path, &scene)?))
     }
 
+    fn spatial_zones(&mut self, scene_path: &str) -> u64 {
+        self.inner.spatial_mut().zones(scene_path)
+    }
+
     fn spatial_query(
         &mut self,
         scene_path: &str,
@@ -937,6 +966,19 @@ impl StateBridge for PlayerViewBridge {
         let field = scene_path.strip_prefix("state.").unwrap_or(scene_path);
         self.write_field("state", field, Value::from_json(&Json::Object(advanced)))?;
         Ok(Value::from_json(&result))
+    }
+
+    fn hold(&self) -> Held {
+        let mut held = self.inner.hold();
+        held.shown_combat = Some(self.combat.clone());
+        held
+    }
+
+    fn put_back(&mut self, mut held: Held) {
+        if let Some(combat) = held.shown_combat.take() {
+            self.combat = combat;
+        }
+        self.inner.put_back(held);
     }
 
     fn register_spatial_private_variable(&mut self, name: &str) {
@@ -1210,6 +1252,8 @@ pub fn materialize_player_action_previewer(
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PlayerDecision {
     pub reason: Option<String>,
+    /// What the refusing precondition says answers it (its `opens`).
+    pub opens: Option<String>,
     /// Whether the reason is a cost the holder can't pay.
     pub unpaid: bool,
     pub cost: Vec<Cost>,
@@ -1230,19 +1274,42 @@ impl Seen {
     }
 }
 
+/// The features one tool uses, and the inputs that say whose and which.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsedFeatures {
+    pub holder_input: String,
+    pub feature_input: String,
+    /// In the author's order.
+    pub features: Vec<UsedFeature>,
+}
+
+/// A feature a character can use, in the player's words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsedFeature {
+    pub id: String,
+    pub label: String,
+    pub text: Option<String>,
+    /// The inputs it needs picked, as a control's `choices`; null for none.
+    pub choices: Json,
+    /// The inputs the panel fills with what the player chose on it.
+    pub chosen: BTreeSet<String>,
+    /// The older control its own stands in for.
+    pub replaces: Option<String>,
+}
+
 /// The names a control's own declaration reads, with their values. They are kept as the evaluator
 /// reads them: a character's whole record is converted once, not for every expression over it.
 #[derive(Debug, Clone)]
 pub struct ControlNames(Dict);
 
-impl<const N: usize> From<[(&'static str, Json); N]> for ControlNames {
-    fn from(names: [(&'static str, Json); N]) -> Self {
+impl<const N: usize> From<[(&str, Json); N]> for ControlNames {
+    fn from(names: [(&str, Json); N]) -> Self {
         Self(names.iter().map(|(name, value)| ((*name).to_owned(), Value::from_json(value))).collect())
     }
 }
 
 impl ControlNames {
-    pub fn insert(&mut self, name: &'static str, value: &Json) {
+    pub fn insert(&mut self, name: &str, value: &Json) {
         self.0.insert(name.to_owned(), Value::from_json(value));
     }
 
@@ -1346,8 +1413,8 @@ impl PlayerActionChecker {
                 ..PlayerDecision::default()
             };
         }
-        let (mut cost, mut unpaid) = (Vec::new(), false);
-        let reason = match self.run(parameters, seen, open, placed, &mut cost, &mut unpaid) {
+        let mut told = PlayerDecision::default();
+        let reason = match self.run(parameters, seen, open, placed, &mut told) {
             Ok(reason) => reason,
             Err(ControlError::Rejected(reason)) => Some(reason),
             // An invalid expression or missing state cannot enable a control or expose its inputs.
@@ -1359,7 +1426,7 @@ impl PlayerActionChecker {
             }
             reason => reason,
         };
-        PlayerDecision { reason, unpaid, cost }
+        PlayerDecision { reason, ..told }
     }
 
     /// The Ruleset's words for the first condition it declares that the fight alone already fails.
@@ -1401,6 +1468,52 @@ impl PlayerActionChecker {
     /// Whether the Ruleset says what this tool costs; an empty `spends` says it costs nothing.
     pub fn declares_cost(&self) -> bool {
         self.0.host().tool(&self.0.tool_name).is_some_and(|tool| tool.spends.is_some())
+    }
+
+    /// The features this control's tool uses, when it is the tool its Ruleset uses them with.
+    pub fn used_features(&self) -> Option<UsedFeatures> {
+        let host = self.0.host();
+        let declared = host.features()?.declared();
+        let uses = declared.uses.as_ref().filter(|uses| uses.tool == self.0.tool_name)?;
+        let used = declared.features.iter().filter(|(_, feature)| feature.used.is_some());
+        Some(UsedFeatures {
+            holder_input: uses.holder.clone(),
+            feature_input: uses.feature.clone(),
+            features: used
+                .map(|(id, feature)| UsedFeature {
+                    id: id.clone(),
+                    label: feature.label.clone(),
+                    text: feature.text.clone(),
+                    choices: feature
+                        .used
+                        .as_ref()
+                        .filter(|used| !used.picks.is_empty())
+                        .and_then(|used| serde_json::to_value(&used.picks).ok())
+                        .unwrap_or_default(),
+                    chosen: feature.used.iter().flat_map(|used| used.chosen.keys().cloned()).collect(),
+                    replaces: feature.used.as_ref().and_then(|used| used.replaces.clone()),
+                })
+                .collect(),
+        })
+    }
+
+    /// The features `character` has and can use, by id; none when the Ruleset can't work it out.
+    pub fn features_held(&self, character: &str, seen: &Seen) -> BTreeSet<String> {
+        self.held(character, seen, |feature| feature.used.is_some())
+    }
+
+    /// Whether `character` has a feature that answers at `moment` with `change`; not when the Ruleset
+    /// can't work it out.
+    pub fn has_answer(&self, character: &str, seen: &Seen, moment: &str, change: &str) -> bool {
+        !self.held(character, seen, |feature| feature.answers_with(moment, change)).is_empty()
+    }
+
+    fn held(&self, character: &str, seen: &Seen, kind: impl Fn(&Feature) -> bool) -> BTreeSet<String> {
+        let (host, tool) = (self.0.host(), &self.0.tool_name);
+        let held = |mut bridge| {
+            sylvia_engine::exec::features_held::held(&*host, &mut bridge, tool, character, kind).ok()
+        };
+        seen.bridge(&self.0.package_id).ok().and_then(held).unwrap_or_default()
     }
 
     /// What the Ruleset's turn gives `entity`, and what is left of it.
@@ -1456,7 +1569,8 @@ impl PlayerActionChecker {
         Some(after)
     }
 
-    /// The campaign's records once this tool's cost for these inputs is taken, or `None` when it
+    /// The campaign's records once this tool's cost for these inputs is taken, and the use of a
+    /// feature is counted, or `None` when it
     /// takes nothing now: it costs nothing, can't be paid, or its own preconditions refuse it.
     pub fn paid(&self, parameters: &JsonMap, seen: &Seen, open: &BTreeSet<String>) -> Option<Seen> {
         let inner = &*self.0;
@@ -1478,8 +1592,10 @@ impl PlayerActionChecker {
             None,
             NestedMode::Preflight,
         );
-        let Ok(Prepared::Context(ctx)) = prepared else { return None };
+        let Ok(Prepared::Context(mut ctx)) = prepared else { return None };
         let counts = sylvia_engine::exec::spending::after(&ctx.extras.charges);
+        let used =
+            sylvia_engine::exec::feature_use::recorded(&inner.tool_name, host.features(), &mut ctx).ok()?;
         let mut after = seen.clone();
         let entities = after.state.get_mut(&format!("{}.entities", inner.package_id))?;
         for ((entity, field), count) in counts {
@@ -1489,17 +1605,23 @@ impl PlayerActionChecker {
             }
             *at = count.into();
         }
+        if let Some((holder, records)) = used {
+            let holder = entities.get_mut(&holder)?.as_object_mut()?;
+            for (field, record) in &records {
+                holder.insert(field.clone(), json_safe(record).ok()?);
+            }
+        }
         Some(after)
     }
 
+    /// Why it can't be done, if it can't; `told` gets the cost, and what answers a refusal.
     fn run(
         &self,
         parameters: &JsonMap,
         seen: &Seen,
         open: &BTreeSet<String>,
         placed: bool,
-        cost: &mut Vec<Cost>,
-        unpaid: &mut bool,
+        told: &mut PlayerDecision,
     ) -> Control<Option<String>> {
         let inner = &*self.0;
         let host = inner.host();
@@ -1523,13 +1645,14 @@ impl PlayerActionChecker {
             )?;
             let mut ctx = match prepared {
                 Prepared::Result(result) => {
-                    cost.clone_from(&result.cost);
-                    *unpaid = !result.cost.is_empty();
+                    told.cost.clone_from(&result.cost);
+                    told.opens.clone_from(&result.player_opens);
+                    told.unpaid = !result.cost.is_empty();
                     return Ok(Some(unmet_reason(&result, &tool.pre_conditions)));
                 }
                 Prepared::Context(ctx) => ctx,
             };
-            cost.clone_from(&ctx.extras.cost);
+            told.cost.clone_from(&ctx.extras.cost);
             prepare_player_control_values(&inner.policy, &mut ctx)?;
             for check in &inner.policy.checks {
                 if reads_open(&check.condition, open) {
@@ -1748,6 +1871,7 @@ pub fn take_player_facing_lines(result: &mut Json) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     use std::sync::Arc;
 
     fn rules(errors: &[&str]) -> Value {
@@ -1797,5 +1921,65 @@ mod tests {
         );
         let retreat = "Finish the forced retreat (begin_srd_reaction_retreat) before ending the turn.";
         assert_eq!(refused(Some("precondition"), retreat, &[retreat]), GENERAL);
+    }
+
+    /// What a player's own preview reads after steps are taken back: where the body stands, the fight,
+    /// and a map that answers again.
+    #[test]
+    fn a_players_view_goes_back_with_the_steps_taken_back() {
+        let runner = json!({
+            "id": "runner", "map_id": "field", "position": [2.5, 2.5, 0.0],
+            "footprint": {"kind": "box", "half_extents": [0.4, 0.4]}, "height": 1.8, "facing": [1, 0],
+            "active": true, "movement": "blocking", "visibility": "opaque",
+            "metadata": {"player": {"label": "Runner", "kind": "unit"}},
+        });
+        let scene = json!({
+            "format": 1,
+            "map": {
+                "id": "field", "revision": 0, "bounds": {"min": [0, 0, 0], "max": [20, 20, 10]},
+                "grid": {"cell_size": 1, "unit": "m", "origin": [0, 0]},
+                "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 10}],
+            },
+            "geometry": [], "entities": [runner], "zones": [], "terrain": [],
+        });
+        let roots = json!({
+            "views.state": {"scene": scene}, "views.entities": {}, "views.combat": {"round": 1},
+        });
+        let Value::Dict(roots) = Value::from_json(&roots) else { unreachable!("an object") };
+        let memory = MemoryStateBridge::new("views", &roots, None).expect("a bridge");
+        let mut view = PlayerViewBridge::new(memory).expect("a view");
+        let step = |to: f64| {
+            Value::from_json(&json!({
+                "map_id": "field", "expected_revision": 0, "target": {"kind": "entity", "id": "runner"},
+                "patch": {"position": [to, 2.5, 0.0]},
+            }))
+        };
+        let clear_way = |view: &mut PlayerViewBridge| {
+            let ahead = Value::from_json(&json!({
+                "map_id": "field", "moving_entity_id": "runner", "destination": [12.5, 2.5, 0.0],
+                "include_entities": true,
+            }));
+            let result = view.spatial_query("state.scene", "sweep", &ahead, &Value::None).expect("an answer");
+            json_safe(&nested_get(&result, "distance")).expect("a number")
+        };
+        let stands = |view: &PlayerViewBridge| {
+            let Value::List(bodies) = view.read_field("state", "scene.entities").expect("the bodies") else {
+                panic!("a list of bodies")
+            };
+            json_safe(&nested_get(&bodies[0], "position")).expect("a place")
+        };
+
+        let first = clear_way(&mut view);
+        let held = view.hold();
+        view.spatial_mutation("state.scene", &step(8.5)).expect("a step");
+        view.combat_mut().insert("round".into(), Value::Int(7));
+        assert_ne!(clear_way(&mut view), first, "the step counts until it is taken back");
+        view.put_back(held);
+
+        assert_eq!(stands(&view), json!([2.5, 2.5, 0.0]));
+        assert_eq!(view.combat()["round"], Value::Int(1));
+        assert_eq!(clear_way(&mut view), first, "the map answers as it did");
+        view.spatial_mutation("state.scene", &step(5.5)).expect("another step from the same place");
+        assert_eq!(stands(&view), json!([5.5, 2.5, 0.0]));
     }
 }

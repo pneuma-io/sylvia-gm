@@ -1,0 +1,10 @@
+# The batch's scenarios name SRD Lite's own actions and spells; each pull request listed its lines.
+ruleset-names crates/sylvia-engine -1
+ruleset-names crates/sylvia-owner +200
+# What the batch's rules data fixed, and the declarations that came with it.
+ruleset-check sylvia.srd-lite.bg3:precondition_reason_missing -4
+ruleset-check sylvia.srd-lite.bg3:runtime_call_input_missing -4
+ruleset-check sylvia.srd-lite.bg3:runtime_expression_name_unknown -30
+ruleset-check sylvia.srd-lite.bg3:runtime_placeholder_name_unknown -13
+ruleset-check sylvia.srd-lite.bg3:state_kind_schema_outside_kind +4
+ruleset-check sylvia.srd-lite.bg3:state_kinds_missing -1

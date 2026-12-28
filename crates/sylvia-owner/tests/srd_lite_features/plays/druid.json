@@ -1,0 +1,551 @@
+{
+  "druid.wild_resurgence/slot-to-use": {
+    "hero": {"level": 5, "pools": {"wild_shape": [0, 2], "spell_slot_1": [4, 4]}},
+    "steps": [
+      {
+        "press": "wild_resurgence",
+        "picks": {"slot_level": 1},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"},
+          {"at": "hero.resources.spell_slot_1", "equals": 3}
+        ]
+      }
+    ]
+  },
+  "druid.wild_resurgence/one-left": {
+    "hero": {"level": 5, "pools": {"wild_shape": [1, 2], "spell_slot_1": [4, 4]}},
+    "steps": [
+      {
+        "do": [{"use": {"wild_resurgence": {"slot_level": 1}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.spell_slot_1", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "druid.wild_resurgence/twice-one-turn": {
+    "hero": {"level": 5, "pools": {"wild_shape": [0, 2], "spell_slot_1": [4, 4]}},
+    "fight": true,
+    "steps": [
+      {
+        "do": [
+          {"use": {"wild_resurgence": {"slot_level": 1}}},
+          {"use": "wild_resurgence_slot"},
+          {"use": {"wild_resurgence": {"slot_level": 1}}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.2.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.wild_shape", "equals": 0}
+        ]
+      },
+      {
+        "do": [
+          {"ends_the_turn": true},
+          {"ends_the_turn": true},
+          {"use": {"wild_resurgence": {"slot_level": 1}}}
+        ],
+        "shows": [
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "hero.resources.wild_shape", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "druid.wild_resurgence/use-to-slot": {
+    "hero": {"level": 5, "pools": {"wild_shape": [2, 2], "spell_slot_1": [0, 4]}},
+    "steps": [
+      {
+        "do": [{"use": "wild_resurgence_slot"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"},
+          {"at": "hero.resources.spell_slot_1", "book": "level_1_slots"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_resurgence/use-to-slot-again": {
+    "hero": {"level": 5, "pools": {"wild_shape": [2, 2], "spell_slot_1": [0, 4]}},
+    "steps": [
+      {"press": "wild_resurgence_slot", "shows": [{"at": "answered.status", "equals": "committed"}]},
+      {
+        "do": [{"rest": "short"}, {"use": "wild_resurgence_slot"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.spell_slot_1", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "druid.wild_resurgence/no-action": {
+    "hero": {
+      "level": 5,
+      "pools": {"wild_shape": [0, 2], "spell_slot_1": [4, 4]},
+      "state": {"spell_slow": true}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"take_dodge_action": {"actor": "hero"}}, {"use": {"wild_resurgence": {"slot_level": 1}}}],
+        "shows": [
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "did.1.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"}
+        ]
+      }
+    ]
+  },
+  "druid.wild_resurgence/no-action-slot": {
+    "hero": {
+      "level": 5,
+      "pools": {"wild_shape": [2, 2], "spell_slot_1": [0, 4]},
+      "state": {"spell_slow": true}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"take_dodge_action": {"actor": "hero"}}, {"use": "wild_resurgence_slot"}],
+        "shows": [
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "did.1.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"}
+        ]
+      }
+    ]
+  },
+  "druid.archdruid/ageing": {
+    "told": "How a body ages is the story's. No rule of play counts years.",
+    "steps": []
+  },
+  "druid.archdruid/evergreen": {
+    "hero": {"level": 20, "pools": {"wild_shape": [0, 4]}},
+    "fight": true,
+    "steps": [{"shows": [{"at": "hero.resources.wild_shape", "book": "wild_shape"}]}]
+  },
+  "druid.archdruid/evergreen-one-left": {
+    "hero": {"level": 20, "pools": {"wild_shape": [1, 4]}},
+    "fight": true,
+    "steps": [{"shows": [{"at": "hero.resources.wild_shape", "book": "wild_shape"}]}]
+  },
+  "druid.archdruid/convert-3": {
+    "hero": {"level": 20, "pools": {"wild_shape": [4, 4], "spell_slot_6": [0, 2]}},
+    "steps": [
+      {
+        "press": "nature_magician",
+        "picks": {"uses_turned": 3},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {
+            "at": "hero.resources.spell_slot_6",
+            "equals": 1,
+            "book": "slot_level",
+            "why": "The slot it makes is of level 6."
+          },
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"}
+        ]
+      }
+    ]
+  },
+  "druid.archdruid/convert-4": {
+    "hero": {"level": 20, "pools": {"wild_shape": [4, 4], "spell_slot_8": [0, 1]}},
+    "steps": [
+      {
+        "do": [{"use": {"nature_magician": {"uses_turned": 4}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.0.context._feature_rows.0.value", "book": "slot_level"},
+          {"at": "hero.resources.spell_slot_8", "equals": 1},
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"}
+        ]
+      }
+    ]
+  },
+  "druid.archdruid/again": {
+    "hero": {"level": 20, "pools": {"wild_shape": [4, 4], "spell_slot_2": [0, 3]}},
+    "steps": [
+      {
+        "do": [{"use": {"nature_magician": {"uses_turned": 1}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.spell_slot_2", "equals": 1}
+        ]
+      },
+      {
+        "do": [{"rest": "short"}, {"use": {"nature_magician": {"uses_turned": 1}}}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
+          {"at": "hero.resources.spell_slot_2", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "druid.archdruid/convert-no-action": {
+    "hero": {
+      "level": 20,
+      "pools": {"wild_shape": [4, 4], "spell_slot_2": [0, 3]},
+      "state": {"spell_slow": true}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [{"take_dodge_action": {"actor": "hero"}}, {"use": {"nature_magician": {"uses_turned": 1}}}],
+        "shows": [
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "did.1.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "did.1.context._feature_rows.0.value", "book": "slot_level"},
+          {"at": "hero.resources.wild_shape", "book": "wild_shape"}
+        ]
+      }
+    ]
+  },
+  "druid.circle_of_land.natural_recovery/level-6": {
+    "hero": {"level": 6, "pools": {"spell_slot_1": [0, 4], "spell_slot_2": [0, 3], "spell_slot_3": [0, 3]}},
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "level_1_slots": 0,
+                "level_2_slots": 2,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
+              }
+            }
+          },
+          {
+            "use": {
+              "natural_recovery": {
+                "level_1_slots": 1,
+                "level_2_slots": 1,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "did.2.status", "equals": "action_committed"},
+          {"at": "did.2.context._feature_rows.0.value", "book": "levels"},
+          {"at": "hero.resources.spell_slot_1", "equals": 1},
+          {"at": "hero.resources.spell_slot_2", "equals": 1}
+        ]
+      },
+      {
+        "do": [
+          {"rest": "long"},
+          {"spend_srd_resource": {"target": "hero", "resource": "spell_slot_3", "amount": 1}},
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "level_1_slots": 0,
+                "level_2_slots": 0,
+                "level_3_slots": 1,
+                "level_4_slots": 0,
+                "level_5_slots": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.3.status", "equals": "action_committed"},
+          {"at": "hero.resources.spell_slot_3", "equals": 3}
+        ]
+      },
+      {
+        "do": [
+          {"minutes": 960},
+          {"rest": "long"},
+          {"spend_srd_resource": {"target": "hero", "resource": "spell_slot_1", "amount": 3}},
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "level_1_slots": 3,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.4.status", "equals": "action_committed", "book": "options"},
+          {"at": "hero.resources.spell_slot_1", "equals": 4}
+        ]
+      }
+    ]
+  },
+  "druid.circle_of_land.natural_recovery/level-7": {
+    "hero": {"level": 7, "pools": {"spell_slot_1": [0, 4], "spell_slot_3": [0, 3]}},
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "level_1_slots": 2,
+                "level_2_slots": 0,
+                "level_3_slots": 1,
+                "level_4_slots": 0,
+                "level_5_slots": 0
+              }
+            }
+          }
+        ],
+        "shows": [{"at": "did.1.status", "equals": "rejected"}]
+      },
+      {
+        "press": "natural_recovery",
+        "picks": {
+          "level_1_slots": 1,
+          "level_2_slots": 0,
+          "level_3_slots": 1,
+          "level_4_slots": 0,
+          "level_5_slots": 0
+        },
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {
+            "at": "hero.resources.spell_slot_3",
+            "equals": 1,
+            "book": "levels",
+            "why": "A level 3 and a level 1; two level 1 beside it were refused."
+          },
+          {"at": "hero.resources.spell_slot_1", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "druid.circle_of_land.natural_recovery/level-12": {
+    "hero": {
+      "level": 12,
+      "pools": {"spell_slot_1": [0, 4], "spell_slot_5": [0, 2], "spell_slot_6": [0, 1]}
+    },
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "level_1_slots": 1,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 1
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.1.status", "equals": "action_committed"},
+          {"at": "did.1.context._feature_rows.0.value", "book": "levels"},
+          {
+            "at": "hero.resources.spell_slot_6",
+            "equals": 0,
+            "book": "allowed",
+            "why": "It has no way to ask for a level 6 slot."
+          }
+        ]
+      }
+    ]
+  },
+  "druid.circle_of_land.natural_recovery/second-short-rest": {
+    "hero": {"level": 6, "pools": {"spell_slot_1": [0, 4]}},
+    "steps": [
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "level_1_slots": 1,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
+              }
+            }
+          }
+        ],
+        "shows": [{"at": "did.1.status", "equals": "action_committed"}]
+      },
+      {
+        "do": [
+          {"rest": "short"},
+          {
+            "use": {
+              "natural_recovery": {
+                "level_1_slots": 1,
+                "level_2_slots": 0,
+                "level_3_slots": 0,
+                "level_4_slots": 0,
+                "level_5_slots": 0
+              }
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.resources.spell_slot_1", "above": 1, "book": "levels"}
+        ]
+      }
+    ]
+  },
+  "druid.circle_of_land.natures_ward/arid": {
+    "hero": {"level": 10, "max_hp": 100, "source": "land_arid", "state": {"hp": 100}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 24, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 100, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.natures_ward/polar": {
+    "hero": {"level": 10, "max_hp": 100, "source": "land_polar", "state": {"hp": 100}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 24, "damage_type": "fire", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 100, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.natures_ward/temperate": {
+    "hero": {"level": 10, "max_hp": 100, "source": "land_temperate", "state": {"hp": 100}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 24, "damage_type": "lightning", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 100, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.natures_ward/tropical": {
+    "hero": {"level": 10, "max_hp": 100, "source": "land_tropical", "state": {"hp": 100}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 24, "damage_type": "poison", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 100, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.natures_ward/poison-damage": {
+    "hero": {"level": 10, "max_hp": 100, "source": "land_temperate", "state": {"hp": 100}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 9, "damage_type": "poison", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 100, "book": "damage_taken"}
+      ]}
+    ]
+  },
+  "druid.circle_of_land.natures_ward/change-land": {"waits": "A Druid can't change land on a Long Rest yet.", "steps": []},
+  "druid.circle_of_land.natures_ward/poisoned": {
+    "hero": {"level": 10, "max_hp": 100, "source": "land_arid", "state": {"hp": 100}},
+    "ally": {"class": "wizard", "level": 1, "knows": {"wizard": ["ray_of_sickness"]}, "pools": {"spell_slot_1": [2, 2]}},
+    "at": 20,
+    "fight": true,
+    "rolls": [[20, 15], [8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"cast_spell": {"spell": "ray_of_sickness", "caster": "ally", "caster_state": "ally", "spell_grant": "wizard", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "target": "hero"}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "equals": 98},
+        {"at": "hero.conditions", "equals": [], "book": "poisoned"}
+      ]}
+    ]
+  },
+  "druid.primal_order/warden": {
+    "hero": {"level": 1, "abilities": {"strength": 14}, "holds": {"main_hand": "longsword", "off_hand": "shield"}},
+    "fight": true,
+    "rolls": [[20, 15], [8, 1]],
+    "steps": [
+      {"do": [{"resolve_combat_attack": {"actor": "hero", "target": "wolf-1", "weapon": "longsword", "attack_sequence": "primary", "use_graze_on_miss": false, "attack_mode": "melee", "attack_ability": "strength", "circumstantial_modifier": 0, "advantage": false, "disadvantage": false, "target_is_charmer": false, "fear_source_in_sight": false, "wielding_two_handed": false}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._attack_adjusted_total", "above": 15, "book": "attack_bonus"},
+        {"at": "wolf.hp", "equals": 37}
+      ]}
+    ]
+  },
+  "druid.primal_order/warden-armor": {
+    "hero": {"level": 1, "wears": {"armor_type": "chain_shirt", "inventory_item": "chain_shirt", "magic_bonus": 0}, "knows": {"druid": ["cure_wounds"]}},
+    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
+    "rolls": [[8, 1], [8, 1]],
+    "steps": [
+      {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "druid", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "target": "ally", "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed", "book": "can_cast"},
+        {"at": "hero.worn_armor.armor_type", "equals": "chain_shirt"},
+        {"at": "ally.hp", "equals": 10}
+      ]}
+    ]
+  },
+  "druid.wild_shape/merged": {"waits": "No rule applies a Cloak of Protection yet (#1585).", "steps": []},
+  "druid.wild_shape/worn": {"waits": "No rule applies a Cloak of Protection yet (#1585).", "steps": []},
+  "druid.primal_order/magician-cantrips": {
+    "feature": "magician",
+    "hero": {"level": 1, "data": {"druid_order": "magician"}},
+    "cantrips_counted": true
+  },
+  "druid.primal_order/nature": {
+    "feature": "magician",
+    "hero": {"level": 1, "abilities": {"intelligence": 12, "wisdom": 16}, "data": {"druid_order": "magician"}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"checks": ["intelligence", "nature"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "book": "total"},
+        {"at": "did.0.card.details.1.label", "equals": "Bonus from"},
+        {"at": "did.0.card.details.1.value", "equals": ["Magician"]}
+      ]}
+    ]
+  },
+  "druid.primal_order/minimum": {
+    "feature": "magician",
+    "hero": {"level": 1, "abilities": {"intelligence": 12, "wisdom": 8}, "data": {"druid_order": "magician"}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"checks": ["intelligence", "arcana"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "book": "total"},
+        {"at": "did.0.card.details.1.label", "equals": "Bonus from"},
+        {"at": "did.0.card.details.1.value", "equals": ["Magician"]}
+      ]}
+    ]
+  },
+  "druid.primal_order/religion": {
+    "feature": "magician",
+    "hero": {"level": 1, "abilities": {"intelligence": 12, "wisdom": 16}, "data": {"druid_order": "magician", "skill_proficiencies": ["insight", "arcana", "nature", "survival", "perception", "animal_handling", "medicine", "stealth"]}},
+    "rolls": [[20, 10]],
+    "steps": [
+      {"do": [{"checks": ["intelligence", "religion"]}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"},
+        {"at": "did.0.context._adjusted_total", "book": "total"}
+      ]}
+    ]
+  }
+}

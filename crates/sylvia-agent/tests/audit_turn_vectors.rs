@@ -58,12 +58,22 @@ const ON_SYLVIAS_LOADER: &[&str] = &[
     "test_claude_runtime.py::test_game_tool_commit_survives_interruption_and_reopen",
 ];
 
+/// The one recorded turn that ends another way on purpose: its automatic step needs inputs, and the
+/// reply ended with an error, as did every reply after it. The step goes to the GM now and the player
+/// is answered (`docs/rust-port/differences/a-refused-step-goes-to-the-game-master.md`). As before,
+/// the step is never carried out with made-up inputs: `sylvia-owner`'s `question_set_aside` plays it.
+const STEP_LEFT_TO_THE_GM: &str = "tests/test_alpha_f4_provider_session_adapter.py::test_automatic_transition_with_required_judgment_fails_before_action_or_inference turn #0";
+
+/// Where that turn leaves its recording: what Sylvia keeps in the private record instead of ending.
+const LEAVES_ITS_RECORDING_HERE: &str = r#"Rust made an extra call: record_admin_full_audit [{"kind":"automatic_engine_transition_refused","campaign_id":"campaign-provider","session_id":"session-provider","turn_id":"turn-provider","tool_names":["needs_judgment"],"refusal":{"code":"invalid_engine_transition_surface","reason":"This automatic step needs inputs. Carry it out with them."}}] (caller None)"#;
+
 /// Every recorded file's turns, replayed in order.
 #[test]
 fn python_test_turns_match_python() {
     common::use_041_gm_texts();
     let mut failures = Vec::new();
     let mut skipped = Vec::new();
+    let mut left_to_the_gm = false;
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/vectors/audit");
     let mut files: Vec<_> = std::fs::read_dir(&folder)
         .expect("the audit vectors")
@@ -111,6 +121,15 @@ fn python_test_turns_match_python() {
                 skipped.push(format!("{test} (differences row 111: Claude Code on Sylvia's loader)"));
                 continue;
             }
+            if name == STEP_LEFT_TO_THE_GM {
+                let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    replay::block_on(replay::replay_turn_group(&group))
+                }));
+                let panic = outcome.expect_err("the turn matches its recording again: take it off the list");
+                assert_eq!(panic.downcast_ref::<String>().unwrap(), LEAVES_ITS_RECORDING_HERE);
+                left_to_the_gm = true;
+                continue;
+            }
             // A test that replaced the adapter's `_events` ran its own events, not the turn.
             if let Some((seam, _)) = group.iter().find(|(_, case)| case["events_replaced"] == true) {
                 skipped.push(format!("{seam} (the test's own `_events`)"));
@@ -146,5 +165,6 @@ fn python_test_turns_match_python() {
             skipped.join("\n  ")
         );
     }
+    assert!(left_to_the_gm || only.is_some(), "{STEP_LEFT_TO_THE_GM} was not replayed");
     replay::report(&failures);
 }

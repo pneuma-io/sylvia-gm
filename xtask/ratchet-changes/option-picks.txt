@@ -1,0 +1,6 @@
+# What each option on a level's card does, the Orders, swapped options and picks that must be saved are tested by
+# class, spell and option name. A level tried on a copy keeps the private record of the rule that failed, and the
+# check for a lost pick reads the picks, as the untyped maps the code around them uses.
+json-maps crates/sylvia-app +5
+ruleset-names crates/sylvia-app +17
+ruleset-names crates/sylvia-owner +32

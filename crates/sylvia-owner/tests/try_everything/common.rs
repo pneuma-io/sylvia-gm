@@ -1,7 +1,7 @@
 //! What every part of the check shares: the campaign's fixed identities, the store, a Game
 //! Master call through the owner, and the snapshot reads.
 
-use serde_json::Value as J;
+use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
 use sylvia_app::authority::actions::{
     execute_action, resolve_mechanics_choice, ActionError, ActionExecution,
@@ -243,15 +243,17 @@ pub fn participant_artifacts(archive: &[u8], package: &str) -> Result<Option<J>,
     )))
 }
 
-/// A runtime file's bytes and the package's participant declarations.
-pub type RuntimeAndParticipants = (Vec<u8>, Vec<ParticipantArtifactDeclaration>);
+/// What the package's character rules load from.
+pub struct CharacterRules {
+    /// The runtime file's bytes (the YAML with the runtime header).
+    pub runtime: Vec<u8>,
+    pub participants: Vec<ParticipantArtifactDeclaration>,
+    /// A campaign's state, as the package's own example of it gives it; empty when it has none.
+    pub campaign: J,
+}
 
-/// The package's runtime file (the YAML with the runtime header) and its participant
-/// declarations, read from the archive the check was given: what its character rules load from.
-pub fn runtime_and_participants(
-    archive: &[u8],
-    package: &str,
-) -> Result<Option<RuntimeAndParticipants>, String> {
+/// What the package's character rules load from, read from the archive the check was given.
+pub fn character_rules(archive: &[u8], package: &str) -> Result<Option<CharacterRules>, String> {
     let admitted = admit_package_archive(archive).map_err(|error| error.message().to_owned())?;
     let Some(index) = admitted.manifests.iter().position(|manifest| manifest.package_id == package) else {
         return Ok(None);
@@ -262,11 +264,20 @@ pub fn runtime_and_participants(
         let bytes = admitted.read_file(file).map_err(|error| error.message().to_owned())?;
         let Ok(Data::Dict(pairs)) = load_bounded_runtime_yaml(&bytes) else { continue };
         if pairs.iter().any(|(key, _)| matches!(key, Data::Str(name) if name == RUNTIME_HEADER)) {
-            return Ok(Some((bytes, admitted.manifests[index].participant_artifacts.clone())));
+            let manifest = &admitted.manifests[index];
+            let campaign = manifest.state_schemas.iter().find(|schema| schema.key == CAMPAIGN_STATE);
+            return Ok(Some(CharacterRules {
+                runtime: bytes,
+                participants: manifest.participant_artifacts.clone(),
+                campaign: campaign.and_then(|schema| schema.example.clone()).unwrap_or_else(|| json!({})),
+            }));
         }
     }
     Ok(None)
 }
+
+/// The state key whose content the character rules read as `campaign`.
+const CAMPAIGN_STATE: &str = "state";
 
 /// The key every runtime file starts with.
 const RUNTIME_HEADER: &str = "sylvia_gm_runtime";
