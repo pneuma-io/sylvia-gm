@@ -19554,27 +19554,32 @@ fn a_jump_clears_a_low_table_and_mud_but_no_wall() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Landing in Difficult Terrain asks for Acrobatics against DC 10. A failed check ends Prone.
+/// Landing in Difficult Terrain asks for Acrobatics against DC 10. A failed check asks a Fighter about Tactical
+/// Mind first; he lets it stand, and the jump ends Prone.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_jump_into_mud_may_end_prone() {
-    for (id, face, conditions) in [("falls", 2, json!(["prone"])), ("stands", 19, json!([]))] {
-        let result = bram_leaps(
-            &format!("jump-into-mud-{id}"),
-            |scene| scene["zones"] = mud(1),
-            vec![step(
-                "I leap into the mud.",
-                vec![bram_goes(8.0, "long_jump")],
-                json!([
-                    committed(0),
-                    bram_is_at([8.0, 0.0, 0.0]),
-                    holds("bram", "conditions", conditions),
-                    holds("bram", "movement_remaining", json!(22.0))
-                ]),
-            )],
-            vec![d20(face)],
-            |_| {},
-        );
+    let lands = |conditions: J| {
+        vec![
+            bram_is_at([8.0, 0.0, 0.0]),
+            holds("bram", "conditions", conditions),
+            holds("bram", "movement_remaining", json!(22.0)),
+        ]
+    };
+    let leaps = || vec![bram_goes(8.0, "long_jump")];
+    let falls = vec![
+        json!({"kind": "gm_turn", "message": "I leap into the mud.", "replies": leaps(),
+               "expect": [asked_for_a_second_chance()]}),
+        the_check_stands(lands(json!(["prone"]))),
+        json!({"kind": "player_action_response", "automatic": true, "expect": [],
+               "replies": [{"kind": "narration", "text": "The mud takes the leap."}]}),
+    ];
+    let mut on_his_feet = vec![committed(0)];
+    on_his_feet.extend(lands(json!([])));
+    let stands = vec![step("I leap into the mud.", leaps(), J::Array(on_his_feet))];
+    for (id, steps, rolls) in [("falls", falls, vec![d20(2), d20(2)]), ("stands", stands, vec![d20(19)])] {
+        let result =
+            bram_leaps(&format!("jump-into-mud-{id}"), |scene| scene["zones"] = mud(1), steps, rolls, |_| {});
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
 }
