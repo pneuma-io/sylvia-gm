@@ -20037,7 +20037,7 @@ fn the_jump_button_lands_the_figure() {
             json!({
                 "kind": "player_action", "source": jump_button(), "selection": lands_at(8), "preview_only": true,
                 "expect": [
-                    says(0, "Movement spent", 8.0),
+                    says(0, "Movement spent (feet)", 8.0),
                     says(1, "Longest jump now (feet)", 8.5),
                     says(2, "After a 10-foot run-up (feet)", 17.0)
                 ]
@@ -20065,7 +20065,10 @@ fn a_jump_preview_names_the_enemy_whose_reach_it_leaves() {
                         "emphasis": false});
     let result = bram_leaps(
         "jump-preview-names",
-        |scene| scene["entities"][1]["position"] = json!([-5, 0, 0]),
+        |scene| {
+            scene["entities"][1]["position"] = json!([-5, 0, 0]);
+            scene["entities"][1]["metadata"]["player"]["label"] = json!("Wolf");
+        },
         vec![json!({
             "kind": "player_action", "source": jump_button(), "selection": lands_at(8), "preview_only": true,
             "expect": [{"subject": "receipt", "path": ["preview", "summary", 3], "equals": warned}]
