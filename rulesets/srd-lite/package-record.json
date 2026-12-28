@@ -57290,6 +57290,9 @@
               "extended_spell",
               "careful_spell",
               "heightened_spell",
+              "pact_of_the_blade",
+              "pact_blade_bond",
+              "pact_blade_damage",
               "transmuted_spell",
               "twinned_spell",
               "sorcerous_restoration",
@@ -57487,6 +57490,52 @@
               "lightning",
               "poison",
               "thunder"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "pact_form": {
+            "description": "The Melee weapon Pact of the Blade conjures.",
+            "enum": [
+              "battleaxe",
+              "club",
+              "dagger",
+              "flail",
+              "glaive",
+              "greataxe",
+              "greatclub",
+              "greatsword",
+              "halberd",
+              "handaxe",
+              "javelin",
+              "lance",
+              "light_hammer",
+              "longsword",
+              "mace",
+              "maul",
+              "morningstar",
+              "pike",
+              "quarterstaff",
+              "rapier",
+              "scimitar",
+              "shortsword",
+              "sickle",
+              "spear",
+              "trident",
+              "war_pick",
+              "warhammer",
+              "whip"
+            ],
+            "type": "string",
+            "x-sylvia-gm-role": "choice"
+          },
+          "pact_damage": {
+            "description": "The damage the pact weapon's hits deal, or normal for the weapon's own.",
+            "enum": [
+              "normal",
+              "necrotic",
+              "psychic",
+              "radiant"
             ],
             "type": "string",
             "x-sylvia-gm-role": "choice"

@@ -18638,7 +18638,7 @@ definitions:
     - id: pact_of_the_blade
       name: Pact of the Blade
       min_level: 0
-      note: ''
+      note: 'As a Bonus Action, conjure a Melee weapon you can use with Charisma, or bond with a magic weapon you hold.'
     - id: pact_of_the_chain
       name: Pact of the Chain
       min_level: 0
@@ -18654,7 +18654,7 @@ definitions:
     - id: thirsting_blade
       name: Thirsting Blade
       min_level: 5
-      note: Needs Pact of the Blade
+      note: 'Needs Pact of the Blade. Attack twice with your pact weapon when you take the Attack action.'
     - id: visions_of_distant_realms
       name: Visions of Distant Realms
       min_level: 9
@@ -20576,7 +20576,8 @@ definitions:
       two_weapon_fighting]
     divine_order: [protector, thaumaturge]
     primal_order: [warden, magician]
-    eldritch_invocations: [agonizing_blast, devils_sight, eldritch_mind, eldritch_spear, gift_of_the_depths, lessons_of_the_first_ones]
+    eldritch_invocations: [agonizing_blast, devils_sight, eldritch_mind, eldritch_spear, gift_of_the_depths, lessons_of_the_first_ones,
+      pact_of_the_blade, thirsting_blade]
     blessed_strikes: []
     elemental_fury: []
     hunters_prey: [colossus_slayer, horde_breaker]
@@ -46550,6 +46551,12 @@ definitions:
   - {weapon: warhammer, letters: 9, starts: 'Warham', ends: 'er', swapped: 'Warhamemr'}
   - {weapon: warhammer, letters: 9, starts: 'Warhamm', ends: 'r', swapped: 'Warhammre'}
   - {weapon: warhammer, letters: 9, starts: 'Warhamme', ends: '', swapped: 'Warhammer'}
+  # The Melee weapons a pact weapon can be, and the damage it can deal.
+  srd_melee_weapons: [battleaxe, club, dagger, flail, glaive, greataxe, greatclub, greatsword, halberd, handaxe, javelin, lance, light_hammer, longsword, mace, maul, morningstar, pike, quarterstaff, rapier, scimitar, shortsword, sickle, spear, trident, war_pick, warhammer, whip]
+  # How many attacks an Attack action has with the pact weapon.
+  srd_pact_attacks: {thirsting_blade: 2}
+  srd_pact_damage: [normal, necrotic, psychic, radiant]
+  srd_pact_damage_names: {normal: The weapon's own, necrotic: Necrotic, psychic: Psychic, radiant: Radiant}
   srd_weapon_names:
     battleaxe: Battleaxe
     blowgun: Blowgun
@@ -52274,6 +52281,15 @@ state_kinds:
       light_unrestricted_source_weapons: {type: array}
       living_creature_type: {}
       mage_hand_source_id: {}
+      # The weapon a Warlock conjured or bonded with, and `any_weapon`, whether this Attack action's attacks are ordinary ones.
+      pact_weapon:
+        type: [object, 'null']
+        properties:
+          weapon: {type: string}
+          copy: {type: integer}
+          conjured: {type: boolean}
+          damage: {type: string}
+      pact_attacks_any_weapon: {type: boolean}
       imbued_weapon:
         type: [object, 'null']
         properties:
@@ -53131,13 +53147,14 @@ resources:
     refill:
     - from: surged_action
       spend: 1
-      gives: if(actor_state.spell_slow == true or actor_state.form_statistics_replaced == true or actor_state.attacks_per_action == null,
-        1, actor_state.attacks_per_action)
+      gives: if(actor_state.spell_slow == true or actor_state.form_statistics_replaced == true, 1, max(value_or(actor_state.attacks_per_action, 1),
+        if(actor_state.pact_weapon == null, 1, if(lookup(actor_state.class_options, 'id', 'thirsting_blade', 'id', '') == '', 1, definitions.srd_pact_attacks.thirsting_blade))))
     - from: action
       spend: 1
-      gives: if(actor_state.spell_slow == true or actor_state.form_statistics_replaced == true or actor_state.attacks_per_action == null,
-        1, actor_state.attacks_per_action)
+      gives: if(actor_state.spell_slow == true or actor_state.form_statistics_replaced == true, 1, max(value_or(actor_state.attacks_per_action, 1),
+        if(actor_state.pact_weapon == null, 1, if(lookup(actor_state.class_options, 'id', 'thirsting_blade', 'id', '') == '', 1, definitions.srd_pact_attacks.thirsting_blade))))
     granted_by:
+    - count_srd_pact_attack
     - finish_srd_control_attack
   bonus_action:
     label: Bonus Action
@@ -53245,6 +53262,10 @@ character_features:
       changes:
         attack_bonus: sum
         hit_type: list
+        # Abilities the holder may use for the attack instead, each with its modifier at the same place in the next list.
+        ability: list
+        ability_modifier: list
+        proficient: any
     # A hit with a weapon or an Unarmed Strike (then the weapon is ''), before its damage. The dice are of the hit's
     # own type. `once` names what counts as used for this turn.
     hit:
@@ -53291,6 +53312,10 @@ character_features:
         # A Swim Speed equal to the holder's Speed.
         swims: any
         breathes_water: any
+    # An Attack action: how many attacks it has with the pact weapon alone.
+    attack_action:
+      changes:
+        pact_weapon_attacks: highest
     pact_rite:
       changes:
         slots_back: highest
@@ -53526,6 +53551,122 @@ character_features:
       answers:
         at: body
         changes: {swims: true, breathes_water: true}
+    pact_of_the_blade:
+      label: Pact of the Blade
+      text: As a Bonus Action, conjure a Melee weapon of your choice in your hand. You have proficiency with it, and you can
+        use Charisma for its attack and damage rolls. It vanishes when you conjure another, no longer carry it or die.
+      held_by: {option: pact_of_the_blade}
+      answers:
+      - at: wielding
+        when: actor_state.pact_weapon != null and weapon == actor_state.pact_weapon.weapon and (copy == 0 or copy == actor_state.pact_weapon.copy)
+        changes:
+          ability: "'charisma'"
+          ability_modifier: (if(actor_state.has_recovery_ability_reductions == true, actor_state.ability_scores.charisma, actor.data.abilities.charisma) - 10) // 2
+          proficient: true
+      - at: wielding
+        when: actor_state.pact_weapon != null and weapon == actor_state.pact_weapon.weapon and (copy == 0 or copy == actor_state.pact_weapon.copy) and actor_state.pact_weapon.damage != 'normal'
+        changes: {hit_type: actor_state.pact_weapon.damage}
+      use:
+        picks:
+          pact_form:
+            from: definitions.srd_melee_weapons
+            label: definitions.srd_weapon_names[value]
+        needs:
+        - condition: actor_state.form_statistics_replaced != true
+          reason: You can't do that in this form.
+        - condition: actor_state.worn_shield == null or ('two_handed' not in definitions.weapons[pact_form].properties and 'two_handed_unless_mounted' not in definitions.weapons[pact_form].properties)
+          reason: That weapon needs both hands. Choose another, or take off your Shield first.
+        spends:
+        - {resource: bonus_action, amount: 1}
+        steps:
+        - call: end_srd_pact_bond
+          params:
+            actor_state: '{_actor_state_id}'
+        - set:
+            field: _pact_received
+            value:
+            - inventory_item: pact_form
+              quantity: 1
+        - call: exchange_srd_carried_items
+          params:
+            actor_state: '{_actor_state_id}'
+            received: '{_pact_received}'
+        - call: hold_srd_pact_weapon
+          params:
+            actor_state: '{_actor_state_id}'
+            weapon: '{pact_form}'
+          export_context:
+            _pact_rows: _pact_rows
+        - set:
+            field: _feature_rows
+            value: joined(_feature_rows, _pact_rows)
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    pact_blade_bond:
+      label: 'Pact of the Blade: a magic weapon'
+      text: As a Bonus Action, bond with the magic Melee weapon in your main hand. You have proficiency with it, and you can use
+        Charisma for its attack and damage rolls. The bond ends when you bond with another weapon, no longer carry it or die.
+      held_by: {option: pact_of_the_blade}
+      use:
+        needs:
+        - condition: actor_state.form_statistics_replaced != true
+          reason: You can't do that in this form.
+        - condition: actor_state.weapon_sets.active_set != null
+          reason: Hold a magic Melee weapon first.
+        - condition: actor_state.weapon_sets.active_set == null or (actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand in definitions.srd_melee_weapons and actor_state.magic_items != null and lookup(actor_state.magic_items, 'weapon', actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand, 'weapon', '') != '')
+          reason: Hold a magic Melee weapon first.
+        spends:
+        - {resource: bonus_action, amount: 1}
+        steps:
+        - call: bond_srd_pact_weapon
+          params:
+            actor_state: '{_actor_state_id}'
+          export_context:
+            _pact_rows: _pact_rows
+        - set:
+            field: _feature_rows
+            value: joined(_feature_rows, _pact_rows)
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    pact_blade_damage:
+      label: "Pact weapon's damage"
+      text: Choose what your pact weapon's hits deal, its normal damage type or Necrotic, Psychic or Radiant. It takes no action.
+      held_by: {option: pact_of_the_blade}
+      use:
+        picks:
+          pact_damage:
+            from: definitions.srd_pact_damage
+            label: definitions.srd_pact_damage_names[value]
+        needs:
+        - condition: actor_state.pact_weapon != null
+          reason: Conjure a pact weapon first.
+        - condition: actor_state.pact_weapon == null or actor_state.pact_weapon.damage != pact_damage
+          reason: The weapon already deals that damage.
+        steps:
+        - set:
+            field: actor_state.pact_weapon.damage
+            value: pact_damage
+        - list_push:
+            list: _feature_rows
+            value: {label: "'Its hits deal'", value: "if(pact_damage == 'normal', 'Their normal damage type', definitions.srd_pact_damage_names[pact_damage] + ' damage')"}
+        - publish:
+            fields:
+              _feature: _feature
+              _feature_rows: _feature_rows
+              actor: {data: {name: actor.data.name}}
+    thirsting_blade:
+      label: Thirsting Blade
+      text: When you take the Attack action, you can attack twice with your pact weapon instead of once.
+      held_by: {option: thirsting_blade}
+      answers:
+        at: attack_action
+        changes: {pact_weapon_attacks: definitions.srd_pact_attacks.thirsting_blade}
     eldritch_spear:
       label: Eldritch Spear
       text: The range of the cantrip you chose is longer by 30 feet for each of your Warlock levels.
@@ -72650,6 +72791,19 @@ tools:
     - call: end_srd_lost_imbued_weapon
       params:
         actor_state: '{_actor_state_id}'
+    - condition: actor_state.pact_weapon != null
+      on_true:
+      - call: read_srd_copy_carried
+        params:
+          actor_state: '{_actor_state_id}'
+          weapon: '{actor_state.pact_weapon.weapon}'
+          copy: '{actor_state.pact_weapon.copy}'
+        export_context:
+          _pact_carried: _copy_carried
+      - set:
+          field: actor_state.pact_weapon
+          value: null
+        condition: _pact_carried != true
     - condition: actor_state.magic_items != null
       on_true:
       - set:
@@ -73575,6 +73729,10 @@ tools:
           - require:
               condition: _trade_quantity <= _trade_have
               error: 'Correct gave: {_trade_quantity} {_trade_item} is more than {_trade_who} carries ({_trade_have}).'
+          - require:
+              condition: actor_state.pact_weapon == null or actor_state.pact_weapon.conjured != true or actor_state.pact_weapon.weapon
+                != _trade_item or _trade_quantity < _trade_have
+              error: 'Correct gave: the {_trade_item} {_trade_who} conjured vanishes instead of changing hands.'
           - condition: actor_state.magic_items != null and _trade_item in definitions.weapons
             on_true:
             - set:
@@ -82160,12 +82318,34 @@ tools:
         field: _reaction_damage_modifier
         value: (actor.data.abilities[attack_ability] - 10) // 2
     - set:
+        field: _reaction_weapon_ability
+        value: attack_ability
+    - call: read_srd_wielding
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_copy_serial: '{_equipped_copy_serial}'
+      export_context:
+        _wielding_bonus: _wielding_bonus
+        _wielding_type: _wielding_type
+        _wielding_ability: _wielding_ability
+        _wielding_modifier: _wielding_modifier
+        _wielding_proficient: _wielding_proficient
+    - condition: _wielding_modifier != null and _wielding_modifier > _reaction_damage_modifier
+      on_true:
+      - set:
+          field: _reaction_damage_modifier
+          value: _wielding_modifier
+      - set:
+          field: _reaction_weapon_ability
+          value: _wielding_ability
+    - set:
         field: _reaction_attack_modifier
         value: _reaction_damage_modifier
     - set:
         field: _reaction_attack_modifier
         value: _reaction_attack_modifier + 2 + ((actor.data.level - 1) // 4)
-      condition: actor.data.weapon_proficiencies != null and (_equipped_weapon in actor.data.weapon_proficiencies
+      condition: _wielding_proficient == true or actor.data.weapon_proficiencies != null and (_equipped_weapon in actor.data.weapon_proficiencies
         or (_reaction_weapon.category == 'simple' and 'simple_weapons' in actor.data.weapon_proficiencies)
         or (_reaction_weapon.category == 'martial' and 'martial_weapons' in actor.data.weapon_proficiencies))
     - set:
@@ -82454,10 +82634,11 @@ tools:
           _reaction_reach: _reaction_reach
           _reaction_selected_weapon: _equipped_weapon
           _reaction_copy_serial: _equipped_copy_serial
+          _reaction_weapon_ability: _reaction_weapon_ability
         condition: weapon != 'unarmed_strike'
       - set:
           field: _reaction_ability
-          value: attack_ability
+          value: if(weapon == 'unarmed_strike', attack_ability, _reaction_weapon_ability)
       - condition: weapon == 'unarmed_strike'
         on_true:
         - require:
@@ -85045,6 +85226,11 @@ tools:
       holder: actor_state
       when: actor_state.spell_slow == true and actor_state.control_confusion_active != true
     effects:
+    - call: count_srd_pact_attack
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: unarmed_strike
+      condition: actor_state.pact_weapon != null and use_haste_action != true
     - condition: request_after_hit_smite == true
       on_true:
       - require:
@@ -90834,6 +91020,12 @@ tools:
           _equipped_copy_key: _weapon_copy_key
           _equipped_active_pair: _weapon_active_pair
           _equipped_copy_serial: _weapon_copy_serial
+    - call: count_srd_pact_attack
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_copy_serial: '{_equipped_copy_serial}'
+      condition: actor_state.pact_weapon != null and use_haste_action != true and attack_sequence == 'primary'
     - require:
         condition: actor_state.inventory == null or _equipped_weapon in actor_state.inventory
         error: Select a weapon from the actor's actual carried inventory; an uncarried weapon cannot attack.
@@ -91337,6 +91529,12 @@ tools:
           _equipped_copy_key: _weapon_copy_key
           _equipped_active_pair: _weapon_active_pair
           _equipped_copy_serial: _weapon_copy_serial
+    - call: count_srd_pact_attack
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_copy_serial: '{_equipped_copy_serial}'
+      condition: actor_state.pact_weapon != null and use_haste_action != true and attack_sequence == 'primary'
     - require:
         condition: (_equipped_two_handed != true or actor_state.worn_shield == null) or actor_state.weapon_sets.active_set
           == 'ranged'
@@ -91689,6 +91887,25 @@ tools:
       - set:
           field: _actual_weapon_attack_ability
           value: _weapon_spell_ability
+    - call: read_srd_wielding
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_copy_serial: '{_equipped_copy_serial}'
+      export_context:
+        _wielding_bonus: _wielding_bonus
+        _wielding_type: _wielding_type
+        _wielding_ability: _wielding_ability
+        _wielding_modifier: _wielding_modifier
+        _wielding_proficient: _wielding_proficient
+    - condition: _wielding_modifier != null and _wielding_modifier > _ability_modifier
+      on_true:
+      - set:
+          field: _ability_modifier
+          value: _wielding_modifier
+      - set:
+          field: _actual_weapon_attack_ability
+          value: _wielding_ability
     - set:
         field: _proficiency_bonus
         value: 2 + ((actor.data.level - 1) // 4)
@@ -91709,6 +91926,10 @@ tools:
         value: true
       condition: actor.data.weapon_proficiencies != null and _equipped_weapon_info.category == 'martial'
         and 'martial_weapons' in actor.data.weapon_proficiencies
+    - set:
+        field: _weapon_proficient
+        value: true
+      condition: _wielding_proficient == true
     - set:
         field: _weapon_proficiency_modifier
         value: 0
@@ -91881,14 +92102,6 @@ tools:
       - set:
           field: actor_state.light_attack_source_weapon
           value: null
-    - call: read_srd_wielding
-      params:
-        actor_state: '{_actor_state_id}'
-        weapon: '{_equipped_weapon}'
-        weapon_copy_serial: '{_equipped_copy_serial}'
-      export_context:
-        _wielding_bonus: _wielding_bonus
-        _wielding_type: _wielding_type
     - set:
         field: _attack_modifier
         value: _attack_modifier + _weapon_spell_bonus + _wielding_bonus
@@ -101551,6 +101764,9 @@ tools:
       - extended_spell
       - careful_spell
       - heightened_spell
+      - pact_of_the_blade
+      - pact_blade_bond
+      - pact_blade_damage
       - transmuted_spell
       - twinned_spell
       - sorcerous_restoration
@@ -101638,6 +101854,16 @@ tools:
       required: false
       minimum: 1
       maximum: 9
+    - name: pact_form
+      type: enum
+      enum_values: [battleaxe, club, dagger, flail, glaive, greataxe, greatclub, greatsword, halberd, handaxe, javelin, lance, light_hammer, longsword, mace, maul, morningstar, pike, quarterstaff, rapier, scimitar, shortsword, sickle, spear, trident, war_pick, warhammer, whip]
+      description: The Melee weapon Pact of the Blade conjures.
+      required: false
+    - name: pact_damage
+      type: enum
+      enum_values: [normal, necrotic, psychic, radiant]
+      description: The damage the pact weapon's hits deal, or normal for the weapon's own.
+      required: false
     - name: new_damage_type
       type: enum
       enum_values:
@@ -102501,7 +102727,8 @@ tools:
     - param_target_state_cb03a83d0b3e524f
   read_srd_wielding:
     description: What a character's features do to an attack with one weapon of theirs. Exports _wielding_bonus for the
-      attack roll, and _wielding_type, the damage type its hits deal instead of the weapon's own, or null.
+      attack roll; _wielding_type, the damage type its hits deal instead of the weapon's own, or null; _wielding_proficient; and
+      the best ability they let the holder use instead, _wielding_ability, with its _wielding_modifier, both null when none.
     effects:
     - set:
         field: _wielding_bonus
@@ -102509,7 +102736,16 @@ tools:
     - set:
         field: _wielding_type
         value: null
-    - condition: actor_state.features_in_effect != null and weapon != null and weapon != ''
+    - set:
+        field: _wielding_proficient
+        value: false
+    - set:
+        field: _wielding_ability
+        value: null
+    - set:
+        field: _wielding_modifier
+        value: null
+    - condition: (actor_state.features_in_effect != null or actor_state.pact_weapon != null) and weapon != null and weapon != ''
       on_true:
       - moment:
           name: wielding
@@ -102525,6 +102761,33 @@ tools:
           field: _wielding_type
           value: _wielding.hit_type[0]
         condition: len(_wielding.hit_type) > 0
+      - set:
+          field: _wielding_proficient
+          value: _wielding.proficient
+      - set:
+          field: _wielding_abilities
+          value: _wielding.ability
+      - set:
+          field: _wielding_place
+          value: 0
+      - for_each:
+          collection: _wielding_abilities
+          as: _wielding_one
+          do:
+          - set:
+              field: _wielding_its_modifier
+              value: _wielding.ability_modifier[_wielding_place]
+          - condition: _wielding_modifier == null or _wielding_its_modifier > _wielding_modifier
+            on_true:
+            - set:
+                field: _wielding_modifier
+                value: _wielding_its_modifier
+            - set:
+                field: _wielding_ability
+                value: _wielding_one
+          - set:
+              field: _wielding_place
+              value: _wielding_place + 1
     metadata:
       category: internal
       visible_to_player: false
@@ -102563,6 +102826,339 @@ tools:
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
+  read_srd_copy_carried:
+    description: Whether one copy of a weapon is in its holder's pack. Exports _copy_carried.
+    effects:
+    - set:
+        field: _copy_carried
+        value: false
+    - condition: actor_state.inventory != null and weapon in actor_state.inventory and actor_state.inventory_weapon_copies
+        != null and weapon in actor_state.inventory_weapon_copies
+      on_true:
+      - set:
+          field: _carried_ledger
+          value: actor_state.inventory_weapon_copies[weapon]
+      - set:
+          field: _copy_carried
+          value: copy >= _carried_ledger.minimum and copy <= _carried_ledger.maximum and copy not in _carried_ledger.removed
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_weapon_73979bc6ddb1ae68
+    - name: copy
+      type: integer
+      minimum: 1
+  end_srd_pact_bond:
+    description: Ends the bond with a pact weapon. One that was conjured leaves its holder's pack and hands.
+    effects:
+    - condition: actor_state.pact_weapon != null
+      on_true:
+      - set:
+          field: _pact_ended
+          value: actor_state.pact_weapon
+      - set:
+          field: actor_state.pact_weapon
+          value: null
+      - call: read_srd_copy_carried
+        params:
+          actor_state: '{_actor_state_id}'
+          weapon: '{_pact_ended.weapon}'
+          copy: '{_pact_ended.copy}'
+        export_context:
+          _pact_carried: _copy_carried
+      - condition: _pact_ended.conjured == true and _pact_carried == true
+        on_true:
+        - set:
+            field: _pact_left
+            value: if(actor_state.inventory_quantities != null and _pact_ended.weapon in actor_state.inventory_quantities, actor_state.inventory_quantities[_pact_ended.weapon],
+              1) - 1
+        - set:
+            field: _pact_gone
+            value: one(_pact_ended.copy)
+        - call: ensure_srd_weapon_copies
+          params:
+            actor_state: '{_actor_state_id}'
+            weapon: '{_pact_ended.weapon}'
+            desired_quantity: '{_pact_left}'
+            removed_copies: '{_pact_gone}'
+        - set:
+            field: actor_state.inventory_quantities.{_pact_ended.weapon}
+            value: _pact_left
+        - set:
+            field: actor_state.inventory
+            value: without(actor_state.inventory, one(_pact_ended.weapon))
+          condition: _pact_left == 0
+        - condition: fell != true
+          on_true:
+          - call: reconcile_srd_saved_weapon_inventory
+            params:
+              actor_state: '{_actor_state_id}'
+        # Whoever died holds nothing: only their hands are emptied of it, and nothing is worked out for a turn.
+        - condition: fell == true and actor_state.weapon_sets != null
+          on_true:
+          - set:
+              field: _pact_sets
+              value: ['''melee''', '''ranged''']
+          - set:
+              field: _pact_hands
+              value: ['''main_hand''', '''off_hand''']
+          - for_each:
+              collection: _pact_sets
+              as: _pact_set
+              do:
+              - for_each:
+                  collection: _pact_hands
+                  as: _pact_hand
+                  do:
+                  - condition: actor_state.weapon_sets[_pact_set][_pact_hand] == _pact_ended.weapon and actor_state.weapon_copy_refs
+                      != null and _pact_set in actor_state.weapon_copy_refs and actor_state.weapon_copy_refs[_pact_set][_pact_hand]
+                      == _pact_ended.copy
+                    on_true:
+                    - set:
+                        field: actor_state.weapon_sets.{_pact_set}.{_pact_hand}
+                        value: null
+                    - set:
+                        field: actor_state.weapon_copy_refs.{_pact_set}.{_pact_hand}
+                        value: null
+          - set:
+              field: actor_state.weapon_sets.active_set
+              value: null
+            condition: actor_state.weapon_sets.active_set == null or actor_state.weapon_sets[actor_state.weapon_sets.active_set].main_hand
+              == null
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: fell
+      type: boolean
+      required: false
+      default: false
+  hold_srd_pact_weapon:
+    description: Puts the weapon just conjured, the newest copy in the pack, in its holder's main hand. Exports _pact_rows for
+      the card.
+    effects:
+    - set:
+        field: _pact_ledger
+        value: actor_state.inventory_weapon_copies[weapon]
+    - set:
+        field: _pact_copy
+        value: _pact_ledger.maximum
+    - call: initialize_srd_weapon_sets
+      params:
+        actor_state: '{_actor_state_id}'
+    - set:
+        field: _pact_off
+        value: null
+    - set:
+        field: _pact_off_copy
+        value: null
+    - condition: actor_state.worn_shield != null
+      on_true:
+      - set:
+          field: _pact_off
+          value: actor_state.worn_shield.inventory_item
+    - condition: _pact_off == null and actor_state.weapon_sets.melee.off_hand != null and actor_state.weapon_sets.melee.off_hand
+        != actor_state.weapon_sets.melee.main_hand and actor_state.weapon_sets.melee.off_hand != weapon and 'two_handed' not
+        in definitions.weapons[weapon].properties
+      on_true:
+      - set:
+          field: _pact_off
+          value: actor_state.weapon_sets.melee.off_hand
+      - set:
+          field: _pact_off_copy
+          value: actor_state.weapon_copy_refs.melee.off_hand
+        condition: actor_state.weapon_copy_refs != null
+    - set:
+        field: _pact_off
+        value: weapon
+      condition: _pact_off == null and 'two_handed_unless_mounted' in definitions.weapons[weapon].properties
+    - call: validate_srd_weapon_set
+      params:
+        actor_state: '{_actor_state_id}'
+        set_name: melee
+        main_hand: '{weapon}'
+        off_hand: '{_pact_off}'
+        main_copy: '{_pact_copy}'
+        off_copy: '{_pact_off_copy}'
+      export_context:
+        _pact_two_handed: _weapon_two_handed
+        _pact_main_copy: _weapon_validated_main_copy
+        _pact_off_copy: _weapon_validated_off_copy
+    - set:
+        field: _pact_off
+        value: weapon
+      condition: _pact_two_handed == true
+    - set:
+        field: actor_state.weapon_sets.melee
+        value:
+          main_hand: weapon
+          off_hand: _pact_off
+    - set:
+        field: actor_state.weapon_copy_refs.melee
+        value:
+          main_hand: _pact_main_copy
+          off_hand: _pact_off_copy
+    - set:
+        field: actor_state.weapon_sets.active_set
+        value: '''melee'''
+    - call: apply_srd_active_weapon_set
+      params:
+        actor_state: '{_actor_state_id}'
+    - set:
+        field: actor_state.pact_weapon
+        value:
+          weapon: weapon
+          copy: _pact_copy
+          conjured: true
+          damage: '''normal'''
+    - call: describe_srd_pact_weapon
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _pact_rows: _pact_rows
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_weapon_73979bc6ddb1ae68
+  bond_srd_pact_weapon:
+    description: Bonds with the magic weapon in its holder's main hand, and ends the bond with the one before. Exports _pact_rows
+      for the card.
+    effects:
+    - set:
+        field: _pact_set
+        value: actor_state.weapon_sets.active_set
+    - set:
+        field: _pact_held
+        value: actor_state.weapon_sets[_pact_set].main_hand
+    - call: read_srd_prepared_copy_refs
+      params:
+        actor_state: '{_actor_state_id}'
+        set_name: '{_pact_set}'
+      export_context:
+        _pact_copies: _copy_refs
+    - set:
+        field: _pact_copy
+        value: _pact_copies.main_hand
+    - set:
+        field: _pact_magic
+        value: false
+    - set:
+        field: _pact_records
+        value: actor_state.magic_items
+    - for_each:
+        collection: _pact_records
+        as: _pact_record
+        do:
+        - set:
+            field: _pact_magic
+            value: true
+          condition: _pact_record.weapon == _pact_held and _pact_record.copy == _pact_copy
+    - require:
+        condition: _pact_magic == true
+        error: Hold a magic Melee weapon first.
+    - require:
+        condition: actor_state.pact_weapon == null or actor_state.pact_weapon.weapon != _pact_held or actor_state.pact_weapon.copy
+          != _pact_copy
+        error: You are bonded with this weapon already.
+    - call: end_srd_pact_bond
+      params:
+        actor_state: '{_actor_state_id}'
+    - set:
+        field: actor_state.pact_weapon
+        value:
+          weapon: _pact_held
+          copy: _pact_copy
+          conjured: false
+          damage: '''normal'''
+    - call: describe_srd_pact_weapon
+      params:
+        actor_state: '{_actor_state_id}'
+      export_context:
+        _pact_rows: _pact_rows
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  describe_srd_pact_weapon:
+    description: The card's rows about a new pact weapon. Exports _pact_rows.
+    effects:
+    - call: read_srd_weapon_copy_name
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{actor_state.pact_weapon.weapon}'
+        weapon_copy_serial: '{actor_state.pact_weapon.copy}'
+      export_context:
+        _pact_name: _weapon_copy_name
+    - call: read_srd_wielding
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{actor_state.pact_weapon.weapon}'
+        weapon_copy_serial: '{actor_state.pact_weapon.copy}'
+      export_context:
+        _wielding_modifier: _wielding_modifier
+    - set:
+        field: _pact_rows
+        value:
+        - label: '''Pact weapon'''
+          value: _pact_name
+        - label: '''Charisma modifier'''
+          value: if(_wielding_modifier < 0, '', '+') + text(_wielding_modifier)
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+  count_srd_pact_attack:
+    description: An Attack action with Thirsting Blade has one attack more for the pact weapon alone. The first attack with
+      anything else gives it up, and once only the pact weapon has attacks left, nothing else can make one.
+    effects:
+    - set:
+        field: _pact_more
+        value: 0
+    - condition: actor_state.pact_weapon != null and actor_state.spell_slow != true and actor_state.form_statistics_replaced != true
+      on_true:
+      - moment:
+          name: attack_action
+          holder: actor_state
+        store_as: _pact_action
+      - set:
+          field: _pact_more
+          value: max(0, value_or(_pact_action.pact_weapon_attacks, 1) - value_or(actor_state.attacks_per_action, 1))
+    - condition: _pact_more > 0
+      on_true:
+      - set:
+          field: actor_state.pact_attacks_any_weapon
+          value: false
+        condition: actor_state.attack >= value_or(actor_state.attacks_per_action, 1) + _pact_more - 1
+      - condition: (weapon != actor_state.pact_weapon.weapon or (weapon_copy_serial != null and weapon_copy_serial != actor_state.pact_weapon.copy))
+          and actor_state.pact_attacks_any_weapon != true
+        on_true:
+        - require:
+            condition: actor_state.attack >= _pact_more
+            error: You can make this attack only with your pact weapon.
+        - set:
+            field: actor_state.attack
+            value: actor_state.attack - _pact_more
+        - set:
+            field: actor_state.pact_attacks_any_weapon
+            value: true
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: weapon
+      type: string
+    - name: weapon_copy_serial
+      type: integer
+      required: false
+      minimum: 1
   end_srd_lost_imbued_weapon:
     description: Ends what a feature gave a weapon once its holder no longer carries that weapon.
     effects:
@@ -141076,6 +141672,12 @@ tools:
           _equipped_copy_key: _weapon_copy_key
           _equipped_active_pair: _weapon_active_pair
           _equipped_copy_serial: _weapon_copy_serial
+    - call: count_srd_pact_attack
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_copy_serial: '{_equipped_copy_serial}'
+      condition: actor_state.pact_weapon != null and use_haste_action != true and attack_sequence == 'primary'
     - require:
         condition: (_equipped_two_handed != true or actor_state.worn_shield == null) or actor_state.weapon_sets.active_set
           == 'ranged'
@@ -141407,6 +142009,25 @@ tools:
       - set:
           field: _actual_weapon_attack_ability
           value: _weapon_spell_ability
+    - call: read_srd_wielding
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_copy_serial: '{_equipped_copy_serial}'
+      export_context:
+        _wielding_bonus: _wielding_bonus
+        _wielding_type: _wielding_type
+        _wielding_ability: _wielding_ability
+        _wielding_modifier: _wielding_modifier
+        _wielding_proficient: _wielding_proficient
+    - condition: _wielding_modifier != null and _wielding_modifier > _ability_modifier
+      on_true:
+      - set:
+          field: _ability_modifier
+          value: _wielding_modifier
+      - set:
+          field: _actual_weapon_attack_ability
+          value: _wielding_ability
     - set:
         field: _proficiency_bonus
         value: 2 + ((actor.data.level - 1) // 4)
@@ -141427,6 +142048,10 @@ tools:
         value: true
       condition: actor.data.weapon_proficiencies != null and _equipped_weapon_info.category == 'martial'
         and 'martial_weapons' in actor.data.weapon_proficiencies
+    - set:
+        field: _weapon_proficient
+        value: true
+      condition: _wielding_proficient == true
     - set:
         field: _weapon_proficiency_modifier
         value: 0
@@ -141599,14 +142224,6 @@ tools:
       - set:
           field: actor_state.light_attack_source_weapon
           value: null
-    - call: read_srd_wielding
-      params:
-        actor_state: '{_actor_state_id}'
-        weapon: '{_equipped_weapon}'
-        weapon_copy_serial: '{_equipped_copy_serial}'
-      export_context:
-        _wielding_bonus: _wielding_bonus
-        _wielding_type: _wielding_type
     - set:
         field: _attack_modifier
         value: _attack_modifier + _weapon_spell_bonus + _wielding_bonus
@@ -176958,6 +177575,11 @@ tools:
       - set:
           field: target_state.attuned_items
           value: []
+      - call: end_srd_pact_bond
+        params:
+          actor_state: '{_target_state_id}'
+          fell: true
+        condition: target_state.pact_weapon != null
       - call: remember_srd_creature_death_entry
         params:
           actor_state: '{_target_state_id}'
@@ -188479,6 +189101,11 @@ tools:
       holder: actor_state
       when: actor_state.spell_slow == true and actor_state.control_confusion_active != true
     effects:
+    - call: count_srd_pact_attack
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: unarmed_strike
+      condition: actor_state.pact_weapon != null and use_haste_action != true
     - call: require_srd_pending_window_closed
     - call: project_srd_transformation
       params:
@@ -340826,6 +341453,25 @@ tools:
       - set:
           field: _actual_weapon_attack_ability
           value: _weapon_spell_ability
+    - call: read_srd_wielding
+      params:
+        actor_state: '{_actor_state_id}'
+        weapon: '{_equipped_weapon}'
+        weapon_copy_serial: '{_equipped_copy_serial}'
+      export_context:
+        _wielding_bonus: _wielding_bonus
+        _wielding_type: _wielding_type
+        _wielding_ability: _wielding_ability
+        _wielding_modifier: _wielding_modifier
+        _wielding_proficient: _wielding_proficient
+    - condition: _wielding_modifier != null and _wielding_modifier > _ability_modifier
+      on_true:
+      - set:
+          field: _ability_modifier
+          value: _wielding_modifier
+      - set:
+          field: _actual_weapon_attack_ability
+          value: _wielding_ability
     - condition: _true_strike_context != null
       on_true:
       - set:
@@ -340854,6 +341500,10 @@ tools:
         value: true
       condition: actor.data.weapon_proficiencies != null and _equipped_weapon_info.category == 'martial'
         and 'martial_weapons' in actor.data.weapon_proficiencies
+    - set:
+        field: _weapon_proficient
+        value: true
+      condition: _wielding_proficient == true
     - set:
         field: _weapon_proficiency_modifier
         value: 0
@@ -341039,14 +341689,6 @@ tools:
       - set:
           field: actor_state.light_attack_source_weapon
           value: null
-    - call: read_srd_wielding
-      params:
-        actor_state: '{_actor_state_id}'
-        weapon: '{_equipped_weapon}'
-        weapon_copy_serial: '{_equipped_copy_serial}'
-      export_context:
-        _wielding_bonus: _wielding_bonus
-        _wielding_type: _wielding_type
     - set:
         field: _attack_modifier
         value: _attack_modifier + _weapon_spell_bonus + _wielding_bonus
