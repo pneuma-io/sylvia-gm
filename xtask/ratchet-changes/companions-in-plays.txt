@@ -1,0 +1,2 @@
+# Two lines of the plays' own code say whether a character is the player's or a companion.
+ruleset-names crates/sylvia-owner +2
