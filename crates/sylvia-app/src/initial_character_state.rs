@@ -635,7 +635,7 @@ pub struct RulesValue {
 
 impl RulesValue {
     pub fn as_payload(&self) -> Json {
-        json!({"field": self.field, "written": self.written, "value": self.value, "from": self.from})
+        serde_json::json!({"field": self.field, "written": self.written, "value": self.value, "from": self.from})
     }
 
     pub fn differs(&self) -> bool {

@@ -18,6 +18,7 @@ use crate::setting_character_requirements::validate_setting_character_data;
 use crate::srd_lite_character_compatibility::retained_equipment_character_contract;
 use crate::srd_lite_weapon_set_migration::{migrate_state, MIGRATION_ID, PACKAGE_ID};
 use crate::workspace_files::os_error;
+use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use sylvia_base::hash::sha256_hex;
@@ -116,6 +117,27 @@ impl ReusableParticipant {
             .map(|value| (value.field.clone(), Json::from(value.from.as_str())))
             .collect();
         (!agreed.is_empty()).then_some(Json::Object(agreed))
+    }
+
+    /// One line of advice for each value of a file written by hand that isn't what the rules make it. The file
+    /// keeps its own.
+    pub fn rules_warnings(&self) -> Vec<JsonMap> {
+        let differing = self.rules_values.iter().filter(|value| value.differs());
+        differing
+            .map(|value| {
+                object(json!({
+                    "code": "character_value_differs_from_rules",
+                    "character": self.artifact_id,
+                    "field": value.field,
+                    "written": value.written,
+                    "value": value.value,
+                    "from": value.from,
+                    "message": "The Ruleset works this value out itself for a new character. Write its value in the \
+                        Character File, and correct any text that names the other, unless the difference is \
+                        intended. This is advice, not a validation failure.",
+                }))
+            })
+            .collect()
     }
 
     /// Only the metadata needed to render a safe local choice.

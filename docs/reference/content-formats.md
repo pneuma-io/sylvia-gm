@@ -372,7 +372,8 @@ replaces:
 the validation's `effects` worked out. Where the value differs from the written one, it takes its place, the
 calculations run again, and whoever made the character is told both, and `from`: a text saying what the
 value is made of, such as "10 + Con 2". New Campaign shows it beside the number. The field stays authored,
-so no calculation may set it. A saved character, and a copy of one, keeps what it has. A package that uses
+so no calculation may set it. A saved character, and a copy of one, keeps what it has; a Plan's own Character
+File does too, and the draft check says where it differs. A package that uses
 `replaces` names `character_replaces.v1` in `compatibility.requires`; a Builder draft does so by itself.
 
 Two rows are exceptions to the question. A dropped optional input is ignored if a saved call still

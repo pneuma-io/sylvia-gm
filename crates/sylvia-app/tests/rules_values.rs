@@ -287,4 +287,8 @@ fn a_copy_of_a_saved_sailor_is_the_same_sailor() {
     let read = library.load(&copy.artifact_id, &now);
     assert_eq!((J::Object(read.entity_state.clone()), read.made_of()), (rested(4), None));
     assert!(authored_character_state(&read.entity_state, &now).is_ok());
+    // A Plan's own Character File is told of the same way: advice, and the file as it was.
+    let [warning] = &read.rules_warnings()[..] else { panic!("one line of advice") };
+    assert_eq!([&warning["written"], &warning["value"]], [&json!(4), &json!(11)]);
+    assert_eq!(library.load(&library.save(5, &now).artifact_id, &now).rules_warnings(), Vec::new());
 }
