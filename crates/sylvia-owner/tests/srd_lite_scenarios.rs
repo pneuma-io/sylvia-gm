@@ -6461,7 +6461,7 @@ fn every_rule_that_takes_a_reaction_asks_whether_it_is_there() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn everyone_in_a_new_fight_has_their_reaction() {
-    let (pip, pip_state) = ready_member("the-cartographers-wake", 0, "pip", Some("player_character"));
+    let (pip, pip_state) = pip_without_alert();
     let (bram, bram_state) = ready_member("the-cartographers-wake", 1, "bram", Some("companion"));
     assert!([&pip_state, &bram_state].iter().all(|state| state.get("reaction_available").is_none()));
     let scene = || {
@@ -11748,6 +11748,17 @@ fn pip() -> (J, J) {
     ready_member("the-cartographers-wake", 0, "pip", None)
 }
 
+/// Pip without her Alert feat, so a fight of three begins without asking her player whether she swaps her
+/// Initiative with an ally's.
+fn pip_without_alert() -> (J, J) {
+    let (mut pip, state) = pip();
+    let feats = pip["data"]["origin_feats"].as_array_mut().unwrap();
+    let before = feats.len();
+    feats.retain(|feat| feat != "alert");
+    assert_eq!(feats.len() + 1, before, "Pip no longer has Alert: use her as she is");
+    (pip, state)
+}
+
 /// A wolf with 40 Hit Points, so a hit's whole damage shows in what it has left.
 fn sturdy_wolf() -> J {
     let mut sturdy = wolf();
@@ -11821,7 +11832,7 @@ fn rogue_and_fighter_fight(
     rolls: Vec<J>,
     expect: J,
 ) -> JsonMap {
-    let (rogue, rogue_state) = pip();
+    let (rogue, rogue_state) = pip_without_alert();
     let (fighter, fighter_state) = ready_member("the-cartographers-wake", 1, "bram", None);
     let (start, mut all_rolls) = match scenes {
         Some(scenes) => (
@@ -11923,7 +11934,7 @@ fn sneak_attack_counts_an_ally_beside_the_target_on_the_map() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn walking_away_from_an_ally_draws_no_attack() {
-    let (rogue, rogue_state) = pip();
+    let (rogue, rogue_state) = pip_without_alert();
     let (fighter, fighter_state) = ready_member("the-cartographers-wake", 1, "bram", Some("companion"));
     let result = play(json!({
         "id": "walk-away-from-ally", "description": "Pip walks away from Bram, her companion.", "covers": [],
@@ -19859,7 +19870,8 @@ fn the_page_is_sent(directory: &Path, tool: &str) -> Vec<String> {
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let sent = runtime.block_on(player_projection(&store, "scenario-campaign"));
-    let Ok(sent) = sent else { panic!("the page can't be read") };
+    let sent =
+        sent.unwrap_or_else(|error| panic!("the page can't be read, {}: {error:?}", directory.display()));
     let sent = sent.into_iter().map(|mut item| {
         item.safe_payload.remove("parameters");
         if let Some(result) = item.safe_payload.get_mut("result").and_then(J::as_object_mut) {
@@ -21189,7 +21201,7 @@ fn an_unseen_creature_crosses_the_worst_crowd_among_its_enemies() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_creature_attacked_half_way_through_the_worst_crowd_still_gets_there() {
     let crowd = Crowd { walls: WALLS.to_vec(), attacker: Some(7), ..Crowd::new(&AMONG_WALLS) };
-    crowd.crosses_to("crowd-attacked", [40.0, 0.0], 42, |_, _| ());
+    crowd.crosses_to("crowd-attacked", [40.0, 0.0], 38, |_, _| ());
 }
 
 /// The same way, by a creature that isn't on the player's map: neither its move nor the rest of it after the
