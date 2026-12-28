@@ -214,5 +214,165 @@
         {"at": "hero.temp_hp", "book": "temporary_hit_points"}
       ]}
     ]
+  },
+  "warlock.eldritch_invocations/agonizing-blast": {
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 18},
+      "knows": {"warlock": ["eldritch_blast"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "agonizing_blast_eldritch_blast",
+            "name": "agonizing_blast_eldritch_blast"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 60,
+    "rolls": [[20, 15], [10, 6], [20, 15], [10, 3]],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "eldritch_blast",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "warlock",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "attack_targets": ["wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 23, "book": "damage", "why": "10 and 7 from 40."}
+        ]
+      }
+    ]
+  },
+  "warlock.eldritch_invocations/agonizing-other": {
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 18},
+      "knows": {"warlock": ["eldritch_blast", "chill_touch"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "agonizing_blast_eldritch_blast",
+            "name": "agonizing_blast_eldritch_blast"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 5,
+    "rolls": [[20, 15], [10, 6], [10, 3]],
+    "steps": [
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "chill_touch", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "wolf.hp", "equals": 31, "book": "extra", "why": "6 and 3 from 40, and nothing more."}
+        ]
+      }
+    ]
+  },
+  "warlock.eldritch_invocations/eldritch-spear": {
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 18},
+      "knows": {"warlock": ["eldritch_blast"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_spear_eldritch_blast",
+            "name": "eldritch_spear_eldritch_blast"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 270,
+    "field": {"min": [-20, -20, 0], "max": [320, 20, 20]},
+    "rolls": [[20, 15], [10, 6], [20, 15], [10, 3]],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "eldritch_blast",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "warlock",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "attack_targets": ["wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 31, "book": "range", "why": "It stands 270 feet away."}
+        ]
+      }
+    ]
+  },
+  "warlock.eldritch_invocations/spear-other": {
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 18},
+      "knows": {"warlock": ["eldritch_blast", "poison_spray"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_spear_eldritch_blast",
+            "name": "eldritch_spear_eldritch_blast"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 40,
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "poison_spray",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "warlock",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "target": "wolf-1"
+            }
+          }
+        ],
+        "shows": [
+          {
+            "at": "did.0.status",
+            "equals": "rejected",
+            "book": "range",
+            "why": "Its range is still 30 feet."
+          }
+        ]
+      }
+    ]
   }
 }

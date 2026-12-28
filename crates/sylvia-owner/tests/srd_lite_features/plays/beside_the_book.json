@@ -5206,5 +5206,213 @@
         ]
       }
     ]
+  },
+  "agonizing_blast/from-the-panel": {
+    "situation": "A level 2 Warlock presses Eldritch Blast on the map. The hit has the Charisma modifier, and the card names the feature.",
+    "class": "warlock",
+    "hero": {
+      "level": 2,
+      "abilities": {"charisma": 16},
+      "knows": {"warlock": ["eldritch_blast"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "agonizing_blast_eldritch_blast",
+            "name": "agonizing_blast_eldritch_blast"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 60,
+    "rolls": [[20, 15], [10, 6]],
+    "steps": [
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "eldritch_blast", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 31}]
+      }
+    ]
+  },
+  "agonizing_blast/critical": {
+    "situation": "A Critical Hit doubles the die and not the modifier.",
+    "class": "warlock",
+    "hero": {
+      "level": 2,
+      "abilities": {"charisma": 16},
+      "knows": {"warlock": ["eldritch_blast"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "agonizing_blast_eldritch_blast",
+            "name": "agonizing_blast_eldritch_blast"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 60,
+    "rolls": [[20, 20], [10, 6], [10, 2]],
+    "steps": [
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "eldritch_blast", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 29}]
+      }
+    ]
+  },
+  "agonizing_blast/low-charisma": {
+    "situation": "A Charisma below 10 takes nothing away.",
+    "class": "warlock",
+    "hero": {
+      "level": 2,
+      "abilities": {"charisma": 8},
+      "knows": {"warlock": ["eldritch_blast"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "agonizing_blast_eldritch_blast",
+            "name": "agonizing_blast_eldritch_blast"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 60,
+    "rolls": [[20, 15], [10, 6]],
+    "steps": [
+      {
+        "on_the_map": "cast-spell",
+        "with": {"spell": "eldritch_blast", "slot": "cantrip", "target": "wolf-1"},
+        "shows": [{"at": "answered.status", "equals": "committed"}, {"at": "wolf.hp", "equals": 34}]
+      }
+    ]
+  },
+  "agonizing_blast/true-strike": {
+    "situation": "Chosen for True Strike, it adds the modifier once more to the weapon's hit.",
+    "class": "warlock",
+    "hero": {
+      "level": 2,
+      "abilities": {"charisma": 16},
+      "knows": {"warlock": ["true_strike"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "agonizing_blast_true_strike",
+            "name": "agonizing_blast_true_strike"
+          }
+        ]
+      },
+      "holds": {"main_hand": "dagger", "off_hand": null}
+    },
+    "fight": true,
+    "rolls": [[20, 15], [4, 2]],
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "true_strike",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "warlock",
+              "slot_resource": "cantrip",
+              "somatic_component_available": true,
+              "material_component_available": true,
+              "target": "wolf-1",
+              "true_strike_weapon": "dagger",
+              "true_strike_attack_mode": "melee",
+              "true_strike_two_handed": false,
+              "true_strike_damage_choice": "weapon"
+            }
+          }
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "wolf.hp", "equals": 32, "why": "2, and Charisma's 3 twice."}
+        ]
+      }
+    ]
+  },
+  "eldritch_spear/without": {
+    "situation": "Without the invocation the same creature is out of reach.",
+    "class": "warlock",
+    "hero": {
+      "level": 5,
+      "abilities": {"charisma": 18},
+      "knows": {"warlock": ["eldritch_blast"]},
+      "state": {"class_options": []}
+    },
+    "fight": true,
+    "at": 270,
+    "field": {"min": [-20, -20, 0], "max": [320, 20, 20]},
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "eldritch_blast",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "warlock",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "attack_targets": ["wolf-1", "wolf-1"]
+            }
+          }
+        ],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}]
+      }
+    ]
+  },
+  "eldritch_spear/just-too-far": {
+    "situation": "At level 2 it reaches 180 feet. A creature at 185 feet is out of reach.",
+    "class": "warlock",
+    "hero": {
+      "level": 2,
+      "abilities": {"charisma": 16},
+      "knows": {"warlock": ["eldritch_blast"]},
+      "state": {
+        "class_options": [
+          {
+            "class_id": "warlock",
+            "set": "eldritch_invocations",
+            "id": "eldritch_spear_eldritch_blast",
+            "name": "eldritch_spear_eldritch_blast"
+          }
+        ]
+      }
+    },
+    "fight": true,
+    "at": 190,
+    "field": {"min": [-20, -20, 0], "max": [320, 20, 20]},
+    "steps": [
+      {
+        "do": [
+          {
+            "cast_spell": {
+              "spell": "eldritch_blast",
+              "caster": "hero",
+              "caster_state": "hero",
+              "spell_grant": "warlock",
+              "slot_resource": "cantrip",
+              "verbal_component_available": true,
+              "somatic_component_available": true,
+              "attack_targets": ["wolf-1"]
+            }
+          }
+        ],
+        "shows": [{"at": "did.0.status", "equals": "rejected"}]
+      }
+    ]
   }
 }
