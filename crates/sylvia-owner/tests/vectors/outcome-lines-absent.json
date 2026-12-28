@@ -60,8 +60,10 @@
           "hit": {
             "damage": [
               {
+                "count": 1,
                 "damage_type": "piercing",
                 "dice": "d6",
+                "die": "6",
                 "modifier": 2
               }
             ]
@@ -125,8 +127,10 @@
             "hit": {
               "damage": [
                 {
+                  "count": 1,
                   "damage_type": "piercing",
                   "dice": "d6",
+                  "die": "6",
                   "modifier": 2
                 }
               ]
@@ -141,7 +145,7 @@
         "_hit_holy_source_ids": [],
         "_lasting_state_id": "state",
         "_lite_weapon_actor_sees": true,
-        "_lite_weapon_distance": 5,
+        "_lite_weapon_distance": 0,
         "_lite_weapon_target_sees": true,
         "_lo_mockery_penalty": false,
         "_mark_damage_text": null,
@@ -175,8 +179,10 @@
             "hit": {
               "damage": [
                 {
+                  "count": 1,
                   "damage_type": "piercing",
                   "dice": "d6",
+                  "die": "6",
                   "modifier": 2
                 }
               ]
@@ -186,8 +192,10 @@
         ],
         "_parts_left_out": null,
         "_printed_attack": {
+          "count": 1,
           "damage_type": "piercing",
           "dice": "d6",
+          "die": "6",
           "far": 5,
           "mode": "melee",
           "modifier": 2,
@@ -197,7 +205,7 @@
         },
         "_printed_attack_note": null,
         "_scene_can_see": true,
-        "_scene_distance": 5,
+        "_scene_distance": 0,
         "_scene_line_of_sight": true,
         "_scene_same_plane": true,
         "_second_handed": [
@@ -841,7 +849,7 @@
         {
           "input": "attack_distance",
           "source": "map",
-          "value": 5
+          "value": 0
         },
         {
           "input": "target_can_see_actor",
@@ -1083,6 +1091,10 @@
         "_turn_effect_count": 0,
         "_turn_effect_damage_applied": 0,
         "_turn_effect_rows": [],
+        "_turn_end_features": {
+          "ends_unused": false,
+          "said": []
+        },
         "actor": {
           "ability_scores": {
             "charisma": 6,
