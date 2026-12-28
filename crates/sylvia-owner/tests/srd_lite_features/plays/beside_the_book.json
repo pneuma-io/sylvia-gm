@@ -3302,10 +3302,7 @@
       {
         "press": "leave_wild_shape",
         "refused": true,
-        "shows": [
-          {"at": "answered.refused", "equals": "Use this on your turn."},
-          {"at": "hero.form_appearance", "equals": "Wolf"}
-        ]
+        "shows": [{"at": "hero.form_appearance", "equals": "Wolf"}]
       },
       {
         "do": [
