@@ -642,16 +642,16 @@ test('click-through basic play: a caster and a martial character each play a who
     if (moveRow) {
       assert.match(
         moveRow,
-        /Move \d+ ft/,
-        `the queued move reads in whole feet; the map has ${await mapBodies(page, caster.campaign)}`,
+        /Move \d+(\.\d)? ft/,
+        `the queued move reads to a tenth; the map has ${await mapBodies(page, caster.campaign)}`,
       );
       assert.doesNotMatch(moveRow, /\[/, 'no raw coordinates');
     }
     await moveTo(page, caster, [-14.6, 8.9]);
     await comes(
       () => mapPanel(page).innerText(),
-      (text) => !/remaining \d+\.\d/.test(text),
-      'movement left is shown in whole feet',
+      (text) => !/remaining \d+\.\d\d|\d\.\d\d+ ft/.test(text),
+      'no feet on the map read finer than a tenth',
     );
     await shot(page, 'caster-moved');
     await endTurn(page, caster);

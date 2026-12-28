@@ -590,11 +590,11 @@
     if (contacts.length) lines.push(`Firing line meets: ${names(contacts)}.`);
     return lines.map((line) => `<div>${escapeHtml(line)}</div>`).join('');
   }
-  // A route's length as the player reads it: whole feet on a map measured in feet, else its cost.
+  // A route's length as the player reads it: to a tenth on a map measured in feet, else its cost.
   /** @param {number} cost @param {JsonRecord} data */
   function tacticalRouteText(cost, data) {
     const unit = typeof data?.map?.grid?.unit === 'string' ? data.map.grid.unit : '';
-    return unit === 'ft' ? `Route ${Math.round(cost)} ft` : `Route cost ${Number(cost.toFixed(2))}`;
+    return unit === 'ft' ? `Route ${Math.round(cost * 10) / 10} ft` : `Route cost ${Number(cost.toFixed(2))}`;
   }
   /** @param {JsonRecord} surface @param {JsonRecord} view */
   function tacticalPreviewMarkup(surface, view) {

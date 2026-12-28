@@ -11,4 +11,4 @@ asks, on every stretch of the way, and says nothing after Disengage. A friend is
 It also names an enemy whose Reaction is spent, and one that can't see you, because the player isn't
 told either. The move itself asks both, so such an enemy then does nothing.
 
-The feet read in whole feet ("8 ft", before "7.96").
+The feet read to a tenth ("8 ft", before "7.96").
