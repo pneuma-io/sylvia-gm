@@ -3321,7 +3321,7 @@
     "fight": true,
     "wolf": {"name": "Zombie", "creature_type": "undead", "wisdom_save": 0},
     "at": 20,
-    "field": {"min": [-10, -2.5, 0], "max": [60, 2.5, 20], "walls": [{"min": [25.5, -30, 0], "max": [27, 30, 20]}]},
+    "field": {"min": [-10, -2.5, 0], "max": [60, 2.5, 20], "walls": [{"min": [25.5, -2.5, 0], "max": [27, 2.5, 20]}]},
     "rolls": [[20, 2]],
     "steps": [
       {

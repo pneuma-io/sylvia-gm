@@ -24659,6 +24659,7 @@ fn iri_at_level_ten() -> (J, J) {
     starter_with("monk", "iri", |data, state| {
         data.insert("level".into(), json!(10));
         data.insert("classes".into(), json!([{"id": "monk", "level": 10}]));
+        data.insert("subclasses".into(), json!({"monk": "warrior_of_the_open_hand"}));
         state.insert("resources".into(), json!({"hit_die": 10}));
         state.insert("resource_maxima".into(), json!({"hit_die": 10}));
     })
@@ -24794,7 +24795,12 @@ fn a_carried_friend_is_never_in_the_way() {
         vec![step(
             "I push Bram ahead of me.",
             replies,
-            json!([committed(5), committed(6), stands(0, json!([20.0, 0.0, 0.0])), stands(1, json!([25.0, 0.0, 0.0]))]),
+            json!([
+                committed(5),
+                committed(6),
+                stands(0, json!([20.0, 0.0, 0.0])),
+                stands(1, json!([25.0, 0.0, 0.0]))
+            ]),
         )],
         &["comes along", "comes along"],
     );
@@ -24906,7 +24912,12 @@ fn a_carried_friend_stays_on_the_next_turn() {
         vec![step(
             "I run, and next round I run again.",
             replies,
-            json!([committed(5), committed(9), stands(0, json!([20.0, 0.0, 0.0])), stands(1, json!([10.0, 5.0, 0.0]))]),
+            json!([
+                committed(5),
+                committed(9),
+                stands(0, json!([20.0, 0.0, 0.0])),
+                stands(1, json!([10.0, 5.0, 0.0]))
+            ]),
         )],
         &["comes along"],
     );
