@@ -45,7 +45,8 @@
 //!
 //! A feature used on somebody is given them as `"target_state": "wolf-1"`, or, beside `press`,
 //! `"on": "wolf-1"`: the player chooses them on the map. `"on": [10, 0, 3]` is a point they choose there, and
-//! `"on": "party"` a button that takes the whole party.
+//! `"on": "party"` a button that takes the whole party. `"after_moves": 1` beside either says that one creature
+//! has moved on the map since the fight began, for the map the player clicks is the one after that.
 //! `{"on_the_map": "cast-spell", "with": {"spell": "fire_bolt", "slot": "cantrip", "target": "wolf-1"}}` is any
 //! other button of the map, with what the player picks for it.
 //! `{"chooses": {"metamagic": ["quickened_spell"]}}` is the card on which a player picks what their level
@@ -757,7 +758,7 @@ fn played(class: &str, case: &J, play_of_it: &J) -> Result<Option<String>, Strin
                     let (chosen, control) =
                         if on.is_array() { ("aim_point", "feature-at") } else { ("target", "feature-on") };
                     selection[chosen] = on.clone();
-                    selection["map_revision"] = json!(1);
+                    selection["map_revision"] = json!(1 + one["after_moves"].as_u64().unwrap_or(0));
                     ("srd-coordinate-map", control)
                 }
             };

@@ -894,17 +894,20 @@
           {"at": "answered.context._own_moved", "equals": 15.0, "book": "extra_movement", "feet": true},
           {"at": "state.pending_srd_movement", "equals": null, "book": "opportunity_attacks_provoked"},
           {"at": "map.entities.0.position", "equals": [15.0, 0.0, 0.0]},
-          {"at": "hero.movement_remaining", "equals": 0, "feet": true},
+          {"at": "hero.movement_remaining", "equals": 0},
           {"at": "wolf.reaction_available", "equals": true}
-        ]
+        ],
+        "after_moves": 1
       },
       {
         "press": "tactical_shift",
         "on": [10, 0, 3],
         "refused": true,
-        "shows": [{"at": "answered.refused", "equals": "Use Second Wind first. You can then move this turn."}]
+        "shows": [{"at": "answered.refused", "equals": "Use Second Wind first. You can then move this turn."}],
+        "after_moves": 2
       }
-    ]
+    ],
+    "initiative": [19, 18, 1]
   },
   "fighter.tactical_shift/odd-speed": {
     "hero": {"level": 5, "pools": {"second_wind": [2, 2]}, "max_hp": 50, "state": {"hp": 20, "speed": 25}},
@@ -922,10 +925,11 @@
           {"at": "answered.status", "equals": "committed"},
           {"at": "answered.context._own_most", "book": "extra_movement"},
           {"at": "map.entities.0.position", "equals": [-12.0, 0.0, 0.0]},
-          {"at": "hero.movement_remaining", "equals": 25, "feet": true}
+          {"at": "hero.movement_remaining", "equals": 25}
         ]
       }
-    ]
+    ],
+    "initiative": [19, 18, 1]
   },
   "fighter.tactical_shift/tactical-mind": {
     "hero": {"level": 5, "pools": {"second_wind": [2, 2]}, "max_hp": 50, "state": {"hp": 20}},
@@ -955,7 +959,8 @@
           {"at": "hero.own_move_turns", "equals": null, "book": "extra_movement"}
         ]
       }
-    ]
+    ],
+    "initiative": [19, 18, 1]
   },
   "fighter.tactical_shift/level-4": {
     "hero": {"level": 4, "pools": {"second_wind": [2, 2]}, "max_hp": 50, "state": {"hp": 20}},
@@ -969,7 +974,8 @@
           {"at": "hero.own_move_turns", "equals": null, "book": "extra_movement"}
         ]
       }
-    ]
+    ],
+    "initiative": [19, 18, 1]
   },
   "fighter.champion.remarkable_athlete/critical-move": {
     "hero": {"level": 3, "abilities": {"strength": 16}},
@@ -1018,7 +1024,8 @@
           {"at": "answered.context._own_moved", "equals": 15.0, "book": "extra_movement", "feet": true},
           {"at": "state.pending_srd_movement", "equals": null, "book": "opportunity_attacks_provoked"},
           {"at": "map.entities.0.position", "equals": [15.0, 0.0, 0.0]}
-        ]
+        ],
+        "after_moves": 1
       }
     ]
   },

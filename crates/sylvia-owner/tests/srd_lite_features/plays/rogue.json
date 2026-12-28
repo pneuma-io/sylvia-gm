@@ -758,7 +758,8 @@
           {"at": "answered.context._own_moved", "equals": 15.0, "book": "extra_movement", "feet": true},
           {"at": "state.pending_srd_movement", "equals": null, "book": "opportunity_attacks_provoked"},
           {"at": "map.entities.0.position", "equals": [15.0, 0.0, 0.0]}
-        ]
+        ],
+        "after_moves": 1
       }
     ]
   },
@@ -1211,7 +1212,7 @@
       "level": 3,
       "abilities": {"dexterity": 17},
       "data": {"skill_proficiencies": ["sleight_of_hand", "stealth", "perception", "acrobatics"]},
-      "also": {"class": "wizard", "level": 1},
+      "also": {"class": "wizard", "level": 1, "why": "The case has a Rogue who can cast a cantrip"},
       "state": {
         "inventory": ["leather", "rapier", "shortbow", "arrow", "quiver", "thieves_tools", "healers_kit", "shield"],
         "expertise_skills": ["sleight_of_hand"],
