@@ -57022,6 +57022,8 @@
               "sacred_weapon_radiant",
               "sacred_weapon_normal",
               "end_sacred_weapon",
+              "cunning_strike_trip",
+              "cunning_strike_poison",
               "intimidating_presence",
               "restore_intimidating_presence",
               "divine_sense",
