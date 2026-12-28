@@ -17551,14 +17551,14 @@ definitions:
       record:
         cleric: life_domain
       name: Life Domain
-      note: 'Life Domain spells, always prepared: Aid, Bless, Cure Wounds and Lesser Restoration, and more at later levels.'
+      note: 'Your healing spells restore more, and Channel Divinity can heal several hurt creatures at once. Life Domain spells, always prepared: Aid, Bless, Cure Wounds and Lesser Restoration, and more at later levels.'
       choices: []
     druid:
     - id: circle_of_land
       record:
         druid: circle_of_land
       name: Circle of the Land
-      note: 'The spells of a land you choose, always prepared, and more at later levels.'
+      note: 'The spells of a land you choose, always prepared, and more at later levels. A use of Wild Shape can harm enemies in an area and heal an ally.'
       choices:
       - id: land
         label: Land
@@ -17588,7 +17588,7 @@ definitions:
       record:
         fighter: champion
       name: Champion
-      note: 'The only Fighter subclass in these rules.'
+      note: 'Critical Hits on a roll of 19 or 20. Advantage on Initiative rolls and Strength (Athletics) checks.'
       choices: []
     monk:
     - id: warrior_of_the_open_hand
@@ -17602,7 +17602,7 @@ definitions:
       record:
         paladin: oath_of_devotion
       name: Oath of Devotion
-      note: 'Oath of Devotion spells, always prepared, and more at later levels.'
+      note: 'Channel Divinity can add your Charisma modifier to your weapon''s attack rolls. Oath of Devotion spells, always prepared, and more at later levels.'
       choices: []
     ranger:
     - id: hunter
@@ -17725,7 +17725,7 @@ definitions:
     choices: []
   - id: alert
     name: Alert
-    note: 'Add your Proficiency Bonus to Initiative rolls.'
+    note: 'Add your Proficiency Bonus to Initiative rolls. As a fight begins, you can swap Initiative with an ally.'
     category: origin
     min_level: 1
     repeatable: false
@@ -20577,6 +20577,45 @@ definitions:
   srd_feature_forms:
     wild_shape: {profile: beast, concentration: false}
   # The attacks of each Beast in `beast_forms` that the rules play, in its stat block's order.
+  # What a form is, in a line for the card where a Druid chooses it.
+  srd_beast_form_lines:
+    ankylosaurus: Huge. Speed 30 feet. Armor Class 15. Tail.
+    ape: Medium. Speed 30 feet, Climb 30 feet. Armor Class 12. Fist and Rock.
+    archelon: Huge. Speed 20 feet, Swim 80 feet. Armor Class 17. Bite.
+    baboon: Small. Speed 30 feet, Climb 30 feet. Armor Class 12. Bite.
+    bat: Tiny. Speed 5 feet, Fly 30 feet. Armor Class 12. Bite.
+    black_bear: Medium. Speed 30 feet, Climb 30 feet, Swim 30 feet. Armor Class 11. Rend.
+    blood_hawk: Small. Speed 10 feet, Fly 60 feet. Armor Class 12. Beak.
+    brown_bear: Large. Speed 40 feet, Climb 30 feet. Armor Class 11. Bite and Claw.
+    camel: Large. Speed 50 feet. Armor Class 10. Bite.
+    crab: Tiny. Speed 20 feet, Swim 20 feet. Armor Class 11. Claw.
+    dire_wolf: Large. Speed 50 feet. Armor Class 14. Bite.
+    draft_horse: Large. Speed 40 feet. Armor Class 10. Hooves.
+    eagle: Small. Speed 10 feet, Fly 60 feet. Armor Class 12. Talons.
+    giant_bat: Large. Speed 10 feet, Fly 60 feet. Armor Class 13. Bite.
+    giant_fire_beetle: Small. Speed 30 feet, Climb 30 feet. Armor Class 13. Bite.
+    giant_rat: Small. Speed 30 feet, Climb 30 feet. Armor Class 13. Bite.
+    giant_shark: Huge. Speed 5 feet, Swim 60 feet. Armor Class 13. Bite.
+    giant_venomous_snake: Medium. Speed 40 feet, Swim 40 feet. Armor Class 14. Bite.
+    giant_weasel: Medium. Speed 40 feet, Climb 30 feet. Armor Class 13. Bite.
+    hawk: Tiny. Speed 10 feet, Fly 60 feet. Armor Class 13. Talons.
+    hippopotamus: Large. Speed 30 feet, Swim 30 feet. Armor Class 14. Bite.
+    hunter_shark: Large. Speed 5 feet, Swim 40 feet. Armor Class 12. Bite.
+    hyena: Medium. Speed 50 feet. Armor Class 11. Bite.
+    jackal: Small. Speed 40 feet. Armor Class 12. Bite.
+    killer_whale: Huge. Speed 5 feet, Swim 60 feet. Armor Class 12. Bite.
+    mastiff: Medium. Speed 40 feet. Armor Class 12. Bite.
+    piranha: Tiny. Speed 5 feet, Swim 40 feet. Armor Class 13. Bite.
+    plesiosaurus: Large. Speed 20 feet, Swim 40 feet. Armor Class 13. Bite.
+    polar_bear: Large. Speed 40 feet, Swim 40 feet. Armor Class 12. Rend.
+    pony: Medium. Speed 40 feet. Armor Class 10. Hooves.
+    reef_shark: Medium. Speed 5 feet, Swim 30 feet. Armor Class 12. Bite.
+    riding_horse: Large. Speed 60 feet. Armor Class 11. Hooves.
+    scorpion: Tiny. Speed 10 feet. Armor Class 11. Sting.
+    venomous_snake: Tiny. Speed 30 feet, Swim 30 feet. Armor Class 12. Bite.
+    vulture: Medium. Speed 10 feet, Fly 50 feet. Armor Class 10. Beak.
+    weasel: Tiny. Speed 30 feet, Climb 30 feet. Armor Class 13. Bite.
+    wolf: Medium. Speed 40 feet. Armor Class 12. Bite.
   srd_beast_attack_names:
     allosaurus: [Bite]
     ankylosaurus: [Tail]
@@ -63420,6 +63459,7 @@ tools:
                   value:
                     id: _form_id
                     name: _form.name
+                    note: definitions.srd_beast_form_lines[_form_id]
                 store_as: _options
                 condition: _open_now == true
               - list_push:
@@ -63427,6 +63467,7 @@ tools:
                   value:
                     id: _form_id
                     name: _form.name
+                    note: definitions.srd_beast_form_lines[_form_id]
                 store_as: _recordable
                 condition: _tellable > 0 and _open_now == true and _form.challenge_rating_eighths <= _set.challenge_rating_eighths[_class_level
                   - 2] and (_form.other_speeds.fly == null or _class_level > _set.fly_level)

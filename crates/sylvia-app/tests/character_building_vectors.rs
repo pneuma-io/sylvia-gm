@@ -548,6 +548,32 @@ fn each_form_offers_the_attacks_of_its_beast() {
     }
 }
 
+/// The card says of each form Sylvia can run its size, its speeds, its Armor Class and its attacks.
+#[test]
+fn each_form_says_what_its_beast_is() {
+    let rules = &runtime_of(SRD_LITE)["definitions"];
+    let sizes = ["Tiny", "Small", "Medium", "Large", "Huge", "Gargantuan"];
+    let mut said = rules["srd_beast_form_lines"].as_object().expect("the lines").clone();
+    for (form, beast) in rules["beast_forms"].as_object().expect("the Beasts") {
+        if beast["execution_supported"] != true {
+            continue;
+        }
+        let mut speeds = vec![format!("Speed {} feet", beast["walk_speed"])];
+        for (kind, feet) in beast["other_speeds"].as_object().unwrap() {
+            speeds.push(format!("{}{} {feet} feet", kind[..1].to_uppercase(), &kind[1..]));
+        }
+        let size = sizes[beast["size_rank"].as_u64().unwrap() as usize];
+        let mut line = format!("{size}. {}. Armor Class {}.", speeds.join(", "), beast["armor_class"]);
+        let attacks = rules["srd_beast_attack_names"][form].as_array().into_iter().flatten();
+        let attacks: Vec<&str> = attacks.filter_map(J::as_str).collect();
+        if !attacks.is_empty() {
+            line.push_str(&format!(" {}.", attacks.join(" and ")));
+        }
+        assert_eq!(said.remove(form), Some(json!(line)), "{form}");
+    }
+    assert!(said.is_empty(), "lines for no form: {said:?}");
+}
+
 /// A Druid saved before forms were on the sheet is asked only for the ones their levels don't name. A
 /// form is read by its whole name, and one that Sylvia can't run is asked again.
 #[test]
