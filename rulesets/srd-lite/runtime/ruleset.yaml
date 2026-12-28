@@ -55890,9 +55890,9 @@ tools:
       category: internal
       visible_to_player: false
       costs_action: false
-  say_srd_what_is_in_the_way:
-    description: The refusal of a move that something solid stops, from the sweep that found it. It names
-      only what the player's map shows; of anything else it says no more than that there is no way.
+  refuse_srd_blocked_way:
+    description: Refuses a move that something solid stops, from the sweep that found it. It names only
+      what the player's map shows; of anything else it says no more than that there is no way.
     parameters:
     - name: blockers
       type: array
@@ -55900,6 +55900,7 @@ tools:
         type: object
     - name: reason
       type: string
+      required: false
     - name: lasting_state
       kind: state
       resolve: entity
@@ -55927,17 +55928,15 @@ tools:
           - set:
               field: _way_count
               value: _way_count + 1
-    - set:
-        field: _way_refused
-        value: '"The rules can''t find a way there. Choose a nearer spot."'
-    - set:
-        field: _way_refused
-        value: '"That would be past the edge of the map. Choose a nearer spot."'
-      condition: reason == 'out_of_bounds'
-    - set:
-        field: _way_refused
-        value: '''In the way: '' + _way_names + ''. Choose another spot.'''
-      condition: _way_names != ''
+    - require:
+        condition: _way_names == ''
+        error: 'In the way: {_way_names}. Choose another spot.'
+    - require:
+        condition: reason != 'out_of_bounds'
+        error: That would be past the edge of the map. Choose a nearer spot.
+    - require:
+        condition: 'false'
+        error: The rules can't find a way there. Choose a nearer spot.
     metadata:
       category: internal
       visible_to_player: false
@@ -56037,15 +56036,10 @@ tools:
               value: '{_detour_plane}'
               missing_matches: '{_detour_missing_plane}'
         store_as: _detour_sweep
-      - call: say_srd_what_is_in_the_way
+      - call: refuse_srd_blocked_way
         params:
           blockers: '{_detour_sweep.blockers}'
           reason: '{_detour_sweep.reason}'
-        export_context:
-          _way_refused: _way_refused
-      - require:
-          condition: _detour_route.found == true
-          error: '{_way_refused}'
     metadata:
       category: internal
       visible_to_player: false
@@ -390363,15 +390357,10 @@ tools:
           error: Exact movement footprint clearance is unsupported for selected curved geometry.
       - condition: _travel_movement_sweep.clear != true
         on_true:
-        - call: say_srd_what_is_in_the_way
+        - call: refuse_srd_blocked_way
           params:
             blockers: '{_travel_movement_sweep.blockers}'
             reason: '{_travel_movement_sweep.reason}'
-          export_context:
-            _way_refused: _way_refused
-        - require:
-            condition: _travel_movement_sweep.clear == true
-            error: '{_way_refused}'
     - set:
         field: _levitate_grip_budget_mode
         value: _srd_factored_choice_mode
