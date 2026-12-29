@@ -299,6 +299,33 @@
       );
     }
   }
+  /**
+   * Say that a reply is still due in a chat that has just been opened or resumed. Its action was saved and Sylvia
+   * was closed before the Game Master was asked, so only the owner's panels tell of it. Opening a chat asks for
+   * nothing by itself: the player does, with the button.
+   * @param {string} campaignId
+   * @param {string} sessionId
+   */
+  async function tellReplyDue(campaignId, sessionId) {
+    const open = () => state.activeCampaignId === campaignId && state.activeSessionId === sessionId;
+    const pause = () => new Promise((resolve) => setTimeout(resolve, REPLY_ASK_MS));
+    // A newer read may still be drawing the panels.
+    while (open() && state.panelProjection?.loading === 'loading') await pause();
+    const offer = open() ? state.panelProjection?.response_action : null;
+    // An unfinished reply has its own card, with its own ways on.
+    if (!offer?.automatic || waitingReplies.has(sessionId) || activityForSession(sessionId)?.retryBasis) return;
+    /** @type {WaitingReply} */
+    const waiting = { campaignId, sessionId, actionId: offer.action_id, told: false, tell: () => {} };
+    waitingReplies.set(sessionId, waiting);
+    let answer = await replyOffer(waiting);
+    while (answer === 'busy' && open() && waitingReplies.get(sessionId) === waiting) {
+      await pause();
+      answer = await replyOffer(waiting);
+    }
+    if (waitingReplies.get(sessionId) !== waiting) return;
+    if (answer === 'offered' && open()) await tellWaitingReply(waiting);
+    else waitingReplies.delete(sessionId);
+  }
   /** The player presses Go on: ask for the reply now, whatever the panels say. @param {string} sessionId */
   async function goOnNow(sessionId) {
     const waiting = waitingReplies.get(sessionId);
@@ -1091,5 +1118,6 @@
     stopProjectionPolling,
     stopStreamHeartbeat,
     submitInput,
+    tellReplyDue,
   };
 })();

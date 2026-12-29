@@ -54,6 +54,7 @@
     stop,
     stopProjectionPolling,
     stopStreamHeartbeat,
+    tellReplyDue,
   } = lateBound('SylviaPlayLoop', [
     'finishSessionActivity',
     'refreshActivityControls',
@@ -65,6 +66,7 @@
     'stop',
     'stopProjectionPolling',
     'stopStreamHeartbeat',
+    'tellReplyDue',
   ]);
   // ---- End of imports ----
 
@@ -1058,6 +1060,8 @@
       await state.bridge.resume_agent_session(state.activeSessionId);
       await refreshSelectedCampaign();
       setInlineStatus('Session resumed', 'campaign-management');
+      if (state.activeCampaignId && state.activeSessionId)
+        void tellReplyDue(state.activeCampaignId, state.activeSessionId);
     } catch (error) {
       setInlineStatus(friendlyCommandError('The session was not resumed', error), 'campaign-management');
     }

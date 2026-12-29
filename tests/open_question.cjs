@@ -9,7 +9,8 @@
 // then closed and opened again: both entries are still told, nothing of the companion changed, and the
 // same question asked once more waits while the player stops the session, reloads the page and resumes,
 // and takes its answer then. A question that comes after a roll can't be set aside: the card says that the
-// roll stands and takes an answer.
+// roll stands and takes an answer. The app is closed right after that answer, before the Game Master is asked:
+// opened again, the page says that the reply is still due, and one press brings it.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -174,6 +175,63 @@ async function press(page, method, label) {
   return answer;
 }
 
+/** Every request for a reply that the page makes from here on. @param {import('playwright').Page} page */
+function repliesAsked(page) {
+  /** @type {any[]} */
+  const asked = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname !== '/api/command') return;
+    const sent = request.postDataJSON();
+    if (sent?.method === 'submit_session_input') asked.push(sent.params);
+  });
+  return asked;
+}
+
+/**
+ * The player answers the question, and the app is closed before the Game Master is asked to go on: the answer
+ * is saved, and the page's request never gets to Sylvia.
+ * @param {import('playwright').Page} page @param {string} label
+ */
+async function answersAndLeaves(page, label) {
+  await page.route('**/api/command', (route) =>
+    route.request().postDataJSON()?.method === 'submit_session_input' ? undefined : route.fallback(),
+  );
+  const asked = repliesAsked(page);
+  const { card } = await openQuestion(page);
+  const done = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/command' &&
+      response.request().postDataJSON()?.method === 'resolve_mechanics_choice',
+  );
+  await card.getByRole('button', { name: label, exact: true }).click();
+  const kept = await (await done).json();
+  assert.equal(kept.ok, true, JSON.stringify(kept).slice(0, 600));
+  for (let n = 0; n < 100 && !asked.length; n += 1) await page.waitForTimeout(100);
+  assert.equal(asked.length, 1, 'the page asked, and nobody heard it');
+}
+
+/** The reply that is still due: the card says so, and two quick presses bring one reply. @param {import('playwright').Page} page */
+async function goesOn(page) {
+  const card = page.locator('.waiting-reply-card');
+  const asked = repliesAsked(page);
+  await card.getByText('the Game Master hasn’t gone on yet').waitFor();
+  await page.waitForTimeout(2000);
+  assert.equal(asked.length, 0, 'opening the campaign asks for nothing by itself');
+  await card.scrollIntoViewIfNeeded();
+  await shot(page, '0-reply-still-due');
+  await card.getByRole('button', { name: 'Go on', exact: true }).dblclick();
+  await card.waitFor({ state: 'detached' });
+  await settled(page);
+  await page.locator('#stop-btn').waitFor({ state: 'hidden', timeout: 120000 });
+  assert.equal(asked.length, 1, 'one reply');
+  assert.equal(asked[0].automaticResponse, true);
+  await page.reload();
+  await openTheCampaign(page);
+  await settled(page);
+  assert.equal(await card.count(), 0, 'the reply was told');
+  assert.equal(asked.length, 1);
+}
+
 /** The question of a stopped session: shown, its buttons held, with the way on. @param {import('playwright').Page} page */
 async function waitsForResume(page) {
   const { card } = await openQuestion(page);
@@ -304,8 +362,7 @@ test('a question is answered after typing, and set aside from the card and in wo
     await say(page, `OOC: take that roll back. ${call('set_question_aside', {})}`);
     assert.equal((await openQuestion(page)).action, rolled.action, 'the same question');
     assert.equal(await page.locator(ENTRY).count(), 2, 'nothing was set aside');
-    const kept = await press(page, 'resolve_mechanics_choice', 'Keep the roll');
-    assert.equal(kept.ok, true, JSON.stringify(kept).slice(0, 600));
+    await answersAndLeaves(page, 'Keep the roll');
     await page.locator(CARD).waitFor({ state: 'detached' });
     const die = page.locator('.result-die[aria-label^="D20 roll: "]').last();
     assert.equal(await die.getAttribute('aria-label'), `D20 roll: ${seen}`, 'the die the player saw counts');
@@ -316,6 +373,7 @@ test('a question is answered after typing, and set aside from the card and in wo
 test('after the app is closed and opened again', { skip: phase !== 'reopened' }, async () => {
   await inTheApp(async (page, ids) => {
     assert.equal(await page.locator(CARD).count(), 0, 'no question is open');
+    await goesOn(page);
     // The Story opens at its latest part. The page loads the rest when its button is pressed and also when
     // the top is reached, so finding the button and pressing it are one step.
     const loaded = await page.waitForFunction(

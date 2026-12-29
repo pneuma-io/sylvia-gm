@@ -163,7 +163,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
       'signalActiveStreamDisconnect', 'restoreDisconnectedStream', 'renderBuilderSession',
       'renderDMSession', 'ensureSessionActivity', 'finalizeSelectedConstruction', 'renameBuilderChat',
       'deleteBuilderChat', 'setBuilderArchived', 'setCampaignArchived', 'archiveSelectedCampaign', 'renderHome', 'renderBuilderChatRail',
-      'deleteReusableLibraryEntry', 'respondToPlayerAction', 'goOnNow', 'openBuilderMode',
+      'deleteReusableLibraryEntry', 'respondToPlayerAction', 'goOnNow', 'resumeSelectedSession', 'openBuilderMode',
       'showSettingsTab', 'closeSettings', 'updateChatGPTConnection', 'selectChatGPTModel',
       'refreshAdminAudit', 'exportAdminAudit', 'selectDiscoveredProviderModel', 'exportSelectedCampaign',
       'toggleAdminAudit', 'copyVisibleAdminAudit',
@@ -2643,6 +2643,84 @@ test('a typed message takes the place of the reply the page was still asking for
   h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
   await typed;
   assert.equal(h.calls.submissions.length, 1);
+});
+
+/** A new window on a chat whose action was saved, and Sylvia closed before the Game Master was asked. */
+async function openedWithReplyDue({ offer = {}, changes = {}, before = () => {} } = {}) {
+  const h = harness(new Map(), { shippedDom: true });
+  configureGM(h);
+  const owner = { changes: { epoch: 'e', campaign: 1, gated: 0, busy: false, held: false, ...changes },
+    offer: offer && { action_id: 'roll', session_id: 'gm', automatic: true, available: true, ...offer } };
+  h.state.bridge.display_changes = async () => owner.changes;
+  h.state.bridge.campaign_panels = async () => ({
+    campaign_id: 'campaign', revision: 1, surfaces: [], response_action: owner.offer });
+  before(h);
+  await h.openCampaign('campaign', 'gm');
+  await h.flush();
+  return { h, owner, story: () => h.node('chronology').dataset.chronologyHtml || '' };
+}
+
+test('a chat opened with a reply still due shows Go on, and two quick presses ask for one reply', async () => {
+  const { h, owner, story } = await openedWithReplyDue();
+  assert.match(story(), /Your action is saved, but the Game Master hasn’t gone on yet\./);
+  assert.match(story(), /data-action="go-on">Go on</);
+  assert.equal(h.calls.submissions.length, 0, 'opening a chat asks for nothing by itself');
+  const presses = [h.goOnNow('gm'), h.goOnNow('gm')];
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 1);
+  const [command] = h.calls.submissions;
+  assert.deepEqual([command.player_action_id, command.automatic_response, command.user_text], ['roll', true, '']);
+  assert.doesNotMatch(story(), /go-on/);
+  owner.offer = null;
+  h.pending.get(command.attempt_id).resolve({ status: 'completed' });
+  await Promise.all(presses);
+  await h.showHome();
+  await h.openCampaign('campaign', 'gm');
+  await h.flush();
+  assert.doesNotMatch(story(), /go-on/);
+  assert.equal(h.calls.submissions.length, 1);
+});
+
+test('a chat opened with no reply due shows no Go on', async () => {
+  for (const [name, options] of Object.entries({
+    'nothing is due': { offer: null },
+    'the player asks for that reply themselves': { offer: { automatic: false } },
+    'it belongs to another chat': { offer: { session_id: 'other' } },
+    'the rules wait for an answer or the session is stopped': { offer: { available: false } },
+  })) {
+    const { h, story } = await openedWithReplyDue(options);
+    assert.doesNotMatch(story(), /go-on/, name);
+    assert.equal(h.calls.submissions.length, 0, name);
+  }
+});
+
+test('a chat opened while Sylvia is at work shows Go on only when that is over', async () => {
+  const { h, owner, story } = await openedWithReplyDue({ changes: { held: true } });
+  assert.doesNotMatch(story(), /go-on/, 'a reply is running');
+  const pass = async () => {
+    for (const [id, timer] of [...h.timers].filter(([, { ms, repeats }]) => !repeats && ms === 500)) {
+      h.timers.delete(id);
+      timer.fn();
+    }
+    await h.flush();
+  };
+  await pass();
+  assert.doesNotMatch(story(), /go-on/);
+  owner.changes = { ...owner.changes, held: false };
+  await pass();
+  assert.match(story(), /data-action="go-on">Go on</);
+  assert.equal(h.calls.submissions.length, 0);
+});
+
+test('a session resumed with a reply still due shows Go on', async () => {
+  const { h, owner, story } = await openedWithReplyDue({ offer: { available: false } });
+  assert.doesNotMatch(story(), /go-on/);
+  h.state.bridge.campaign_index = async () => h.state.campaigns;
+  h.state.bridge.resume_agent_session = async () => { owner.offer = { ...owner.offer, available: true }; };
+  await h.resumeSelectedSession();
+  await h.flush();
+  assert.match(story(), /data-action="go-on">Go on</);
+  assert.equal(h.calls.submissions.length, 0);
 });
 
 test('on-request actions wait for an explicit response without consuming typed input', async () => {
