@@ -8,6 +8,9 @@
 //! ([`NO_RULE_NEEDED`]), or that another tool already carries out ([`ELSEWHERE`]), is listed under
 //! that heading by name; every other entry is listed as not built.
 //!
+//! An entry keeps every field it had in the file it replaces ([`keep`]): a rules update refuses a
+//! campaign whose content would lose one.
+//!
 //! It also writes [`NOT_BUILT`], the list of what isn't built, by Challenge Rating and creature.
 //! `--check` writes nothing and fails when the definition or the list would change, so a number that
 //! differs from the book's fails it too.
@@ -15,6 +18,7 @@
 use crate::util::{error, read_json, read_text, write, Result};
 use regex::{Captures, Regex};
 use serde::Serialize;
+use serde_json::{Map, Value};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -1223,8 +1227,57 @@ fn line(value: &impl Serialize) -> Result<String> {
     Ok(sylvia_base::json::dumps(&value, sylvia_base::json::Dump::DEFAULT))
 }
 
-/// The runtime's `creature_entries` definition.
-fn definition(creatures: &BTreeMap<String, Creature>) -> Result<String> {
+/// The entries `runtime` has now, by creature and name.
+fn written(runtime: &str) -> Result<BTreeMap<String, Map<String, Value>>> {
+    let mut entries: BTreeMap<String, Map<String, Value>> = BTreeMap::new();
+    let Some((_, from)) = runtime.split_once(&format!("\n{DEFINITION}\n")) else { return Ok(entries) };
+    let mut creature = String::new();
+    for row in from.lines().take_while(|row| row.starts_with("    ")) {
+        let read =
+            |text: &str| serde_json::from_str::<Value>(text).map_err(|problem| error(problem.to_string()));
+        if let Some(name) = row.strip_prefix("    \"") {
+            creature =
+                read(&format!("\"{}", name.trim_end_matches(':')))?.as_str().unwrap_or_default().to_owned();
+        } else if row.starts_with("        \"") {
+            if let Value::Object(entry) = read(&format!("{{{}}}", row.trim()))? {
+                entries.entry(creature.clone()).or_default().extend(entry);
+            }
+        }
+    }
+    Ok(entries)
+}
+
+/// `now` with every field `had` has: a list it has nothing for is empty, and a yes is no. Nothing
+/// else can be left out without a meaning of its own, so it is refused by name.
+fn keep(now: &mut Value, had: &Value, path: &str) -> Result<()> {
+    let (Value::Object(now), Value::Object(had)) = (now, had) else { return Ok(()) };
+    for (field, before) in had {
+        let path = format!("{path}.{field}");
+        match (now.get_mut(field), before) {
+            (Some(after), _) => keep(after, before, &path)?,
+            (None, Value::Array(_)) => drop(now.insert(field.clone(), Value::Array(Vec::new()))),
+            (None, Value::Bool(_)) => drop(now.insert(field.clone(), Value::Bool(false))),
+            (None, _) => {
+                return Err(error(format!(
+                    "{path} would go, and a rules update refuses a campaign whose content loses a field"
+                )))
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The runtime's `creature_entries` definition, where `had` are the entries it replaces.
+fn definition(
+    creatures: &BTreeMap<String, Creature>,
+    had: &BTreeMap<String, Map<String, Value>>,
+) -> Result<String> {
+    for (name, entries) in had {
+        let now = creatures.get(name).map(|creature| &creature.entries);
+        if let Some(entry) = entries.keys().find(|entry| now.is_none_or(|now| !now.contains_key(*entry))) {
+            return Err(error(format!("{name}.{entry} would go, and a rules update refuses that")));
+        }
+    }
     let mut text = format!("{DEFINITION}\n");
     for (name, creature) in creatures {
         let _ = writeln!(text, "    {}:", line(name)?);
@@ -1244,8 +1297,12 @@ fn definition(creatures: &BTreeMap<String, Creature>) -> Result<String> {
         } else {
             text.push_str("      entries:\n");
         }
-        for (name, entry) in &creature.entries {
-            let _ = writeln!(text, "        {}: {}", line(name)?, line(entry)?);
+        for (entry_name, entry) in &creature.entries {
+            let mut entry = serde_json::to_value(entry).map_err(|problem| error(problem.to_string()))?;
+            if let Some(had) = had.get(name).and_then(|entries| entries.get(entry_name)) {
+                keep(&mut entry, had, &format!("{name}.{entry_name}"))?;
+            }
+            let _ = writeln!(text, "        {}: {}", line(entry_name)?, line(&entry)?);
         }
         let _ = writeln!(text, "      not_built: {}", line(&creature.not_built)?);
         let _ = writeln!(text, "      no_rule_needed: {}", line(&creature.no_rule_needed)?);
@@ -1328,7 +1385,7 @@ pub(super) fn creatures(root: &Path, check: bool) -> Result<()> {
     let creatures = read_creatures(root)?;
     let runtime = read_text(&root.join(super::RUNTIME))?;
     let wanted = [
-        (super::RUNTIME, with_definition(&runtime, &definition(&creatures)?)?, runtime),
+        (super::RUNTIME, with_definition(&runtime, &definition(&creatures, &written(&runtime)?)?)?, runtime),
         (NOT_BUILT, not_built_list(&creatures), read_text(&root.join(NOT_BUILT)).unwrap_or_default()),
     ];
     for (path, text, current) in wanted {
@@ -1347,9 +1404,11 @@ pub(super) fn creatures(root: &Path, check: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{
-        creatures, read_creature, read_creatures, with_definition, Condition, Creature, Moves, Outcome,
+        creatures, definition, read_creature, read_creatures, with_definition, written, Condition, Creature,
+        Moves, Outcome,
     };
     use crate::util::root;
+    use std::collections::BTreeMap;
 
     fn hound() -> &'static str {
         "Medium Fiend, Lawful Evil AC 15 Initiative +1 (11) HP 58 (9d8 + 18) Immunities Fire; Poisoned Senses \
@@ -1534,6 +1593,36 @@ mod tests {
         );
         let second = with_definition(&first, "  creature_entries:\n    bat: {}\n").unwrap();
         assert_eq!(second, first.replacen("    ape: {}", "    bat: {}", 1));
+    }
+
+    /// An entry whose last words are carried out keeps the field that held them, empty, and one that never
+    /// had it isn't given it. What has no empty form is refused.
+    #[test]
+    fn an_entry_keeps_the_fields_it_had() {
+        let beasts =
+            || BTreeMap::from([("Beast".to_owned(), told(&format!("{BITE}5 (1d6 + 2) Piercing damage.")))]);
+        let after = |entry: &str| {
+            let had = format!(
+                "\n  creature_entries:\n    \"Beast\":\n      entries:\n        {entry}\n  beast_forms:\n"
+            );
+            definition(&beasts(), &written(&had).unwrap()).map(|text| written(&format!("\n{text}")).unwrap())
+        };
+        let bite = |entry: &str| after(entry).unwrap()["Beast"]["Bite"].clone();
+        let new = bite(r#""Bite": {"usable": false}"#);
+        assert_eq!(new, of(&beasts()["Beast"], "Bite"));
+        assert_eq!(new.get("not_built"), None);
+        let marked = bite(
+            r#""Bite": {"usable": true, "hit": {"bloodied_target": true}, "not_built": ["the target glows"]}"#,
+        );
+        assert_eq!(marked["not_built"], serde_json::json!([]));
+        assert_eq!(marked["hit"]["bloodied_target"], false);
+        // The next time it is written it is the same.
+        assert_eq!(bite(&format!("\"Bite\": {marked}")), marked);
+        let refused = |entry: &str| after(entry).unwrap_err().to_string();
+        assert!(
+            refused(r#""Bite": {"attack": {"range": 60}}"#).starts_with("Beast.Bite.attack.range would go")
+        );
+        assert!(refused(r#""Claw": {"usable": true}"#).starts_with("Beast.Claw would go"));
     }
 
     /// The runtime holds what the book says, and every entry of every stat block is accounted for.
