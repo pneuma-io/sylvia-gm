@@ -1,9 +1,8 @@
 //! `cargo xtask ratchet`: counts that may only fall, and the harness-limit register.
 //!
-//! The counts in `xtask/ratchet.txt` are patterns the agent rules forbid but the code still has
-//! many of (AGENTS.md, "Rules and what enforces them"). A count above its limit fails; a lower one
-//! passes. The limit is the recorded value plus every change to it in `xtask/ratchet-changes/`: a
-//! pull request that raises a count adds a file there with the number and why, so two that raise
+//! The counts in `xtask/ratchet.txt` are patterns the project avoids but the code still has
+//! many of. A count above its limit fails; a lower one passes. The limit is the recorded value plus
+//! every change to it in `xtask/ratchet-changes/`: a pull request that raises a count adds a file there with the number and why, so two that raise
 //! the same count add up. `--update`, run at a rules bump and before a release, records the counts
 //! and deletes those files. No pull request edits `ratchet.txt`.
 //!

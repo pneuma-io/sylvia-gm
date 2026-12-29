@@ -150,8 +150,9 @@ future budget mode. Missing or failed required checks fail the gate. Known defec
 with their own reproduction; they cannot be hidden as generic skips or called passing behavior.
 
 The deterministic gate cannot establish real provider compatibility, native interaction, or
-installer correctness on its own. Follow the
-[development process](../operations/quality-preserving-development-process.md) for those checks.
+installer correctness on its own. The
+[Windows](../operations/windows-release-checklist.md) and
+[Linux](../operations/linux-release-checklist.md) release checklists cover those checks.
 
 ## 5. Verification relevance fence
 

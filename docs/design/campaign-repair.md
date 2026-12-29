@@ -284,7 +284,7 @@ The new owner commands are `start_campaign_repair`, `cancel_campaign_repair`,
 `restore_repair_backup`. Each has typed params and replies. The repair record and the entry point
 are serde types too: `RepairEntry { OpenFailed, RulesUpdate { snapshot }, ImportFailed, Menu { description } }`.
 The repair has more than two states (open, proposed, applied, cancelled), so it gets an enum with
-its table of allowed moves (AGENTS.md "Code").
+its table of allowed moves.
 
 ## 9. Product contract wording
 

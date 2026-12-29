@@ -49,9 +49,8 @@ qualification fields stay `pending`; the installed-app evidence goes in `QUALIFI
 ## 4. Installed-application pass
 
 Never install a candidate on a machine whose own Sylvia is in use: the installer upgrades it. Use
-the Windows test VM. Follow
-[Installed-app verification](quality-preserving-development-process.md#5-installed-app-verification):
-install the exact installer and start the portable copy, check About, open a ready campaign and
+the Windows test VM. Install the exact installer and start the portable copy, check About, open a
+ready campaign and
 play a turn, enable Admin Full Audit before the first tested action, and cover what the active
 plan selects (the Friday list in [`test-audit/lane-5.md`](../rust-port/test-audit/lane-5.md)).
 Check dictation by hand on the installed build: the speech runtime loads from
