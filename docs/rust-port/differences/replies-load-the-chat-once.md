@@ -13,4 +13,5 @@ the first request reads just what was saved since, and so does the shortening be
 handed the reply's chat. The steps that need only the session, or only whether a message exists, ask
 for that. What a reply is sent, does, saves and shows is unchanged.
 
-A Retry still loads the chat twice, and a failed reply once more as it ends.
+A Retry still loads the chat twice, a failed reply once more as it ends, and words typed after a Stop once
+more, to find the Stop they go on from.

@@ -776,18 +776,21 @@ pub async fn redirect_narration(
 ) -> Result<NarrationInterruption, ActionError> {
     let _operation = store.operation()?;
     let _work = store.session_campaign_work(session_id).await?;
-    let id = session_id.to_owned();
-    let context = store.call(move |store| store.session_context(&id)).await?;
-    let campaign_id = match context.session.campaign_id() {
-        Some(campaign_id) if context.session.role() == WriterRole::Dm => campaign_id.to_owned(),
+    let session = store.session_record(session_id).await?;
+    let campaign_id = match session.campaign_id() {
+        Some(campaign_id) if session.role() == WriterRole::Dm => campaign_id.to_owned(),
         _ => return Err(rejected("Only a GM session can redirect campaign narration")),
     };
     let (campaign, interruption) = (campaign_id.clone(), interruption_id.to_owned());
     let interruption = store.call(move |store| store.interruption(&campaign, &interruption)).await?;
-    // The player may also leave a failed turn behind new input, keeping what it saved.
-    let discarded = content.get("discarded_interruption") == Some(&Json::Bool(true));
-    if !discarded && !can_redirect_interruption(&interruption, &context) {
-        return Err(rejected("Only stopped narration accepts replacement input"));
+    // The player may also leave a failed turn behind new input, keeping what it saved. Only the
+    // other case looks for the Stop in the chat, which is slow to load in a long campaign.
+    if content.get("discarded_interruption") != Some(&Json::Bool(true)) {
+        let id = session_id.to_owned();
+        let context = store.call(move |store| store.session_context(&id)).await?;
+        if !can_redirect_interruption(&interruption, &context) {
+            return Err(rejected("Only stopped narration accepts replacement input"));
+        }
     }
     if !equals_optional(content.get("turn_id"), Some(interruption.turn_id.as_str())) {
         return Err(rejected("Replacement input belongs to another turn"));
