@@ -489,15 +489,24 @@ pub trait TurnOwner: OpeningReads {
         session_id: &'a str,
     ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>>;
 
-    /// [`Self::agent_session_work`], given the chat read `earlier`. By default it is read again; an
-    /// owner that can read just the messages saved since overrides it.
-    fn agent_session_work_since<'a>(
+    /// The same for work that gives way to the player ([`sylvia_store::work`]): a player's action, or a
+    /// change of the campaign's rules or lifecycle, calls `stop`. `None` while one of those is under way.
+    /// Given the chat read `earlier`, only the messages saved since need to be read.
+    fn agent_session_yielding_work<'a>(
         &'a self,
         session_id: &'a str,
-        _earlier: Option<SessionContext>,
-    ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>> {
-        self.agent_session_work(session_id)
-    }
+        earlier: Option<SessionContext>,
+        stop: Arc<dyn Fn() + Send + Sync>,
+    ) -> BoxFuture<'a, Result<Option<YieldingHeldWork>, AuthorityFailure>>;
+
+    /// Append one evidence message of that work by the `leave` it was given, which ends once it is saved.
+    fn append_yielding_message<'a>(
+        &'a self,
+        leave: sylvia_store::work::SaveLeave,
+        session_id: &'a str,
+        message_id: &'a str,
+        content: &'a JsonMap,
+    ) -> BoxFuture<'a, CodedResult<SessionMessage>>;
 
     /// A Builder session's context under its held work.
     fn builder_session_work<'a>(
@@ -700,6 +709,14 @@ pub enum RetryRefusal {
 pub struct HeldWork {
     pub context: SessionContext,
     pub work: Box<dyn Send>,
+}
+
+/// `agent_session_yielding_work`'s answer: the session's context, with the work each of its saves asks
+/// leave of. Both end when this drops.
+pub struct YieldingHeldWork {
+    pub context: SessionContext,
+    pub work: sylvia_store::work::YieldingWork,
+    pub operation: Box<dyn Send>,
 }
 
 /// `start_narration_attempt`'s keyword arguments.

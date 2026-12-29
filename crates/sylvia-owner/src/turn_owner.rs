@@ -5,9 +5,10 @@
 
 use crate::commands::params::{rejected, store_error};
 use crate::owner_reads::OwnerReads;
+use std::sync::Arc;
 use sylvia_agent::owner_port::{
     AttemptStarted, HeldWork, LoopRetryNarration, ManualRetryCall, NarrationAttemptStart, RetryRefusal,
-    SavedReplies, TurnOwner,
+    SavedReplies, TurnOwner, YieldingHeldWork,
 };
 use sylvia_agent::session_loop::campaign::NarrationStream;
 use sylvia_agent::session_loop::SessionFailure;
@@ -260,6 +261,19 @@ impl TurnOwner for OwnerReads {
         })
     }
 
+    fn append_yielding_message<'a>(
+        &'a self,
+        leave: sylvia_store::work::SaveLeave,
+        session_id: &'a str,
+        message_id: &'a str,
+        content: &'a JsonMap,
+    ) -> BoxFuture<'a, CodedResult<SessionMessage>> {
+        Box::pin(async move {
+            let saved = self.store().append_yielding_message(leave, session_id, message_id, content).await;
+            saved.map_err(store_error)
+        })
+    }
+
     fn catalog<'a>(
         &'a self,
         campaign_id: &'a str,
@@ -509,16 +523,20 @@ impl TurnOwner for OwnerReads {
         })
     }
 
-    fn agent_session_work_since<'a>(
+    fn agent_session_yielding_work<'a>(
         &'a self,
         session_id: &'a str,
         earlier: Option<SessionContext>,
-    ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>> {
+        stop: Arc<dyn Fn() + Send + Sync>,
+    ) -> BoxFuture<'a, Result<Option<YieldingHeldWork>, AuthorityFailure>> {
         Box::pin(async move {
-            let held =
-                self.store().agent_session_work_since(session_id, earlier).await.map_err(store_failure)?;
-            let (context, work) = held.split();
-            Ok(HeldWork { context, work: Box::new(work) })
+            let held = self.store().agent_session_yielding_work(session_id, earlier, stop).await;
+            let held = held.map_err(store_failure)?;
+            Ok(held.map(|held| YieldingHeldWork {
+                context: held.context,
+                work: held.work,
+                operation: Box::new(held.operation),
+            }))
         })
     }
 

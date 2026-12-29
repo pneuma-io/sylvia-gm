@@ -70,9 +70,9 @@
     'openConnectionSettings',
     'openSettings',
   ]);
-  const { clearAcceptedInput, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
+  const { clearAcceptedInput, goOnNow, renderResponseBlocks, respondToPlayerAction, retry, submitInput } = lateBound(
     'SylviaPlayLoop',
-    ['clearAcceptedInput', 'renderResponseBlocks', 'respondToPlayerAction', 'retry', 'submitInput'],
+    ['clearAcceptedInput', 'goOnNow', 'renderResponseBlocks', 'respondToPlayerAction', 'retry', 'submitInput'],
   );
   // ---- End of imports ----
   /**
@@ -1386,6 +1386,18 @@
   const narrationNotices = new Map();
   const narrationNoticeKey = (/** @type {string} */ sessionId, /** @type {string} */ actionId) =>
     JSON.stringify([sessionId, actionId]);
+  // The saved action each chat's Game Master has still to go on from, by session (`respondToPlayerAction`).
+  /** @type {Map<string, { actionId: string, told: boolean }>} */
+  const waitingReplies = new Map();
+  /** What the player sees when the Game Master hasn't gone on: that it hasn't, and a way on. */
+  function waitingReplyMarkup() {
+    return (
+      '<div class="story-card waiting-reply-card" data-chronology-key="waiting-reply" role="status">' +
+      '<div>Your action is saved, but the Game Master hasn’t gone on yet.</div>' +
+      '<div class="retry-card-choices">' +
+      '<button type="button" class="btn btn-primary btn-sm" data-action="go-on">Go on</button></div></div>'
+    );
+  }
   /**
    * The labels of the buttons the player pressed, by the id each pressed action was carried out under.
    * A step that was saved without its button's label carries the action's id there, which is no name.
@@ -1801,6 +1813,7 @@
     const choicePending = (Array.isArray(projections) ? projections : []).some(
       (projection) => projection.kind === 'mechanics_choice',
     );
+    const waitingToTell = !busy && !choicePending && waitingReplies.get(activity.sessionId)?.told === true;
     const levelUpOffers = Array.isArray(context?.level_up_offers) ? context.level_up_offers : [];
     const smallWindow = busy ? null : waitingSmallWindow(activity.sessionId);
     const story = withCampaignEnding(
@@ -1826,7 +1839,11 @@
         ? [...story, smallWindowCardMarkup(smallWindow)]
         : withLevelUpCards(messages, story, levelUpOffers, { sessionId: activity.sessionId, busy, choicePending })),
       ...live,
-      busy || choicePending || (context?.campaign_ending && context.campaign_ending.choice !== 'continue')
+      waitingToTell ? waitingReplyMarkup() : '',
+      busy ||
+      choicePending ||
+      waitingToTell ||
+      (context?.campaign_ending && context.campaign_ending.choice !== 'continue')
         ? ''
         : whatsNextMarkup(context?.whats_next),
     ].filter(Boolean);
@@ -1847,6 +1864,9 @@
       wireRetryCard(container, activity, campaignId);
       wireMechanicsChoiceControls(container);
       wireWhatsNext(container);
+      container.querySelectorAll('[data-action="go-on"]').forEach((/** @type {SessionElement} */ button) => {
+        replaceClickHandler(button, () => void goOnNow(activity.sessionId));
+      });
       container.querySelectorAll('[data-campaign-ending-choice]').forEach((/** @type {SessionElement} */ button) => {
         replaceClickHandler(button, () => {
           if (!button.disabled)
@@ -2525,6 +2545,7 @@
     renderChangedPlayerProjection,
     renderPlayerProjection,
     tickActivityTime,
+    waitingReplies,
     wireThinkingInspection,
     withActMarkers,
     whatsNextMarkup,

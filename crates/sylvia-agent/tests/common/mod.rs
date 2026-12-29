@@ -9,7 +9,9 @@ pub mod turn_state;
 
 use serde_json::Value as J;
 use std::sync::Mutex;
-use sylvia_agent::owner_port::{HeldWork, NarrationAttemptStart, OpeningReads, SavedReplies, TurnOwner};
+use sylvia_agent::owner_port::{
+    HeldWork, NarrationAttemptStart, OpeningReads, SavedReplies, TurnOwner, YieldingHeldWork,
+};
 use sylvia_agent::stateless_mcp::listing::CatalogEntry;
 use sylvia_agent::stateless_mcp::AuthorityFailure;
 use sylvia_agent::stateless_mcp::ModelMechanicsTool;
@@ -547,6 +549,8 @@ pub struct Recorded {
     /// Answers a request's saved replies in one read, as Sylvia's own owner does. The recordings
     /// hold them one at a time, so by default they are asked for that way.
     pub replies_at_once: bool,
+    /// The campaign work that gives way: a test presses a button through it.
+    pub work: sylvia_store::work::CampaignWork,
 }
 
 impl Recorded {
@@ -576,6 +580,7 @@ impl Recorded {
             answered: Mutex::default(),
             count_journals: Mutex::default(),
             replies_at_once: false,
+            work: sylvia_store::work::CampaignWork::default(),
         }
     }
 
@@ -1616,6 +1621,15 @@ impl TurnOwner for Recorded {
         let result = self.next("package_lock_lineage", serde_json::json!([campaign_id]));
         ready(result.as_array().unwrap().iter().map(lock_record).collect())
     }
+    fn append_yielding_message<'a>(
+        &'a self,
+        _leave: sylvia_store::work::SaveLeave,
+        session_id: &'a str,
+        message_id: &'a str,
+        content: &'a JsonMap,
+    ) -> BoxFuture<'a, CodedResult<SessionMessage>> {
+        self.append_agent_message(session_id, message_id, SessionMessageKind::Evidence, content)
+    }
     fn append_agent_message<'a>(
         &'a self,
         session_id: &'a str,
@@ -1744,6 +1758,21 @@ impl TurnOwner for Recorded {
         // Python's owner may refuse the work (a session no longer active): its refusal, in class.
         let result = self.outcome("agent_session_work", serde_json::json!([session_id]));
         Box::pin(async move { result.map(|value| held_work(&value)) })
+    }
+    fn agent_session_yielding_work<'a>(
+        &'a self,
+        session_id: &'a str,
+        _earlier: Option<SessionContext>,
+        stop: std::sync::Arc<dyn Fn() + Send + Sync>,
+    ) -> BoxFuture<'a, Result<Option<YieldingHeldWork>, AuthorityFailure>> {
+        let result = self.outcome("agent_session_yielding_work", serde_json::json!([session_id]));
+        Box::pin(async move {
+            let context = session_context(&result?);
+            let campaign = context.session.campaign_id().unwrap().to_owned();
+            let active = || async { Ok(LifecycleState::Active) };
+            let work = self.work.begin_yielding(&campaign, active, stop).await.unwrap();
+            Ok(work.map(|work| YieldingHeldWork { context, work, operation: Box::new(()) }))
+        })
     }
     fn builder_session_work<'a>(
         &'a self,

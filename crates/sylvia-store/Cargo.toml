@@ -35,7 +35,7 @@ sylvia-compare = { path = "../sylvia-compare" }
 hex.workspace = true
 serde_json.workspace = true
 flate2.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
 
 [features]
 # Test tooling only: `read_meter`, which counts SQLite's work by store call. Only test builds enable

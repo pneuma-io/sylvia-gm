@@ -7,7 +7,7 @@ use crate::handle::StoreHandle;
 use crate::json_text::json_string;
 use crate::lanes::builder_chat_lane;
 use crate::rows::{named_rows, parse, Named};
-use crate::work::CampaignWorkGuard;
+use crate::work::{CampaignWorkGuard, SaveLeave, YieldingWork};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{LifecycleState, WriterRole};
 use sylvia_domain::session::{
@@ -227,6 +227,14 @@ impl HeldSession {
     }
 }
 
+/// A DM session's operation that gives way to the player ([`crate::work`]): its context, read once the
+/// work was registered.
+pub struct YieldingSession {
+    pub context: SessionContext,
+    pub work: YieldingWork,
+    pub operation: crate::owner_lifecycle::OperationGuard,
+}
+
 impl StoreHandle {
     /// The campaign's work, refused as campaign work admission refuses it.
     async fn campaign_work(&self, campaign_id: &str) -> StoreResult<CampaignWorkGuard> {
@@ -243,38 +251,62 @@ impl StoreHandle {
     /// A DM session's operation under its campaign's work, while the session is active and still
     /// its campaign's writer.
     pub async fn agent_session_work(&self, session_id: &str) -> StoreResult<HeldSession> {
-        self.agent_session_work_since(session_id, None).await
-    }
-
-    /// [`StoreHandle::agent_session_work`], given the session's chat read `earlier`: only the
-    /// messages saved since are read.
-    pub async fn agent_session_work_since(
-        &self,
-        session_id: &str,
-        earlier: Option<SessionContext>,
-    ) -> StoreResult<HeldSession> {
         let operation = self.operation()?;
         let initial = self.session_record(session_id).await?;
         let Some(campaign_id) = initial.campaign_id().map(str::to_owned) else {
             return Err(command_rejected("DM sessions require campaign authority"));
         };
         let work = self.campaign_work(&campaign_id).await?;
+        let context = self.writing_context(session_id, &campaign_id, None).await?;
+        Ok(HeldSession { context, _work: SessionWork::Campaign(work), _operation: operation })
+    }
+
+    /// [`Self::agent_session_work`] for work that gives way: a player's action, or a change of the
+    /// campaign's rules or lifecycle, calls `stop`. `None` while one of those is under way. Given
+    /// the session's chat read `earlier`, only the messages saved since are read.
+    pub async fn agent_session_yielding_work(
+        &self,
+        session_id: &str,
+        earlier: Option<SessionContext>,
+        stop: std::sync::Arc<dyn Fn() + Send + Sync>,
+    ) -> StoreResult<Option<YieldingSession>> {
+        let operation = self.operation()?;
+        let initial = self.session_record(session_id).await?;
+        let Some(campaign_id) = initial.campaign_id().map(str::to_owned) else {
+            return Err(command_rejected("DM sessions require campaign authority"));
+        };
+        let read = campaign_id.clone();
+        let lifecycle = || async move { self.call(move |store| store.campaign_lifecycle(&read)).await };
+        let Some(work) = self.lanes().work.begin_yielding(&campaign_id, lifecycle, stop).await? else {
+            return Ok(None);
+        };
+        let context = self.writing_context(session_id, &campaign_id, earlier).await?;
+        Ok(Some(YieldingSession { context, work, operation }))
+    }
+
+    /// The session's context, while it is active and still its campaign's writer.
+    async fn writing_context(
+        &self,
+        session_id: &str,
+        campaign_id: &str,
+        earlier: Option<SessionContext>,
+    ) -> StoreResult<SessionContext> {
         let context = match earlier.filter(|earlier| earlier.session.fields().session_id == session_id) {
             Some(earlier) => self.context_since(earlier).await?,
             None => self.raw_context(session_id).await?,
         };
-        if context.session.campaign_id() != Some(campaign_id.as_str()) {
+        if context.session.campaign_id() != Some(campaign_id) {
             return Err(command_rejected("Agent session campaign identity changed"));
         }
         if context.session.fields().status != SessionStatus::Active {
             return Err(command_rejected("Agent session is not active"));
         }
-        let id = campaign_id.clone();
+        let id = campaign_id.to_owned();
         let writer = self.call(move |store| store.campaign_head(&id)).await?.state.writer;
         if writer != context.session.role() {
             return Err(command_rejected("Agent session no longer holds campaign writer authority"));
         }
-        Ok(HeldSession { context, _work: SessionWork::Campaign(work), _operation: operation })
+        Ok(context)
     }
 
     /// One active Builder session's operation, under a standalone chat's owner lane (re-entrant on
@@ -345,6 +377,28 @@ impl StoreHandle {
             (session_id.to_owned(), message_id.to_owned(), content.clone());
         self.call(move |store| store.append_agent_message(&session_id, &message_id, kind, &content, None))
             .await
+    }
+
+    /// One evidence message of work that gives way, under the session lane. The `leave` it is saved by keeps
+    /// the player's actions and the campaign's changes waiting until it is saved, so it takes no campaign
+    /// work, which would turn the player's buttons off.
+    pub async fn append_yielding_message(
+        &self,
+        leave: SaveLeave,
+        session_id: &str,
+        message_id: &str,
+        content: &JsonMap,
+    ) -> StoreResult<SessionMessage> {
+        let _operation = self.operation()?;
+        let _session = self.lanes().sessions.acquire(session_id).await;
+        let (session_id, message_id, content) =
+            (session_id.to_owned(), message_id.to_owned(), content.clone());
+        let kind = SessionMessageKind::Evidence;
+        let saved = self
+            .call(move |store| store.append_agent_message(&session_id, &message_id, kind, &content, None))
+            .await;
+        drop(leave);
+        saved
     }
 
     /// The session's campaign work, then one canonical reference per event under the session lane.
