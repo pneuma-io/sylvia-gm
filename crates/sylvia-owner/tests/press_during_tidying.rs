@@ -257,6 +257,7 @@ impl Table {
 }
 
 /// Rules of one action: a die is thrown, and the player may spend a stone to throw it again.
+/// The question names no number: only the scenario's own dice are scripted, and an answer throws the die anew.
 fn throwing_rules() -> Vec<u8> {
     let source = json!({
         "format": 1, "id": "example.thrown-die", "version": "1.0.0", "label": "A thrown die",
@@ -266,7 +267,7 @@ fn throwing_rules() -> Vec<u8> {
             "effects": [
                 {"dice": {"expression": "1d6"}, "store_as": "_roll"},
                 {"request_choice": {
-                    "choice_id": "throw-again", "prompt": "You threw {_roll.total}. Throw again?",
+                    "choice_id": "throw-again", "prompt": "Throw again?",
                     "options": [{"id": "keep", "label": "Keep it"}, {"id": "again", "label": "Throw again"}],
                     "decline": "keep"
                 }, "store_as": "_answer"},
