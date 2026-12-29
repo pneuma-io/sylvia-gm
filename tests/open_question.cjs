@@ -54,19 +54,14 @@ const proposeToPlayer = (/** @type {string} */ id) =>
     spell_learning: { bard_spells: ['bane'] },
   });
 const proposeToCompanion = (/** @type {string} */ id) => propose(id, { class: 'fighter', hit_points: 'fixed' });
-/** The player's bard gives the companion a die, and the companion fails a check it could add it to. */
-const rollsAndIsAsked = (/** @type {{player: string, companion: string}} */ { player, companion }) =>
-  call('use_srd_bardic_inspiration', {
-    actor: player,
-    actor_state: player,
-    ally_state: companion,
-    ally_distance: 10,
-    ally_can_see_or_hear_bard: true,
-  }) +
+/** The player's character, a human, has Heroic Inspiration after a Long Rest, and fails a check. Only a
+ * character the player plays is asked whether to spend it. @param {string} player */
+const rollsAndIsAsked = (player) =>
+  call('take_srd_party_rest', { kind: 'long', members: [player] }) +
   ' ' +
   call('d20_test', {
-    actor: companion,
-    actor_state: companion,
+    actor: player,
+    actor_state: player,
     kind: 'ability_check',
     skill: 'athletics',
     ability: 'strength',
@@ -283,11 +278,12 @@ test('a question is answered after typing, and set aside from the card and in wo
     await say(page, 'We rest by the fire.');
     await shot(page, '7-play-goes-on');
 
-    // A question that comes after a roll: a check nobody can pass, by a friend who holds a die to add.
+    // A question that comes after a roll: a check nobody can pass, by a character who can roll it again.
     // The roll stands, so the card asks for an answer, and asking for it in words changes nothing.
-    await say(page, `I cheer my friend on. ${rollsAndIsAsked(ids)}`);
+    await say(page, `I sleep until morning, then push at the gate. ${rollsAndIsAsked(ids.player)}`);
     const rolled = await openQuestion(page);
-    assert.match(await rolled.card.innerText(), /The roll missed by \d+/);
+    const [, seen] = (await rolled.card.innerText()).match(/The d20 shows (\d+) and the roll fails/) || [];
+    assert.ok(seen, await rolled.card.innerText());
     assert.match(await rolled.card.innerText(), /The dice are already rolled, so the roll stands/);
     assert.equal(await rolled.card.locator('[data-action="set-mechanics-choice-aside"]').count(), 0);
     await rolled.card.scrollIntoViewIfNeeded();
@@ -295,9 +291,11 @@ test('a question is answered after typing, and set aside from the card and in wo
     await say(page, `OOC: take that roll back. ${call('set_question_aside', {})}`);
     assert.equal((await openQuestion(page)).action, rolled.action, 'the same question');
     assert.equal(await page.locator(ENTRY).count(), 2, 'nothing was set aside');
-    const kept = await press(page, 'resolve_mechanics_choice', 'Keep it for later');
+    const kept = await press(page, 'resolve_mechanics_choice', 'Keep the roll');
     assert.equal(kept.ok, true, JSON.stringify(kept).slice(0, 600));
     await page.locator(CARD).waitFor({ state: 'detached' });
+    const die = page.locator('.result-die[aria-label^="D20 roll: "]').last();
+    assert.equal(await die.getAttribute('aria-label'), `D20 roll: ${seen}`, 'the die the player saw counts');
     await shot(page, '9-the-roll-kept');
   });
 });
