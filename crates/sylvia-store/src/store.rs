@@ -129,6 +129,11 @@ impl AuthorityStore {
         if version > CAMPAIGN_SCHEMA_VERSION {
             return Err(schema_identity("Authority schema identity is unsupported"));
         }
+        if version >= PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION {
+            // Before the copy an upgrade keeps, which is checked too.
+            verify_exact_schema_identity(connection, Some(version))?;
+            crate::stopped_attempts::let_go_of_moved_retries(connection)?;
+        }
         if version == PRE_OWNERSHIP_CAMPAIGN_SCHEMA_VERSION {
             verify_exact_schema_identity(connection, Some(version))?;
             self.preserve_pre_migration_source(version)?;

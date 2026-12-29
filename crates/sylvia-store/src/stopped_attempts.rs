@@ -1,6 +1,7 @@
-//! Stop Session's settlement of a stopped attempt that followed a committed action, for
-//! `actions::stop_turn` and `sessions::resume_agent_session`. A leaf module: it reads and writes
-//! `narration_interruptions` directly, so neither caller depends on `interruptions`.
+//! What stopping and resuming a session does to its stopped attempts: Stop Session's settlement of
+//! one that followed a committed action, and Resume Session's move of the others to the campaign's
+//! open TURN. A leaf module: it reads and writes `narration_interruptions` directly, so no caller
+//! depends on `interruptions`.
 
 use crate::error::StoreResult;
 use rusqlite::{params, Connection};
@@ -41,4 +42,48 @@ pub(crate) fn settle_stopped_interruptions(
         settled.push(interruption_id);
     }
     Ok(settled)
+}
+
+/// Move each retryable interruption with no committed action to `turn_id`, where a Retry or new
+/// input goes on from it. A Retry that ended without an answer is let go: what it said was saved on
+/// the earlier TURN, and the integrity check wants a Retry's events on its interruption's TURN. The
+/// words stay in the story, and the next Retry gets an identity of its own.
+pub(crate) fn move_stopped_interruptions(
+    connection: &Connection,
+    campaign_id: &str,
+    turn_id: &str,
+) -> StoreResult<()> {
+    connection.execute(
+        "UPDATE narration_interruptions SET turn_id = ?, resolving_retry_id = NULL \
+         WHERE campaign_id = ? AND status = 'retryable' AND last_action_id IS NULL AND turn_id != ?",
+        params![turn_id, campaign_id, turn_id],
+    )?;
+    Ok(())
+}
+
+/// The retryable interruptions that were moved to another TURN with their Retry still named, though
+/// it had spoken on the earlier one.
+const MOVED_WITH_THEIR_RETRY: &str = "status = 'retryable' AND last_action_id IS NULL AND EXISTS \
+     (SELECT 1 FROM canonical_events AS said \
+     WHERE said.campaign_id = narration_interruptions.campaign_id \
+     AND said.attempt_id = narration_interruptions.resolving_retry_id \
+     AND said.turn_id != narration_interruptions.turn_id)";
+
+/// Let go of each such Retry, as [`move_stopped_interruptions`] does: the integrity check refuses
+/// these records, and nothing else about them is wrong. Data without any is only read.
+pub(crate) fn let_go_of_moved_retries(connection: &Connection) -> StoreResult<()> {
+    let found: bool = connection.query_row(
+        &format!("SELECT EXISTS (SELECT 1 FROM narration_interruptions WHERE {MOVED_WITH_THEIR_RETRY})"),
+        [],
+        |row| row.get(0),
+    )?;
+    if found {
+        connection.execute(
+            &format!(
+                "UPDATE narration_interruptions SET resolving_retry_id = NULL WHERE {MOVED_WITH_THEIR_RETRY}"
+            ),
+            [],
+        )?;
+    }
+    Ok(())
 }
