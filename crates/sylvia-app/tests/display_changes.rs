@@ -9,11 +9,14 @@ use flate2::read::GzDecoder;
 use std::collections::BTreeSet;
 use std::io::Read;
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use sylvia_app::authority::actions::{execute_action, ActionExecution};
+use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
 use sylvia_app::authority::narration_attempts as narration;
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::authority::{ActionCommand, LifecycleState, ProseChannel, WriterRole};
+use sylvia_domain::authority::{
+    ActionCommand, LifecycleState, ProseChannel, RetryNarrationInput, WriterRole,
+};
 use sylvia_domain::session::{ContentKind, SessionMessageKind};
 use sylvia_store::display_changes::{
     display_changes, observe_commits, DisplayChanges, HISTORY_ONLY_EVIDENCE, HISTORY_ONLY_MESSAGE_KINDS,
@@ -41,6 +44,11 @@ fn open(name: &str) -> (StoreHandle, StoreThread) {
         .read_to_end(&mut base)
         .unwrap();
     std::fs::write(&database, base).unwrap();
+    open_file(database)
+}
+
+/// The store on `database` as it is.
+fn open_file(database: std::path::PathBuf) -> (StoreHandle, StoreThread) {
     let (store, thread) =
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
     store.narration().set_disconnect_grace(5.0).unwrap();
@@ -53,16 +61,32 @@ async fn page_reads(store: &StoreHandle) -> Vec<(&'static str, String)> {
     let start = Json::from(0);
     let projection =
         sylvia_app::authority::player_projection::player_projection_page(store, CAMPAIGN, Some(&start)).await;
-    let panels =
-        sylvia_app::authority::campaign_panels::presented_campaign_panels(store, CAMPAIGN, None).await;
+    let panels = shown_panels(store, CAMPAIGN).await;
     let owner = sylvia_app::authority::sequence_owner::AuthoritySequences::new(store, OWNER);
     let sequence = sylvia_app::action_sequences::action_sequence(&owner, SESSION, None).await;
     vec![
         ("session_history_page", format!("{history:?}")),
         ("player_projection_page", format!("{projection:?}")),
-        ("campaign_panels", format!("{panels:?}")),
+        ("campaign_panels", panels),
         ("action_sequence", format!("{sequence:?}")),
     ]
+}
+
+/// The panels the player is shown, as text.
+async fn shown_panels(store: &StoreHandle, campaign_id: &str) -> String {
+    let shown = sylvia_app::authority::campaign_panels::presented_campaign_panels(store, campaign_id, None);
+    format!("{:?}", shown.await)
+}
+
+/// The game's own data in each shown panel: the rest, its buttons among it, also tells whether a
+/// reply runs.
+async fn shown_data(store: &StoreHandle) -> Vec<Json> {
+    let shown = sylvia_app::authority::campaign_panels::presented_campaign_panels(store, CAMPAIGN, None);
+    let shown = shown.await.unwrap();
+    let data: Vec<Json> =
+        shown["surfaces"].as_array().unwrap().iter().map(|surface| surface["data"].clone()).collect();
+    assert!(data.iter().any(|data| !data.is_null()), "a panel shows data");
+    data
 }
 
 /// How far each counter moved.
@@ -72,10 +96,15 @@ fn moved(before: DisplayChanges, after: DisplayChanges) -> (u64, u64, u64) {
 }
 
 async fn start(store: &StoreHandle, attempt_id: &str) {
+    start_in(store, CAMPAIGN, attempt_id).await;
+}
+
+/// A new attempt of `campaign_id`.
+async fn start_in(store: &StoreHandle, campaign_id: &str, attempt_id: &str) {
     narration::start_narration_attempt(
         store,
         narration::NarrationStart {
-            campaign_id: CAMPAIGN.into(),
+            campaign_id: campaign_id.into(),
             attempt_id: attempt_id.into(),
             turn_id: "turn".into(),
             cancel: Box::new(|| {}),
@@ -486,4 +515,206 @@ async fn a_held_point_hides_its_pending_tools() {
     assert!(!shows_pending(), "a held point hides the pending tool");
     state.with(|inner| inner.pending_tools.retain(|(known, _)| *known != key));
     assert_eq!(moved(before, display_changes()), (0, 0, 0), "nothing the page shows changed");
+}
+
+/// A live reply that holds what the player is shown: its panels, watched without keeping them.
+async fn shown_reply(store: &StoreHandle, campaign_id: &str, attempt_id: &str) -> Weak<Json> {
+    start_in(store, campaign_id, attempt_id).await;
+    narration::emit_narration_token(store, campaign_id, attempt_id, ProseChannel::Talk, "Before. ", None)
+        .await
+        .unwrap();
+    narration::present_narration(store, campaign_id, attempt_id).await.unwrap();
+    let point = store.narration().presentation(campaign_id).expect("the point is held");
+    Arc::downgrade(&point.panels.expect("the panels were captured"))
+}
+
+/// The attempts that still hold a presentation point.
+fn holding(store: &StoreHandle) -> Vec<String> {
+    store.narration().with(|inner| {
+        let held = inner.attempts.iter().filter(|(_, attempt)| attempt.presented.is_some());
+        held.map(|((_, attempt_id), _)| attempt_id.clone()).collect()
+    })
+}
+
+/// However a reply ends, the copy of the panels the player was shown goes with it, and the page then
+/// shows the panels as they are: a completed one, a stopped one, and one whose client went away.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reply_that_has_ended_keeps_no_panels() {
+    let _one = ONE_AT_A_TIME.lock().await;
+    let (store, _thread) = open("ended");
+    store.call(|store| store.ensure_campaign_schema(&*store.connect()?)).await.unwrap();
+    for (step, end) in ["completed", "stopped", "failed"].into_iter().enumerate() {
+        let panels = shown_reply(&store, CAMPAIGN, end).await;
+        let shown = shown_panels(&store, CAMPAIGN).await;
+        move_operator(&store, &format!("{end}-move"), [step as i64 + 1, 4]).await;
+        assert_eq!(shown_panels(&store, CAMPAIGN).await, shown, "{end}: the page waits at the point");
+        assert!(panels.upgrade().is_some(), "{end}: a live reply holds what is shown");
+        match end {
+            "completed" => {
+                narration::complete_narration_attempt(&store, CAMPAIGN, end).await.unwrap();
+            }
+            "stopped" => {
+                narration::interrupt_narration(&store, CAMPAIGN, end).await.unwrap();
+            }
+            _ => {
+                narration::disconnect_narration(&store, CAMPAIGN, end, 1.0).await.unwrap();
+                narration::expire_narration(&store, CAMPAIGN, end, 10.0).await.unwrap();
+            }
+        }
+        assert!(panels.upgrade().is_none(), "{end}: the panels of a reply that has ended are still kept");
+        assert_eq!(holding(&store), [""; 0], "{end}");
+        let now = sylvia_app::authority::campaign_panels::campaign_panels(&store, CAMPAIGN, None).await;
+        assert_eq!(shown_panels(&store, CAMPAIGN).await, format!("{:?}", now.map(Json::from)), "{end}");
+        assert_ne!(shown_panels(&store, CAMPAIGN).await, shown, "{end}: the page shows the move now");
+    }
+}
+
+/// A Retry's narrator that looks at the page after its first words: the stopped reply's move is
+/// still shown, and no attempt holds a copy of the panels.
+struct ShownWhileRetrying {
+    store: StoreHandle,
+    shown: Vec<Json>,
+}
+
+impl narration::RetryNarration for ShownWhileRetrying {
+    type Error = String;
+    fn narrate<'a>(
+        &'a mut self,
+        _input: RetryNarrationInput,
+        stream: &'a mut narration::RetryStream<'_>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send + 'a>> {
+        Box::pin(async move {
+            let words = "The operator is in the light.";
+            stream.emit(ProseChannel::Talk, words, None).await.map_err(|refused| refused.message)?;
+            assert_eq!(shown_data(&self.store).await, self.shown, "the stopped reply's move stays shown");
+            assert_eq!(holding(&self.store), [""; 0]);
+            Ok(())
+        })
+    }
+}
+
+/// A Retry is shown as it is played, so it never makes a copy, and what it carries on is shown.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_retry_after_a_stopped_reply_keeps_no_panels() {
+    let _one = ONE_AT_A_TIME.lock().await;
+    let (store, _thread) = open("retried");
+    store.call(|store| store.ensure_campaign_schema(&*store.connect()?)).await.unwrap();
+    let panels = shown_reply(&store, CAMPAIGN, "first").await;
+    let before = shown_data(&store).await;
+    move_operator(&store, "first-move", [4, 4]).await;
+    assert_eq!(shown_data(&store).await, before, "the page waits at the point");
+    let stopped = narration::interrupt_narration(&store, CAMPAIGN, "first").await.unwrap();
+    assert!(panels.upgrade().is_none());
+    let shown = shown_data(&store).await;
+    assert_ne!(shown, before, "the page shows the move now");
+    let request = narration::ManualRetry {
+        campaign_id: CAMPAIGN.into(),
+        interruption_id: stopped.interruption_id,
+        retry_id: "retry".into(),
+        cancel: Box::new(|| {}),
+    };
+    let narrator = ShownWhileRetrying { store: store.clone(), shown: shown.clone() };
+    let result = narration::manual_retry(&store, request, || async { Ok(()) }, narrator).await.unwrap();
+    assert_eq!(result.canonical.len(), 1, "{result:?}");
+    assert_eq!(holding(&store), [""; 0]);
+    assert_eq!(shown_data(&store).await, shown);
+}
+
+/// A reply stopped while its panels are still being written: whether the capture is let finish or
+/// is dropped half-way, nothing of it is kept.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reply_stopped_while_its_panels_are_written_keeps_none() {
+    let _one = ONE_AT_A_TIME.lock().await;
+    let (store, _thread) = open("stopped-writing");
+    store.call(|store| store.ensure_campaign_schema(&*store.connect()?)).await.unwrap();
+    let panels = shown_reply(&store, CAMPAIGN, "finishes").await;
+    move_operator(&store, "finishes-move", [4, 4]).await;
+    // The first poll of `join!` puts the capture ahead of the Stop, which then waits for it.
+    let (presented, stopped) = tokio::join!(
+        narration::present_narration(&store, CAMPAIGN, "finishes"),
+        narration::interrupt_narration(&store, CAMPAIGN, "finishes"),
+    );
+    assert!(!presented.unwrap().is_empty(), "the capture was first, and presented the move");
+    stopped.unwrap();
+    assert!(panels.upgrade().is_none());
+    assert_eq!(holding(&store), [""; 0]);
+
+    let panels = shown_reply(&store, CAMPAIGN, "dropped").await;
+    move_operator(&store, "dropped-move", [5, 4]).await;
+    tokio::select! {
+        biased;
+        done = narration::present_narration(&store, CAMPAIGN, "dropped") => panic!("done at once: {done:?}"),
+        () = std::future::ready(()) => {}
+    }
+    narration::interrupt_narration(&store, CAMPAIGN, "dropped").await.unwrap();
+    assert!(panels.upgrade().is_none());
+    assert_eq!(holding(&store), [""; 0]);
+    let now = sylvia_app::authority::campaign_panels::campaign_panels(&store, CAMPAIGN, None).await;
+    assert_eq!(shown_panels(&store, CAMPAIGN).await, format!("{:?}", now.map(Json::from)));
+}
+
+/// Two campaigns played one after the other: the end of one's reply lets go of its own panels and
+/// leaves what the other's live reply shows.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reply_that_ends_leaves_another_campaigns_panels() {
+    let _one = ONE_AT_A_TIME.lock().await;
+    let (store, _thread) = open("two-campaigns");
+    store.call(|store| store.ensure_campaign_schema(&*store.connect()?)).await.unwrap();
+    let lock = store.call(|store| store.current_package_lock(CAMPAIGN)).await.unwrap().package_lock;
+    let mut create = CampaignCreate::new("The other table", WriterRole::Dm, lock, "turn");
+    create.campaign_id = Some("other".into());
+    create_campaign(&store, &create).await.unwrap();
+
+    let first = shown_reply(&store, CAMPAIGN, "first").await;
+    let second = shown_reply(&store, "other", "second").await;
+    let (shown, other) = (shown_panels(&store, CAMPAIGN).await, shown_panels(&store, "other").await);
+    assert_ne!(shown, other);
+    narration::complete_narration_attempt(&store, CAMPAIGN, "first").await.unwrap();
+    assert!(first.upgrade().is_none());
+    assert_eq!(holding(&store), ["second"]);
+    assert!(second.upgrade().is_some());
+    assert_eq!(shown_panels(&store, "other").await, other, "the other campaign's page stays");
+    // Back to the first campaign, whose next reply holds its own.
+    let again = shown_reply(&store, CAMPAIGN, "again").await;
+    narration::complete_narration_attempt(&store, "other", "second").await.unwrap();
+    assert!(second.upgrade().is_none());
+    assert!(again.upgrade().is_some());
+    assert_eq!(holding(&store), ["again"]);
+    narration::complete_narration_attempt(&store, CAMPAIGN, "again").await.unwrap();
+    assert_eq!(holding(&store), [""; 0]);
+}
+
+/// A campaign closed and opened again, and its older messages, read the same as they did after the
+/// reply ended: they come from the database, never from the copy that went with the reply.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_ended_reply_reads_the_same_when_the_campaign_is_opened_again() {
+    let _one = ONE_AT_A_TIME.lock().await;
+    let (store, thread) = open("opened-again");
+    store.call(|store| store.ensure_campaign_schema(&*store.connect()?)).await.unwrap();
+    for (step, attempt_id) in ["one", "two", "three"].into_iter().enumerate() {
+        start(&store, attempt_id).await;
+        narration::present_narration_to_session(&store, CAMPAIGN, attempt_id, SESSION).await.unwrap();
+        move_operator(&store, &format!("{attempt_id}-move"), [step as i64 + 1, 4]).await;
+        say(&store, attempt_id, "The operator steps into the light.").await;
+        narration::present_narration_to_session(&store, CAMPAIGN, attempt_id, SESSION).await.unwrap();
+        narration::complete_narration_attempt(&store, CAMPAIGN, attempt_id).await.unwrap();
+    }
+    assert_eq!(holding(&store), [""; 0]);
+    let database = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("sylvia-app")
+        .join("display-changes")
+        .join("opened-again")
+        .join("authority.sqlite3");
+    let reads = page_reads(&store).await;
+    let newest = store.call(|store| store.session_history_page(SESSION, None, 2)).await.unwrap();
+    let before = newest.messages.first().expect("two messages").sequence();
+    let older = move |store: &mut AuthorityStore| store.session_history_page(SESSION, Some(before), 2);
+    let was = format!("{:?}", store.call(older).await.unwrap());
+    assert_ne!(was, format!("{newest:?}"), "there are older messages");
+
+    sylvia_app::authority::owner_close::close_owner(&store).await.unwrap();
+    drop((store, thread));
+    let (store, _thread) = open_file(database);
+    assert_eq!(page_reads(&store).await, reads);
+    assert_eq!(format!("{:?}", store.call(older).await.unwrap()), was);
 }
