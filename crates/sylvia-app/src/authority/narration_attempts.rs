@@ -25,7 +25,7 @@ use sylvia_domain::authority::{
     RetryNarrationInput, WriterRole,
 };
 use sylvia_domain::session::ContentKind;
-use sylvia_domain::session::{SessionContext, SessionMessageKind};
+use sylvia_domain::session::{SessionContext, SessionMessage, SessionMessageKind};
 use sylvia_domain::value_ops::py_type_name;
 use sylvia_domain::DomainError;
 use sylvia_store::interruptions::{new_interruption_id, NarrationSegment};
@@ -776,7 +776,7 @@ pub async fn redirect_narration(
     if content.get("discarded_interruption") != Some(&Json::Bool(true)) {
         let id = session_id.to_owned();
         let context = store.call(move |store| store.session_context(&id)).await?;
-        if !can_redirect_interruption(&interruption, &context) {
+        if !can_redirect_interruption(&interruption, &context.messages) {
             return Err(rejected("Only stopped narration accepts replacement input"));
         }
     }
@@ -1054,10 +1054,10 @@ fn truthy(value: &Json) -> bool {
 }
 
 /// A saved Stop of the failed attempt, or a replacement accepted for its Retry before a restart.
-pub fn can_redirect_interruption(interruption: &NarrationInterruption, context: &SessionContext) -> bool {
+pub fn can_redirect_interruption(interruption: &NarrationInterruption, messages: &[SessionMessage]) -> bool {
     let text = |content: &JsonMap, key: &str| content.get(key).and_then(Json::as_str).map(str::to_owned);
     interruption.retryable
-        && context.messages.iter().any(|message| {
+        && messages.iter().any(|message| {
             let content = message.content();
             let stopped = message.content_kind() == Some(ContentKind::SessionAttemptTerminal)
                 && content.get("attempt_id") == Some(&Json::from(interruption.failed_attempt_id.as_str()))
@@ -1105,7 +1105,7 @@ pub async fn unresolved_session_interruption(
                 })
         })
         .collect();
-    Ok(unresolved.last().map(|latest| (latest.clone(), can_redirect_interruption(latest, context))))
+    Ok(unresolved.last().map(|latest| (latest.clone(), can_redirect_interruption(latest, &context.messages))))
 }
 
 /// The one durable retry basis of a failed attempt, if it has one.

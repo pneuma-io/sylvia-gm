@@ -29,6 +29,7 @@ pub mod campaign_confirmation;
 pub mod campaign_create;
 pub mod campaigns;
 pub mod catalog_reads;
+pub mod chat_end;
 pub mod continuity;
 pub mod creation_subflow;
 pub mod display_changes;

@@ -191,43 +191,23 @@ pub fn response_results(
     Ok(results)
 }
 
-/// The actions bound queues committed, and the narration attempts that answer them (their own, and
-/// retries or turn activity naming a bound basis).
-pub fn response_reservations(
-    store: &AuthorityStore,
-    contexts: &[SessionContext],
-) -> StoreResult<(BTreeSet<String>, BTreeSet<String>)> {
-    let (mut reserved, mut attempts) = (BTreeSet::new(), BTreeSet::new());
-    for context in contexts {
-        let queues = bound_queues(&context.messages, None, None)?;
-        let bases: Vec<Json> = queues
-            .iter()
-            .map(|queue| item(queue, "narration_basis_message_id").cloned())
-            .collect::<StoreResult<_>>()?;
-        for queue in &queues {
-            reserved.extend(committed_ids(store, queue)?);
-            // Membership is only ever tested with attempt identities, which are strings.
-            if let Json::String(attempt) = item(queue, "narration_attempt_id")? {
-                attempts.insert(attempt.clone());
-            }
-        }
-        for message in &context.messages {
-            let content = message.content();
-            let retry_or_activity = matches!(
-                message.content_kind(),
-                Some(ContentKind::GmTurnActivity | ContentKind::PlayerActionResponseRetry)
-            );
-            if message.kind() == SessionMessageKind::Evidence
-                && retry_or_activity
-                && content.get("basis_message_id").is_some_and(|basis| bases.contains(basis))
-            {
-                if let Some(Json::String(attempt)) = content.get("attempt_id") {
-                    attempts.insert(attempt.clone());
-                }
-            }
-        }
+/// The actions the queues bound to a reply committed.
+pub fn bound_actions(store: &AuthorityStore, messages: &[SessionMessage]) -> StoreResult<BTreeSet<String>> {
+    let mut actions = BTreeSet::new();
+    for queue in bound_queues(messages, None, None)? {
+        actions.extend(committed_ids(store, &queue)?);
     }
-    Ok((reserved, attempts))
+    Ok(actions)
+}
+
+/// The narration attempts those queues ran in, and the inputs those answered.
+pub fn bound_attempts(messages: &[SessionMessage]) -> StoreResult<(BTreeSet<String>, BTreeSet<String>)> {
+    let (mut attempts, mut inputs) = (BTreeSet::new(), BTreeSet::new());
+    for queue in bound_queues(messages, None, None)? {
+        attempts.extend(item(&queue, "narration_attempt_id")?.as_str().map(str::to_owned));
+        inputs.extend(item(&queue, "narration_basis_message_id")?.as_str().map(str::to_owned));
+    }
+    Ok((attempts, inputs))
 }
 
 // ── The owner a sequence works through ─────────────────────────────────────────────────────

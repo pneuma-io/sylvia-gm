@@ -5,9 +5,10 @@
 use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
 use crate::json_text::load_payload;
-use crate::rows::{named_rows, stored_text, Named};
+use crate::rows::{named_rows, stored_int, stored_text, Named};
 use crate::sessions::{message_from_row, read_messages, read_session, table_exists};
 use rusqlite::types::Value;
+use std::collections::BTreeSet;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::session::{SessionContext, RECORDS_SAVED_ID, RECORDS_UNSAVED_ID};
@@ -125,6 +126,69 @@ impl AuthorityStore {
         )?
         .1;
         rows.iter().map(|row| stored_text(&row[0])).collect::<StoreResult<_>>()
+    }
+
+    /// The last narration of none of these attempts: its sequence and its own attempt.
+    pub fn last_talk_outside(
+        &self,
+        campaign_id: &str,
+        attempts: &BTreeSet<String>,
+    ) -> StoreResult<Option<(i64, Option<String>)>> {
+        let attempts: Vec<&str> = attempts.iter().map(String::as_str).collect();
+        let rows = named_rows(
+            &*self.connect_read_only()?,
+            "SELECT sequence, attempt_id FROM canonical_events WHERE campaign_id = ?1 AND event_type = 'talk' \
+             AND (attempt_id IS NULL OR attempt_id NOT IN (SELECT value FROM json_each(?2))) \
+             ORDER BY sequence DESC LIMIT 1",
+            &[&campaign_id, &json_list(&attempts)],
+        )?
+        .1;
+        let Some(row) = rows.first() else { return Ok(None) };
+        let attempt = if row[1] == Value::Null { None } else { Some(stored_text(&row[1])?) };
+        Ok(Some((stored_int(&row[0])?, attempt)))
+    }
+
+    /// The actions with events after this sequence.
+    pub fn actions_since(&self, campaign_id: &str, sequence: i64) -> StoreResult<Vec<String>> {
+        let rows = named_rows(
+            &*self.connect_read_only()?,
+            "SELECT DISTINCT action_id FROM canonical_events WHERE campaign_id = ? \
+             AND action_id IS NOT NULL AND sequence > ?",
+            &[&campaign_id, &sequence],
+        )?
+        .1;
+        rows.iter().map(|row| stored_text(&row[0])).collect()
+    }
+
+    /// The actions with events of this TURN after one sequence, up to another when it is given.
+    pub fn actions_of_turn_between(
+        &self,
+        campaign_id: &str,
+        turn_id: &str,
+        after: i64,
+        through: Option<i64>,
+    ) -> StoreResult<Vec<String>> {
+        let rows = named_rows(
+            &*self.connect_read_only()?,
+            "SELECT DISTINCT action_id FROM canonical_events WHERE campaign_id = ?1 AND sequence > ?2 \
+             AND sequence <= ?3 AND turn_id = ?4 AND action_id IS NOT NULL",
+            &[&campaign_id, &after, &through.unwrap_or(i64::MAX), &turn_id],
+        )?
+        .1;
+        rows.iter().map(|row| stored_text(&row[0])).collect()
+    }
+
+    /// The actions of the events at these sequences.
+    pub fn actions_at(&self, campaign_id: &str, sequences: &BTreeSet<i64>) -> StoreResult<Vec<String>> {
+        let sequences = Json::Array(sequences.iter().map(|sequence| Json::from(*sequence)).collect());
+        let rows = named_rows(
+            &*self.connect_read_only()?,
+            "SELECT DISTINCT action_id FROM canonical_events WHERE campaign_id = ? \
+             AND sequence IN (SELECT value FROM json_each(?)) AND action_id IS NOT NULL",
+            &[&campaign_id, &json::dumps(&sequences, Dump::DEFAULT)],
+        )?
+        .1;
+        rows.iter().map(|row| stored_text(&row[0])).collect()
     }
 
     /// Each selected action's identity, turn, status and saved origin marker (its last of

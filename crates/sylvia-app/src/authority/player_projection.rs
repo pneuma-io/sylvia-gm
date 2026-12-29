@@ -9,17 +9,14 @@ use super::actions::ActionError;
 use super::content_reads::CatalogTool;
 use super::direct_actions::{check_player_action, player_control_scope};
 use super::failure::Failure;
-use super::narration_attempts::can_redirect_interruption;
+use super::waiting_replies::waiting_reply;
 use std::collections::{BTreeMap, BTreeSet};
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    label_current_speakers, owned_payload, ActionRecord, ActionStatus, CampaignSnapshot, CampaignState,
-    CanonicalEvent, CanonicalEventType, NarrationInterruption, PlayerProjection, PlayerProjectionKind,
-    WriterRole,
+    label_current_speakers, owned_payload, ActionRecord, CampaignContinuityView, CampaignState,
+    CanonicalEvent, CanonicalEventType, PlayerProjection, PlayerProjectionKind, WriterRole,
 };
 use sylvia_domain::json_read::python_text;
-use sylvia_domain::session::ContentKind;
-use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::DomainError;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
 
@@ -67,24 +64,17 @@ pub async fn player_projection(
     let (id, work) = (campaign_id.to_owned(), store.lanes().work.clone());
     store
         .call(move |store| {
-            let snapshot = super::player_reads::project_private_tool_inputs(store, store.snapshot(&id)?)?;
-            let (state, actions, mut events, continuity) = (
-                snapshot.state.clone(),
-                snapshot.actions.clone(),
-                snapshot.events.clone(),
-                snapshot.continuity.clone(),
-            );
-            shown(&mut events, live.presented);
-            let projected = project(
-                store,
-                &work,
-                History { state: &state, actions: &actions, events: &events },
-                Some(snapshot),
-                live,
-                &[],
-            );
+            let mut snapshot = super::player_reads::project_private_tool_inputs(store, store.snapshot(&id)?)?;
+            shown(&mut snapshot.events, live.presented);
+            let history = History {
+                state: &snapshot.state,
+                actions: &snapshot.actions,
+                events: &snapshot.events,
+                continuity: &snapshot.continuity,
+            };
+            let projected = project(store, &work, history, live, &[]);
             Ok(projected.map(|(mut items, _)| {
-                items.iter_mut().for_each(|item| label_current_speakers(item, &continuity));
+                items.iter_mut().for_each(|item| label_current_speakers(item, &snapshot.continuity));
                 items
             }))
         })
@@ -124,14 +114,13 @@ pub async fn player_projection_page(
                 &mut display.actions,
                 &mut display.events,
             )?;
-            let projected = project(
-                store,
-                &work,
-                History { state: &display.state, actions: &display.actions, events: &display.events },
-                None,
-                live,
-                &[],
-            );
+            let history = History {
+                state: &display.state,
+                actions: &display.actions,
+                events: &display.events,
+                continuity: &display.continuity,
+            };
+            let projected = project(store, &work, history, live, &[]);
             Ok(projected.map(|(mut items, _)| {
                 items.iter_mut().for_each(|item| label_current_speakers(item, &display.continuity));
                 items
@@ -236,14 +225,13 @@ pub async fn player_projection_update(
                 &mut display.events,
             )?;
             let cards: &[String] = if key.is_some() { &kept_cards } else { &[] };
-            let projected = project(
-                store,
-                &work,
-                History { state: &display.state, actions: &display.actions, events: &display.events },
-                None,
-                live,
-                cards,
-            );
+            let history = History {
+                state: &display.state,
+                actions: &display.actions,
+                events: &display.events,
+                continuity: &display.continuity,
+            };
+            let projected = project(store, &work, history, live, cards);
             Ok(projected.map(|(mut items, cards)| {
                 items.iter_mut().for_each(|item| label_current_speakers(item, &display.continuity));
                 ProjectionUpdate::Page { items, through, key: current, cards }
@@ -339,102 +327,13 @@ fn card_control_readiness(
     Ok(available)
 }
 
-/// Whether the interrupted input already committed an action of its own (not a failed one, not an
-/// earlier input's).
-fn interruption_saved_changes(
-    store: &AuthorityStore,
-    snapshot: &CampaignSnapshot,
-    interruption: &NarrationInterruption,
-) -> Result<bool, ActionError> {
-    let mut action_ids: BTreeSet<String> = interruption.last_action_id.iter().cloned().collect();
-    let failed = Json::from(interruption.failed_attempt_id.as_str());
-    let int_of = |value: Option<&Json>| match value {
-        Some(Json::Number(number)) => number.as_i64(),
-        _ => None,
-    };
-    for context in store.campaign_session_contexts(&snapshot.state.campaign_id, &[])? {
-        let messages = &context.messages;
-        let terminal = messages.iter().find(|message| {
-            message.content_kind() == Some(ContentKind::SessionAttemptTerminal)
-                && message.content().get("attempt_id") == Some(&failed)
-        });
-        let basis = messages.iter().find(|message| {
-            let input = message.kind() == SessionMessageKind::User
-                || matches!(
-                    message.content_kind(),
-                    Some(ContentKind::CampaignStart | ContentKind::PlayerActionResponse)
-                );
-            input
-                && (message.content().get("attempt_id") == Some(&failed)
-                    || terminal.is_some_and(|terminal| {
-                        terminal.content().get("message_id") == Some(&Json::from(message.message_id()))
-                    }))
-        });
-        let Some(basis) = basis else { continue };
-        if snapshot
-            .continuity
-            .records
-            .iter()
-            .any(|record| record.basis_message_ids.iter().any(|id| id == basis.message_id()))
-        {
-            return Ok(true);
-        }
-        let next_input = |message: &&sylvia_domain::session::SessionMessage| {
-            message.sequence() > basis.sequence()
-                && (message.kind() == SessionMessageKind::User
-                    || message.content_kind() == Some(ContentKind::PlayerActionResponse))
-        };
-        let start = int_of(basis.content().get("canonical_start_sequence"));
-        let end = messages
-            .iter()
-            .find(next_input)
-            .and_then(|message| int_of(message.content().get("canonical_start_sequence")));
-        if let Some(start) = start {
-            action_ids.extend(
-                snapshot
-                    .events
-                    .iter()
-                    .filter(|event| {
-                        event.sequence > start
-                            && end.is_none_or(|end| event.sequence <= end)
-                            && event.turn_id == interruption.turn_id
-                    })
-                    .filter_map(|event| event.action_id.clone()),
-            );
-        }
-        let stop = messages.iter().find(next_input).map_or(i64::MAX, |message| message.sequence());
-        let sequences: BTreeSet<i64> = messages
-            .iter()
-            .filter(|message| basis.sequence() < message.sequence() && message.sequence() < stop)
-            .filter_map(|message| message.canonical_sequence())
-            .collect();
-        action_ids.extend(
-            snapshot
-                .events
-                .iter()
-                .filter(|event| sequences.contains(&event.sequence))
-                .filter_map(|event| event.action_id.clone()),
-        );
-        action_ids.extend(messages.iter().filter_map(|message| {
-            let content = message.content();
-            (message.content_kind() == Some(ContentKind::ProviderMechanicsActionContract)
-                && content.get("basis_message_id") == Some(&Json::from(basis.message_id())))
-            .then(|| content.get("action_id").and_then(Json::as_str).map(str::to_owned))
-            .flatten()
-        }));
-    }
-    Ok(snapshot
-        .actions
-        .iter()
-        .any(|action| action_ids.contains(&action.action_id) && action.status == ActionStatus::Committed))
-}
-
 /// The campaign state and the history a projection projects (the events after the page's point,
 /// with the actions they need).
 struct History<'a> {
     state: &'a CampaignState,
     actions: &'a [ActionRecord],
     events: &'a [CanonicalEvent],
+    continuity: &'a CampaignContinuityView,
 }
 
 /// A kept tool card's buttons as they are now: its action, then each button's availability and
@@ -503,19 +402,17 @@ fn unsaved_records_card(unsaved: &[String]) -> PlayerProjection {
     }
 }
 
-/// The player's projection of a snapshot, after its private tool inputs are projected. `full` is
-/// the snapshot itself when it is a complete one (a display snapshot reads one only for a
-/// Retry's saved changes). `kept_cards` are the actions of tool cards a page already shows: their
-/// buttons are checked now as a card's are (their actions must be among `actions`).
+/// The player's projection of a history, after its private tool inputs are projected.
+/// `kept_cards` are the actions of tool cards a page already shows: their buttons are checked now
+/// as a card's are (their actions must be among `actions`).
 fn project(
     store: &AuthorityStore,
     work: &sylvia_store::work::CampaignWork,
     history: History<'_>,
-    full: Option<CampaignSnapshot>,
     live: Live,
     kept_cards: &[String],
 ) -> Result<(Vec<PlayerProjection>, Vec<KeptCard>), ActionError> {
-    let History { state, actions, events } = history;
+    let History { state, actions, events, continuity } = history;
     let campaign_id = state.campaign_id.as_str();
     let controls_available = live.controls_idle
         && state.writer == WriterRole::Dm
@@ -693,19 +590,13 @@ fn project(
     if !unsaved.is_empty() {
         projected.push(unsaved_records_card(&unsaved));
     }
-    let mut recovery = full;
     for interruption in store.interruptions(campaign_id)? {
         let answered =
             interruption.resolving_retry_id.as_ref().is_some_and(|id| live.active_retry_ids.contains(id));
         if !interruption.retryable || answered {
             continue;
         }
-        if recovery.is_none() {
-            recovery = Some(store.snapshot(campaign_id)?);
-        }
-        let contexts = store.campaign_session_contexts(campaign_id, &[])?;
-        let can_redirect = contexts.iter().any(|context| can_redirect_interruption(&interruption, context));
-        let saved = interruption_saved_changes(store, recovery.as_ref().unwrap(), &interruption)?;
+        let reply = waiting_reply(store, campaign_id, continuity, &interruption)?;
         let mut payload = JsonMap::new();
         payload.insert("interruption_id".into(), interruption.interruption_id.as_str().into());
         payload.insert("failed_attempt_id".into(), interruption.failed_attempt_id.as_str().into());
@@ -713,20 +604,12 @@ fn project(
             "resolving_retry_id".into(),
             interruption.resolving_retry_id.clone().map_or(Json::Null, Json::from),
         );
-        payload.insert("can_redirect".into(), can_redirect.into());
-        payload.insert("saved_changes".into(), saved.into());
+        payload.insert("can_redirect".into(), reply.can_redirect.into());
+        payload.insert("saved_changes".into(), reply.saved_changes.into());
         // A turn that stopped to ask the player says why, so the question can.
-        let terminal = contexts.iter().flat_map(|context| &context.messages).find(|message| {
-            let content = message.content();
-            message.content_kind() == Some(ContentKind::SessionAttemptTerminal)
-                && content.get("attempt_id").and_then(Json::as_str)
-                    == Some(interruption.failed_attempt_id.as_str())
-        });
-        if let Some(terminal) = terminal.map(|terminal| terminal.content()) {
-            if terminal.get("failure_category").and_then(Json::as_str) == Some("provider_turn_needs_player") {
-                payload.insert("failure_category".into(), "provider_turn_needs_player".into());
-                payload.insert("mistake".into(), terminal.get("mistake").cloned().unwrap_or(Json::Null));
-            }
+        if let Some(mistake) = reply.needs_player {
+            payload.insert("failure_category".into(), "provider_turn_needs_player".into());
+            payload.insert("mistake".into(), mistake);
         }
         projected.push(PlayerProjection {
             kind: PlayerProjectionKind::Retry,

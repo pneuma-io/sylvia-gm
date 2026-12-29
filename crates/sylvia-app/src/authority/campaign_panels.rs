@@ -399,12 +399,8 @@ fn panels_on(
         };
         linked_surfaces.push(with(&surface, "actions", Json::Array(actions)));
     }
-    let (reserved, attempts) = super::player_reads::player_response_reservations(store, campaign_id)?;
-    let attempts: Vec<String> = attempts.into_iter().collect();
-    let recent = store.response_window_actions(campaign_id, &attempts, None)?;
-    let unreserved: Vec<&str> =
-        recent.iter().filter(|key| !reserved.contains(*key)).map(String::as_str).collect();
-    let markers = store.player_action_markers(campaign_id, &unreserved, PLAYER_ACTION_ORIGIN)?;
+    let recent = super::unanswered::recent_actions(store, campaign_id)?;
+    let markers = store.player_action_markers(campaign_id, &recent.unanswered(), PLAYER_ACTION_ORIGIN)?;
     let pending: Vec<&JsonMap> = markers.iter().filter(|item| asks_for_a_response(item)).collect();
     let response_action = match pending.last() {
         None => Json::Null,

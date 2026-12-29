@@ -1093,7 +1093,7 @@ fn messages_of(
     rows.into_iter().map(|values| message_from_row(&Named { columns: &columns, values })).collect()
 }
 
-fn optional_int(
+pub(crate) fn optional_int(
     connection: &Connection,
     query: &str,
     values: &[&dyn rusqlite::ToSql],
