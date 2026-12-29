@@ -4,7 +4,8 @@
 //! One campaign is played through the owner's own commands, as the page sends them, against a
 //! model server of the test's own. Everything a player can do is done once early and once again
 //! after many more turns, presses, replies and stopped replies, in the same rooms with the same
-//! party: only the history is longer. `sylvia_store::read_meter` counts the rows SQLite gave, the
+//! party: only the history is longer. Starting Sylvia and making a new campaign beside it are done
+//! too. `sylvia_store::read_meter` counts the rows SQLite gave, the
 //! bytes read into memory and SQLite's own steps, so a busy machine changes nothing. The time
 //! beside each count is for information only.
 //!
@@ -39,6 +40,7 @@ use sylvia_domain::session::{
 };
 use sylvia_owner::dispatch::{dispatch, DispatchContext, Failure};
 use sylvia_owner::method::Method;
+use sylvia_owner::preinstall::preinstall_bundled;
 use sylvia_provider::reply::provider_error_reply;
 use sylvia_store::campaigns::current_lock_record;
 use sylvia_store::read_meter::{self, Steps};
@@ -68,7 +70,6 @@ const NOT_PLAYED: &[(&str, &[&str])] = &[
         &[
             "admin_full_audit_record",
             "admin_full_audit_status",
-            "campaign_creation_catalog",
             "campaign_party_options",
             "character_chat",
             "compare_package_candidates",
@@ -82,7 +83,6 @@ const NOT_PLAYED: &[(&str, &[&str])] = &[
             "package_candidates",
             "portrait_image",
             "provider_settings",
-            "ready_campaign_catalog",
             "save_desktop_drafts",
             "saved_lorebook",
             "validate_provider_model",
@@ -101,27 +101,22 @@ const NOT_PLAYED: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "makes a campaign, before any play",
+        "makes a campaign another way than the two played here",
         &[
             "adopt_proposed_characters",
-            "advance_guided_campaign_draft",
             "begin_campaign_construction",
             "close_import_review",
             "confirm_character_card_import",
             "confirm_new_campaign",
-            "create_guided_campaign_draft",
             "customize_ready_campaign",
             "finalize_campaign_construction",
             "guided_campaign_contribution",
-            "navigate_guided_campaign_draft",
             "one_prompt_build_status",
             "read_import_review",
             "return_guided_creation_subflow",
             "save_import_review_item",
             "save_reusable_campaign_plan",
-            "start_guided_campaign",
             "start_guided_creation_subflow",
-            "start_ready_campaign",
         ],
     ),
     ("belongs to the opening, before there is any play", &["opening_size", "start_dm_session"]),
@@ -154,10 +149,8 @@ const NOT_PLAYED: &[(&str, &[&str])] = &[
             "preview_campaign_rules_update",
             "preview_campaign_sequel",
             "problem_report",
-            "purge_campaign",
             "restore_archived_campaign",
             "restore_trashed_campaign",
-            "trash_campaign",
         ],
     ),
     ("stays in memory", &["cancel_display_load", "record_local_fault"]),
@@ -442,6 +435,8 @@ struct Game {
     /// While the campaign is open.
     sitting: Option<(Arc<DispatchContext>, StoreThread)>,
     server: ModelServer,
+    /// The served model's id.
+    model: String,
     /// Numbers the names of messages, attempts, presses and queues.
     named: AtomicUsize,
     /// Each step's cost, in order, while a count is on.
@@ -475,7 +470,7 @@ impl Game {
     }
 
     /// A new campaign whose Game Master the test's server answers for, with its opening told.
-    async fn begin(&self) {
+    async fn begin(&mut self) {
         let settings = json!({"provider_id": "served", "preset_id": "custom", "display_name": "Served",
             "base_url": self.server.url, "credential": "none", "model_id": "narrator",
             "model_name": "Narrator", "context_window": 400_000, "configured_context_window": 400_000,
@@ -483,7 +478,11 @@ impl Game {
         call(self.context(), "save_provider_settings", settings).await.unwrap();
         let choices = call(self.context(), "model_choices", json!({})).await.unwrap();
         let model = choices.as_array().unwrap().iter().find(|row| row["provider_id"] == "served").unwrap();
-        make_campaign(&self.context().store, "served", model["model_id"].as_str().unwrap()).await;
+        self.model = model["model_id"].as_str().unwrap().to_owned();
+        make_campaign(&self.context().store, "served", &self.model).await;
+        // As at the first start: what New Campaign has to offer.
+        let bundled = Arc::clone(&self.context().bundled);
+        self.context().store.call(move |store| preinstall_bundled(store, &bundled)).await.unwrap();
         let opening = json!({"campaign_id": CAMPAIGN, "session_id": GM, "turn_id": "opening-turn"});
         call(self.context(), "start_dm_session", opening).await.unwrap();
     }
@@ -514,9 +513,15 @@ impl Game {
             .unwrap_or_else(|refusal| panic!("{step}: {method} was refused: {refusal}"))
     }
 
-    /// The campaign's row in the list, not counted.
+    /// A campaign's row in the list, not counted.
+    async fn row_of(&self, campaign: &str) -> Json {
+        let index = call(self.context(), "campaign_index", json!({})).await.unwrap();
+        let row = index.as_array().unwrap().iter().find(|row| row["campaign_id"] == campaign);
+        row.unwrap_or_else(|| panic!("{campaign} is in the list: {index}")).clone()
+    }
+
     async fn row(&self) -> Json {
-        call(self.context(), "campaign_index", json!({})).await.unwrap()[0].clone()
+        self.row_of(CAMPAIGN).await
     }
 
     async fn revision(&self) -> Json {
@@ -711,6 +716,78 @@ impl Game {
         .await;
     }
 
+    /// New Campaign, from its first question to its start, with one question gone back to.
+    async fn new_campaign(&self, step: &str) {
+        let catalog = self.does(step, "campaign_creation_catalog", json!({})).await;
+        let of =
+            |kind: &'static str| catalog.as_array().unwrap().iter().filter(move |item| item["kind"] == kind);
+        let asks_nothing_more = |plan: &&Json| {
+            plan["starting_party"]["custom_companions"]["minimum"] == 0
+                && plan["interview_contribution"].is_null()
+        };
+        let plan = of("campaign_plan").find(asks_nothing_more).expect("a Plan that asks nothing more");
+        let ruleset =
+            of("ruleset").find(|item| item["id"] == plan["ruleset"]["id"]).expect("the Plan's Ruleset");
+        let chosen = json!({"ruleset_selection": ruleset["selection_id"],
+            "setting_id": plan["campaign_setting"]["id"], "plan_id": plan["id"]});
+        let party = call(self.context(), "campaign_party_options", chosen.clone()).await.unwrap();
+        let player = &party["player_archetypes"][0]["id"];
+
+        let made = json!({"operation_id": self.name("draft"), "display_name": "Beside it",
+            "provider_id": "served", "model_id": self.model});
+        let draft = self.does(step, "create_guided_campaign_draft", made).await;
+        let revision = AtomicUsize::new(0);
+        let answer = |of: &'static str, answer: Json| {
+            let asked = json!({"operation_id": self.name("answer"), "campaign_id": draft["campaign_id"],
+                "builder_session_id": draft["builder_session_id"], "current_step": of, "visible_answer": of,
+                "expected_construction_revision": revision.fetch_add(1, Ordering::SeqCst), "answer": answer});
+            self.does(step, "advance_guided_campaign_draft", asked)
+        };
+        answer("ruleset", json!({"candidate_id": chosen["ruleset_selection"]})).await;
+        answer("setting", json!({"setting_id": chosen["setting_id"]})).await;
+        answer("plan", json!({"plan_id": chosen["plan_id"]})).await;
+        answer("name", json!({"display_name": "Beside it"})).await;
+        let back = json!({"operation_id": self.name("back"), "campaign_id": draft["campaign_id"],
+            "builder_session_id": draft["builder_session_id"], "target_step": "name",
+            "expected_construction_revision": revision.fetch_add(1, Ordering::SeqCst)});
+        self.does(step, "navigate_guided_campaign_draft", back).await;
+        answer("name", json!({"display_name": "Beside it"})).await;
+        answer("participants", json!({"archetype_id": player, "companion_ids": []})).await;
+        answer("boundaries_preferences", json!({"boundaries": "", "preferences": ""})).await;
+        answer("specific_requests", json!({"requests": []})).await;
+        let start = json!({"operation_id": self.name("start"), "campaign_id": draft["campaign_id"],
+            "builder_session_id": draft["builder_session_id"], "display_name": "Beside it",
+            "candidate_id": chosen["ruleset_selection"], "setting_id": chosen["setting_id"],
+            "plan_id": chosen["plan_id"], "player_character_id": player, "companion_ids": []});
+        self.does(step, "start_guided_campaign", start).await;
+        self.delete(step, &draft["campaign_id"], &draft["builder_session_id"]).await;
+    }
+
+    /// A campaign that is ready to play.
+    async fn ready_campaign(&self, step: &str) {
+        let catalog = self.does(step, "ready_campaign_catalog", json!({})).await;
+        let ready = &catalog[0];
+        let start = json!({"operation_id": self.name("ready"), "template_id": ready["id"],
+            "expected_content_sha256": ready["content_sha256"], "display_name": "Beside it",
+            "provider_id": "served", "model_id": self.model});
+        let started = self.does(step, "start_ready_campaign", start).await;
+        self.delete(step, &started["campaign_id"], &started["dm_session_id"]).await;
+    }
+
+    /// Trash, then Delete permanently, so that the next count finds the same campaigns.
+    async fn delete(&self, step: &str, campaign: &Json, session: &Json) {
+        let id = campaign.as_str().unwrap();
+        // Trash takes a stopped session.
+        call(self.context(), "stop_agent_session", json!({"session_id": session})).await.unwrap();
+        let trash = json!({"operation_id": self.name("trash"), "campaign_id": id,
+            "expected_revision": self.row_of(id).await["revision"], "designated_session_id": session});
+        let trashed = self.does(step, "trash_campaign", trash).await;
+        let purge = json!({"operation_id": self.name("purge"), "campaign_id": id,
+            "expected_revision": trashed["resulting_revision"],
+            "confirmation": format!("permanently purge {id}")});
+        self.does(step, "purge_campaign", purge).await;
+    }
+
     async fn round(&self, number: usize) {
         let pressed = self.queue("a round").await;
         self.answer("a round", pressed).await;
@@ -766,6 +843,9 @@ impl Game {
         self.reads("a stopped session").await;
         self.does("Resume Session", "resume_agent_session", json!({"session_id": GM})).await;
         self.says("the first message after Resume", json!({"user_text": "I pick up the lantern."})).await;
+
+        self.new_campaign("New Campaign").await;
+        self.ready_campaign("a ready campaign").await;
     }
 
     /// What [`Game::everything`] costs now, step by step.
@@ -942,6 +1022,7 @@ async fn nothing_a_player_does_reads_more_of_a_longer_campaign() {
         folder: folder.clone(),
         sitting: None,
         server: ModelServer::start(),
+        model: String::new(),
         named: AtomicUsize::new(0),
         costs: Mutex::default(),
         counting: false,
