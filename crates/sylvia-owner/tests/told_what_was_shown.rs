@@ -193,3 +193,22 @@ async fn an_actions_result_says_whether_the_words_inside_its_call_were_shown() {
     )
     .await;
 }
+
+/// A reply that told part of the scene and failed, and the Retry that told the rest: the next request
+/// holds both as the answer to the player's message.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn what_a_failed_reply_and_its_retry_told_is_all_remembered() {
+    let rest = "It stops at your feet.";
+    play(
+        "failed-then-retried",
+        json!([
+            {"kind": "gm_turn", "message": "I hold still.", "fails": true, "expect": [], "replies": [
+                moves("come_closer", COMING), {"kind": "fail"}]},
+            {"kind": "gm_turn", "retry": true, "expect": [], "replies": [says(rest)]},
+            {"kind": "gm_turn", "message": "I reach out.", "expect": [], "replies": [
+                {"kind": "narration", "text": "It lets you.", "expect_request": {"contains": [
+                    "I hold still.", format!("{COMING}\n\n{rest}"), "I reach out."]}}]}
+        ]),
+    )
+    .await;
+}

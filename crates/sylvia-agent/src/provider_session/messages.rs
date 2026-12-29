@@ -539,18 +539,9 @@ impl ProviderSessionAdapter {
         let mut lifecycle_controls: Vec<JsonMap> = Vec::new();
         let mut steering_messages: Vec<Tagged> = Vec::new();
         let mut recent_dialogue: Vec<Tagged> = Vec::new();
-        let mut narration_by_attempt: HashMap<String, Vec<String>> = HashMap::new();
-        for record in &canonical_narration {
-            if let (Some(Json::String(attempt_id)), Some(Json::String(text))) =
-                (record.get("attempt_id"), record.get("text"))
-            {
-                if !attempt_id.is_empty() && !text.is_empty() {
-                    narration_by_attempt.entry(attempt_id.clone()).or_default().push(text.clone());
-                }
-            }
-        }
-        let interrupted =
-            InterruptedMessages::read(&selected, |attempt| narration_by_attempt.contains_key(attempt));
+        let answers = answers_by_attempt(&selected);
+        let told = told_by_message(&answers, &canonical_narration);
+        let interrupted = InterruptedMessages::read(&selected, &answers, &told);
         // The interrupted message still waiting for its reply, which this request asks for.
         let waiting = interrupted.waiting.filter(|_| response_message.is_some());
         let mut waiting_at: Option<usize> = None;
@@ -663,17 +654,17 @@ impl ProviderSessionAdapter {
                             recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
                         }
                     } else if !skip && message.kind() == SessionMessageKind::User {
-                        let parts = content
-                            .get("attempt_id")
-                            .and_then(Json::as_str)
-                            .and_then(|attempt| narration_by_attempt.get(attempt))
-                            .cloned()
-                            .unwrap_or_default();
-                        if !parts.is_empty() {
-                            let narration = parts.concat();
+                        if let Some(replies) = told.get(id) {
+                            // Words that are in the calls already are not told a second time.
+                            let narration = replies
+                                .iter()
+                                .map(|(_, words)| words.as_str())
+                                .filter(|words| !in_both(id, words))
+                                .collect::<Vec<_>>()
+                                .join("\n\n");
                             recent_dialogue.push(identity(json_message("user", &text), format!("user:{id}")));
                             recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
-                            if !in_both(id, &narration) {
+                            if !narration.is_empty() {
                                 let mut entry = json_message("assistant", &narration);
                                 if let Some(reference) = final_references.get(id) {
                                     entry.insert("_native_reference".into(), reference.clone());
@@ -833,6 +824,52 @@ impl ProviderSessionAdapter {
     }
 }
 
+fn attempt_of(message: &SessionMessage) -> Option<&str> {
+    message.content().get("attempt_id").and_then(Json::as_str)
+}
+
+/// The message each attempt at a reply answers. A message is saved with its first attempt; a Retry
+/// has an id of its own, and its records name the message.
+fn answers_by_attempt<'a>(selected: &[&'a SessionMessage]) -> HashMap<&'a str, &'a str> {
+    let mut answers = HashMap::new();
+    for message in selected {
+        let content = message.content();
+        let begins = message.kind() == SessionMessageKind::User
+            || matches!(kind_of(message), Some("campaign_start" | "player_action_response"));
+        let answered = if begins {
+            attempt_of(message).map(|attempt| (attempt, message.message_id()))
+        } else {
+            let activity = content.get("activity").and_then(Json::as_object);
+            [Some(content), activity].into_iter().flatten().find_map(|names| {
+                Some((names.get("attempt_id")?.as_str()?, names.get("basis_message_id")?.as_str()?))
+            })
+        };
+        if let Some((attempt, answered)) = answered {
+            answers.entry(attempt).or_insert(answered);
+        }
+    }
+    answers
+}
+
+/// What the player was told in answer to each message: every attempt's words, in the order told.
+fn told_by_message<'a>(
+    answers: &HashMap<&str, &'a str>,
+    narration: &'a [JsonMap],
+) -> HashMap<&'a str, Vec<(&'a str, String)>> {
+    let mut told: HashMap<&str, Vec<(&str, String)>> = HashMap::new();
+    for record in narration {
+        let text = |key: &str| record.get(key).and_then(Json::as_str).filter(|text| !text.is_empty());
+        let (Some(attempt), Some(words)) = (text("attempt_id"), text("text")) else { continue };
+        let Some(&message) = answers.get(attempt) else { continue };
+        let replies = told.entry(message).or_default();
+        match replies.last_mut() {
+            Some((last, reply)) if *last == attempt => reply.push_str(words),
+            _ => replies.push((attempt, words.to_owned())),
+        }
+    }
+    told
+}
+
 /// The player's messages whose reply ended without a word, at a question from the rules or another
 /// step that was the player's. What such a message asked for beyond that step still waits.
 struct InterruptedMessages<'a> {
@@ -843,29 +880,33 @@ struct InterruptedMessages<'a> {
 }
 
 impl<'a> InterruptedMessages<'a> {
-    /// `told` says whether an attempt has narration.
-    fn read(selected: &[&'a SessionMessage], told: impl Fn(&str) -> bool) -> Self {
-        let attempt_of = |message: &'a SessionMessage| {
-            message.content().get("attempt_id").and_then(Json::as_str).filter(|attempt| !told(attempt))
-        };
+    fn read(
+        selected: &[&'a SessionMessage],
+        answers: &HashMap<&str, &'a str>,
+        told: &HashMap<&str, Vec<(&str, String)>>,
+    ) -> Self {
         let completed: HashSet<&str> = selected
             .iter()
             .filter(|message| kind_of(message) == Some("gm_turn_activity"))
-            .filter_map(|message| attempt_of(message))
+            .filter_map(|message| answers.get(attempt_of(message)?).copied())
             .collect();
+        let untold = |message: &SessionMessage| {
+            attempt_of(message).is_some() && !told.contains_key(message.message_id())
+        };
         let mut found = Self { replied_to: HashSet::new(), waiting: None };
         let mut last: Option<&str> = None;
         for message in selected {
             if is_dialogue(message) {
                 last = (message.kind() == SessionMessageKind::User
-                    && attempt_of(message).is_some_and(|attempt| completed.contains(attempt)))
+                    && untold(message)
+                    && completed.contains(message.message_id()))
                 .then(|| message.message_id());
                 found.waiting = None;
             } else if kind_of(message) == Some("player_action_response") {
                 if let Some(id) = last {
                     // It waits until a reply says something.
                     let first = found.replied_to.insert(id);
-                    let waits = attempt_of(message).is_some() && (first || found.waiting.is_some());
+                    let waits = untold(message) && (first || found.waiting.is_some());
                     found.waiting = waits.then_some(id);
                 }
             }

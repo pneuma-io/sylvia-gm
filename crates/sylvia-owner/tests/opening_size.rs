@@ -66,7 +66,8 @@ impl ModelServer {
 
 /// The scene, and the Campaign File's "nothing changed" after it when the request offers it.
 fn reply(request: &Json, answered: usize) -> (Json, &'static str) {
-    let scene = "Rain drums on the road.";
+    // Two answers, the call and the words after it, tell one scene.
+    let scene = format!("Rain drums on the road, day {}.", answered / 2);
     let file = request["tools"].as_array().and_then(|tools| {
         tools
             .iter()
@@ -609,6 +610,50 @@ async fn retry_goes_on_once_the_model_has_room() {
         assert!(held.contains("Retry or resolve the interrupted turn first"), "{held}");
         let answered = game.retry("attempt-one", "retry-reply").await.unwrap();
         assert!(!answered["canonical"].as_array().unwrap().is_empty(), "{answered}");
+    })
+    .await;
+}
+
+/// A reply the model refused and a Retry then gave is part of the chat like any other: the next request
+/// holds the player's message, the calls made for it and its answer, once each and in that order.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_next_request_holds_what_a_retry_answered() {
+    let server = ModelServer::start(usize::MAX);
+    let (room, requests) = (Arc::clone(&server.room), Arc::clone(&server.requests));
+    with_campaign("remembered", &server, Some(200_000), |game| async move {
+        game.open().await.unwrap();
+        let turn = || async { game.index().await[0]["turn_id"].as_str().unwrap().to_owned() };
+        game.say("one", &turn().await, "I wait under the oak.").await.unwrap();
+
+        room.store(0, Ordering::SeqCst);
+        game.say("two", &turn().await, "I look down the road.").await.unwrap_err();
+        room.store(usize::MAX, Ordering::SeqCst);
+        let from = requests.lock().unwrap().len();
+        game.retry("attempt-two", "retry-two").await.unwrap();
+        let retried = requests.lock().unwrap()[from..].to_vec();
+
+        let from = requests.lock().unwrap().len();
+        game.say("three", &turn().await, "I walk on.").await.unwrap();
+        let next = requests.lock().unwrap()[from].clone();
+        let messages = next["messages"].as_array().unwrap();
+        let place = |text: &str| {
+            let at: Vec<usize> = (0..messages.len()).filter(|at| messages[*at]["content"] == text).collect();
+            assert_eq!(at.len(), 1, "\"{text}\" is said in the messages {at:?}");
+            at[0]
+        };
+        let said = ["I wait under the oak.", "I look down the road.", "I walk on."].map(place);
+        assert!(said.is_sorted(), "{said:?}");
+        for (answered, following) in [(said[0], said[1]), (said[1], said[2])] {
+            let replied: Vec<&Json> = messages[answered..following]
+                .iter()
+                .filter(|message| message["role"] == "assistant")
+                .collect();
+            let [call, words] = replied[..] else { panic!("a call and its words: {replied:#?}") };
+            assert!(call["tool_calls"].to_string().contains(words["content"].as_str().unwrap()), "{call}");
+        }
+        // It goes on from the last request of the Retry, so what that one sent is still the same.
+        let before = retried.last().unwrap()["messages"].as_array().unwrap();
+        assert!(messages.starts_with(before), "the Retry's last request had {} messages", before.len());
     })
     .await;
 }
