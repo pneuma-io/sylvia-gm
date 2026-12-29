@@ -5,14 +5,24 @@
 //! only to start one: a new ledger's first, another context's, and a fresh one that carries over the
 //! mechanics already read. Only then are they read, as they were when the round began.
 
-use super::context::SessionProviderInput;
-use super::ledger_route::journal_records;
 use crate::context_ledger::{JOURNAL_KIND, NATIVE_KIND};
 use crate::owner_port::OpeningReads;
 use serde_json::Value as Json;
 use std::future::Future;
 use std::sync::{Arc, OnceLock, Weak};
-use sylvia_domain::session::SessionContext;
+use sylvia_domain::session::{SessionContext, SessionMessage, SessionMessageKind};
+
+/// The journal and native records among a session's saved messages: evidence only.
+fn journal_records(messages: &[SessionMessage]) -> Vec<Json> {
+    messages
+        .iter()
+        .filter(|message| message.kind() == SessionMessageKind::Evidence)
+        .filter(|message| {
+            matches!(message.content().get("kind").and_then(Json::as_str), Some(JOURNAL_KIND | NATIVE_KIND))
+        })
+        .map(|message| Json::Object(message.content().clone()))
+        .collect()
+}
 
 pub(super) struct SavedRecords {
     records: OnceLock<Vec<Json>>,
@@ -30,18 +40,18 @@ impl SavedRecords {
     /// for them (`needed`), and when the owner can't say how far the chat goes.
     pub(super) async fn begin(
         owner: &Arc<dyn OpeningReads>,
-        input: &SessionProviderInput,
+        session_id: &str,
+        history: &Arc<SessionContext>,
         needed: bool,
     ) -> Self {
-        let session_id = input.session.session_id().to_owned();
         let through =
-            if needed { None } else { owner.last_message_sequence(&session_id).await.unwrap_or(None) };
+            if needed { None } else { owner.last_message_sequence(session_id).await.unwrap_or(None) };
         let saved = Self {
             records: OnceLock::new(),
             owner: Arc::downgrade(owner),
-            session_id,
+            session_id: session_id.to_owned(),
             through: through.unwrap_or(i64::MAX),
-            history: Arc::clone(&input.history),
+            history: Arc::clone(history),
         };
         if through.is_none() {
             let _ = saved.records.set(saved.read(owner.as_ref()).await);
@@ -87,7 +97,6 @@ fn wait_for<T: Send>(read: impl Future<Output = T> + Send) -> T {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session_loop::ProviderControl;
     use serde_json::json;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Mutex, PoisonError};
@@ -96,9 +105,7 @@ mod tests {
         CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignSnapshot, CanonicalReplay,
         ModelDecisionBoundary, WriterRole,
     };
-    use sylvia_domain::session::{
-        SessionMessage, SessionMessageKind, SessionRecord, SessionRecordFields, SessionStatus,
-    };
+    use sylvia_domain::session::{SessionRecord, SessionRecordFields, SessionStatus};
     use sylvia_provider::BoxFuture;
 
     const SESSION: &str = "session-1";
@@ -165,11 +172,33 @@ mod tests {
         .unwrap()
     }
 
-    /// A request whose own history holds one record, which no saved chat here does.
-    fn request() -> SessionProviderInput {
-        let history =
-            SessionContext { session: session(), messages: vec![record(1, JOURNAL_KIND, "history")] };
-        SessionProviderInput::new(session(), history, Vec::new(), Arc::new(ProviderControl::new()))
+    /// A request's own history, with one record that no saved chat here has.
+    fn history() -> Arc<SessionContext> {
+        let messages = vec![record(1, JOURNAL_KIND, "history")];
+        Arc::new(SessionContext { session: session(), messages })
+    }
+
+    #[test]
+    fn only_saved_evidence_of_the_journal_kinds_is_read() {
+        let saved = |sequence: i64, kind: SessionMessageKind, record_kind: &str| {
+            SessionMessage::new(
+                SESSION,
+                sequence,
+                format!("message-{sequence}"),
+                kind,
+                &json!({"kind": record_kind}),
+                None,
+            )
+            .unwrap()
+        };
+        let messages = [
+            saved(1, SessionMessageKind::Evidence, JOURNAL_KIND),
+            saved(2, SessionMessageKind::Evidence, NATIVE_KIND),
+            saved(3, SessionMessageKind::Evidence, "working_context_checkpoint"),
+            saved(4, SessionMessageKind::Talk, JOURNAL_KIND),
+        ];
+        let read: Vec<Json> = journal_records(&messages);
+        assert_eq!(read, vec![json!({"kind": JOURNAL_KIND}), json!({"kind": NATIVE_KIND})]);
     }
 
     fn from_history() -> Vec<Json> {
@@ -178,7 +207,8 @@ mod tests {
 
     /// The records of a round of `chat`; the handle to the chat goes when it does.
     async fn begin(chat: &Arc<Chat>, needed: bool) -> SavedRecords {
-        SavedRecords::begin(&(Arc::clone(chat) as Arc<dyn OpeningReads>), &request(), needed).await
+        let owner = Arc::clone(chat) as Arc<dyn OpeningReads>;
+        SavedRecords::begin(&owner, SESSION, &history(), needed).await
     }
 
     impl OpeningReads for Chat {

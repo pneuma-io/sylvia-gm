@@ -9,7 +9,7 @@ use super::saved_records::SavedRecords;
 use super::tagged::Tagged;
 use crate::context_ledger::journal::{native_answers, native_inputs, native_record};
 use crate::context_ledger::ledger::{ContextLedger, WireFrame};
-use crate::context_ledger::{Deferral, JOURNAL_KIND, NATIVE_KIND};
+use crate::context_ledger::Deferral;
 use crate::stateless_mcp::{action_sequence_model_tools, listing, ModelMechanicsTool};
 use crate::working_context::{history_tool, CheckpointBridge, LedgerHooks, WorkingContextProvider};
 use serde_json::Value as Json;
@@ -17,7 +17,6 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use sylvia_base::{CodedError, CodedResult, JsonMap};
 use sylvia_domain::error::DomainError;
-use sylvia_domain::session::{SessionMessage, SessionMessageKind};
 use sylvia_provider::claude::transcript::{set_native_route, NativeCollection, NativeRoute};
 use sylvia_provider::context_mode::set_ledger_request;
 use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
@@ -187,18 +186,6 @@ fn enforces_thinking(transport: Option<&str>, model_id: &str) -> bool {
     transport == Some("claude_code")
         || (transport == Some("anthropic_messages")
             && sylvia_provider::anthropic::binds_thinking_for_every_account(model_id))
-}
-
-/// The journal and native records among a session's saved messages: evidence only.
-pub(super) fn journal_records(messages: &[SessionMessage]) -> Vec<Json> {
-    messages
-        .iter()
-        .filter(|message| message.kind() == SessionMessageKind::Evidence)
-        .filter(|message| {
-            matches!(message.content().get("kind").and_then(Json::as_str), Some(JOURNAL_KIND | NATIVE_KIND))
-        })
-        .map(|message| Json::Object(message.content().clone()))
-        .collect()
 }
 
 /// What a committed request sets up for its transport before it leaves.
@@ -377,7 +364,9 @@ impl ProviderSessionAdapter {
         let thinking_enforced =
             enforces_thinking(transport.as_deref(), model.map_or("", |model| model.wire_model_id()));
         let needed = lock(&ledger).ledger.starts_from_saved_records();
-        let saved = Arc::new(SavedRecords::begin(&self.reads, input, needed).await);
+        let saved = Arc::new(
+            SavedRecords::begin(&self.reads, input.session.session_id(), &input.history, needed).await,
+        );
         let originals = Arc::new(originals);
         let measured: Arc<Mutex<Option<Measured>>> = Arc::default();
 
@@ -638,6 +627,7 @@ mod tests {
     use serde_json::json;
 
     use crate::context_ledger::journal::JournalState;
+    use crate::context_ledger::NATIVE_KIND;
 
     fn object(pairs: &[(&str, Json)]) -> JsonMap {
         pairs.iter().map(|(key, value)| ((*key).to_owned(), value.clone())).collect()
@@ -752,29 +742,6 @@ mod tests {
         assert!(!enforces_thinking(Some("anthropic_messages"), "claude-haiku-4-5"));
         assert!(!enforces_thinking(Some("chat_completions"), "claude-opus-5-5"));
         assert!(!enforces_thinking(None, "claude-opus-5-5"));
-    }
-
-    #[test]
-    fn only_saved_evidence_of_the_journal_kinds_is_read() {
-        let saved = |sequence: i64, kind: SessionMessageKind, record_kind: &str| {
-            sylvia_domain::session::SessionMessage::new(
-                "session-1",
-                sequence,
-                format!("message-{sequence}"),
-                kind,
-                &json!({"kind": record_kind}),
-                None,
-            )
-            .unwrap()
-        };
-        let messages = [
-            saved(1, SessionMessageKind::Evidence, JOURNAL_KIND),
-            saved(2, SessionMessageKind::Evidence, NATIVE_KIND),
-            saved(3, SessionMessageKind::Evidence, "working_context_checkpoint"),
-            saved(4, SessionMessageKind::Talk, JOURNAL_KIND),
-        ];
-        let read: Vec<Json> = journal_records(&messages);
-        assert_eq!(read, vec![json!({"kind": JOURNAL_KIND}), json!({"kind": NATIVE_KIND})]);
     }
 
     #[test]
