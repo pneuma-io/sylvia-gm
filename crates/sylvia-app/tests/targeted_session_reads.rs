@@ -11,6 +11,7 @@
 //!   order;
 //! - `narration_basis` must be the latest input `session_context` holds for each narration attempt
 //!   its messages name, and for one they don't;
+//! - `last_message_sequence` must be the sequence of `session_context`'s last message;
 //! - `session_messages_after` must be the rest of `session_context`'s messages wherever it is cut,
 //!   and `session_has_messages` must know exactly their ids;
 //! - `session_context_since` must be `session_context`, whatever part of it was read before.
@@ -111,12 +112,19 @@ fn targeted_session_reads_match_the_whole_session() {
                     "{name} {session_id}"
                 );
                 assert_eq!(
+                    refusal(&store.last_message_sequence(session_id)),
+                    refusal(&record),
+                    "{name} {session_id}"
+                );
+                assert_eq!(
                     refusal(&store.session_evidence_of_kinds(session_id, &["gm_wire_journal"])),
                     refusal(&record),
                     "{name} {session_id}"
                 );
                 continue;
             };
+            let last = whole.messages.last().map_or(0, SessionMessage::sequence);
+            assert_eq!(store.last_message_sequence(session_id).unwrap(), last, "{name} {session_id}");
             let evidence: Vec<&SessionMessage> = whole
                 .messages
                 .iter()

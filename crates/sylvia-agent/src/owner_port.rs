@@ -48,6 +48,13 @@ pub trait OpeningReads: Send + Sync {
         Box::pin(async move { self.session_context(&earlier.session.fields().session_id).await })
     }
 
+    /// The sequence of the session's last saved message, 0 before its first. Messages are only ever
+    /// added, so a later read up to it finds the chat as it is now. `None`, the default, from an
+    /// owner that would have to read the chat to say.
+    fn last_message_sequence<'a>(&'a self, _session_id: &'a str) -> BoxFuture<'a, CodedResult<Option<i64>>> {
+        Box::pin(async { Ok(None) })
+    }
+
     /// The session's evidence messages whose content `kind` is one of `content_kinds`, in order.
     /// By default those of [`Self::session_context`]'s messages; an owner with a read of just
     /// those messages overrides it.

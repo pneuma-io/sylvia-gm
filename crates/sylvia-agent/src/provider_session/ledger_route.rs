@@ -5,6 +5,7 @@
 //! its origin ([`crate::working_context::WorkingContextProvider::projected_origins`]).
 
 use super::context::{ProviderSessionAdapter, SessionProviderInput};
+use super::saved_records::SavedRecords;
 use super::tagged::Tagged;
 use crate::context_ledger::journal::{native_answers, native_inputs, native_record};
 use crate::context_ledger::ledger::{ContextLedger, WireFrame};
@@ -189,7 +190,7 @@ fn enforces_thinking(transport: Option<&str>, model_id: &str) -> bool {
 }
 
 /// The journal and native records among a session's saved messages: evidence only.
-fn journal_records(messages: &[SessionMessage]) -> Vec<Json> {
+pub(super) fn journal_records(messages: &[SessionMessage]) -> Vec<Json> {
     messages
         .iter()
         .filter(|message| message.kind() == SessionMessageKind::Evidence)
@@ -375,14 +376,8 @@ impl ProviderSessionAdapter {
         let context_id = self.gm_request_context_id(input).await?;
         let thinking_enforced =
             enforces_thinking(transport.as_deref(), model.map_or("", |model| model.wire_model_id()));
-        // The owner's saved session, not this request's history view: a Retry's view leaves out
-        // the failed attempt's evidence, its journal records among them.
-        let saved_messages =
-            match self.turn_owner()?.session_evidence(&session_id, &[JOURNAL_KIND, NATIVE_KIND]).await {
-                Ok(messages) => messages,
-                Err(_) => input.history.messages.clone(),
-            };
-        let saved: Arc<Vec<Json>> = Arc::new(journal_records(&saved_messages));
+        let needed = lock(&ledger).ledger.starts_from_saved_records();
+        let saved = Arc::new(SavedRecords::begin(&self.reads, input, needed).await);
         let originals = Arc::new(originals);
         let measured: Arc<Mutex<Option<Measured>>> = Arc::default();
 
@@ -413,7 +408,7 @@ impl ProviderSessionAdapter {
                 (Arc::clone(&ledger), Arc::clone(&saved), Arc::clone(&rejection), context_id.clone());
             Arc::new(
                 move |canonical: &[Tagged], tools: Option<&[Json]>| -> ProviderResult<(WireFrame, u64)> {
-                    let read = || saved.as_ref().clone();
+                    let read = || saved.get();
                     let offered = objects(tools);
                     let mut shared = lock(&ledger);
                     let frame = shared
@@ -526,7 +521,7 @@ impl ProviderSessionAdapter {
         let wire_tools = {
             let (ledger, saved) = (Arc::clone(&ledger), Arc::clone(&saved));
             Arc::new(move |tools: Option<Vec<Json>>| -> Option<Vec<Json>> {
-                let read = || saved.as_ref().clone();
+                let read = || saved.get();
                 let offered = objects(tools.as_deref());
                 lock(&ledger)
                     .ledger

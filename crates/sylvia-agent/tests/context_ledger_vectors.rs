@@ -14,6 +14,7 @@ mod common;
 
 use indexmap::IndexMap;
 use serde_json::{json, Value as Json};
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use sylvia_agent::context_ledger::journal::JournalState;
@@ -213,6 +214,7 @@ fn run(
     method: &str,
     args: &[Json],
     kwargs: &JsonMap,
+    asked: &Cell<usize>,
 ) -> Result<Json, (String, String)> {
     let arg = |index: usize, name: &str| -> Json {
         args.get(index).cloned().or_else(|| kwargs.get(name).cloned()).unwrap_or(Json::Null)
@@ -221,7 +223,10 @@ fn run(
         (error.python_class().to_owned(), error.message().to_owned())
     };
     let records = history(&arg(99, "history_records"));
-    let read = move || records.clone();
+    let read = || {
+        asked.set(asked.get() + 1);
+        records.clone()
+    };
     Ok(match method {
         "plan" => {
             let canonical: Vec<Tagged> = arg(1, "canonical").as_array().unwrap().iter().map(tagged).collect();
@@ -280,6 +285,7 @@ fn traced_ledger_calls_match_python() {
     assert!(cases.len() >= 150, "{} cases", cases.len());
     let mut replayed = 0;
     let mut lost_records = 0;
+    let mut continued = 0;
     for (index, case) in cases.iter().enumerate() {
         let function = text(&case["function"]);
         let method = function.split_once('.').unwrap().1;
@@ -301,7 +307,20 @@ fn traced_ledger_calls_match_python() {
             (constructed(&case["kwargs"], &record_id), Ok(Json::Null))
         } else {
             let mut context = ledger(&args[0], &record_id);
-            let outcome = run(&mut context, method, args, case["kwargs"].as_object().unwrap());
+            let starts = context.starts_from_saved_records();
+            let asked = Cell::new(0);
+            let outcome = run(&mut context, method, args, case["kwargs"].as_object().unwrap(), &asked);
+            // The route reads the saved records when a plan asks for them, or just before one that
+            // surely does. A request that goes on with the journal in memory must not ask.
+            let unchecked = case["kwargs"].get("check_saved_tip") == Some(&json!(false));
+            if let (true, "plan", Ok(frame)) = (unchecked, method, &outcome) {
+                if starts {
+                    assert!(asked.get() > 0, "#{index}: a plan that starts from saved records asks for them");
+                } else if frame["__frame__"]["record"]["reset"].is_null() {
+                    assert_eq!(asked.get(), 0, "#{index}: a request that goes on with its journal asks");
+                    continued += 1;
+                }
+            }
             (context, outcome)
         };
         let found = match outcome {
@@ -326,5 +345,6 @@ fn traced_ledger_calls_match_python() {
         assert_same_json(&found, &expected, format!("#{index} {function}"));
     }
     assert!(replayed >= 450, "{replayed} cases replayed");
+    assert!(continued >= 100, "{continued} requests went on with the journal in memory");
     eprintln!("{lost_records} Claude Code plans after lost records differ (differences row 111)");
 }

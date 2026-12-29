@@ -65,6 +65,13 @@ impl StoreHandle {
         .await
     }
 
+    /// [`AuthorityStore::last_message_sequence`].
+    pub async fn last_message_sequence(&self, session_id: &str) -> StoreResult<i64> {
+        let _operation = self.operation()?;
+        let session_id = session_id.to_owned();
+        self.call(move |store| store.last_message_sequence(&session_id)).await
+    }
+
     /// The store's session without its messages, for the checks that read only the session.
     pub async fn session_record(&self, session_id: &str) -> StoreResult<SessionRecord> {
         let session_id = session_id.to_owned();

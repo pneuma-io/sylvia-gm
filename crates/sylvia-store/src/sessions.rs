@@ -957,6 +957,15 @@ impl AuthorityStore {
         rows.first().map(|row| stored_text(&row[0])).transpose()
     }
 
+    /// The sequence of the session's last saved message, 0 before its first.
+    pub fn last_message_sequence(&self, session_id: &str) -> StoreResult<i64> {
+        self.ensure_session_schema()?;
+        let connection = self.connect()?;
+        let table = message_table(&read_session(&connection, session_id)?);
+        let query = format!("SELECT MAX(sequence) FROM {table} WHERE session_id = ?");
+        Ok(optional_int(&connection, &query, &[&session_id])?.unwrap_or(0))
+    }
+
     /// The session's evidence messages whose content `kind` is one of `content_kinds`, in sequence
     /// order: those of [`AuthorityStore::session_context`]'s messages, read without decoding the
     /// others.
@@ -983,6 +992,8 @@ impl AuthorityStore {
                 ),
                 &[&session_id, &kinds],
             )?;
+            #[cfg(feature = "read-meter")]
+            crate::read_meter::saved_evidence(session_id, content_kinds, rows.len());
             rows.into_iter().map(|values| message_from_row(&Named { columns: &columns, values })).collect()
         })();
         let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });

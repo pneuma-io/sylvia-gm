@@ -1,6 +1,8 @@
 //! A Game Master's reply never loads a campaign's whole history, which grows all through a long
 //! campaign: before its first request, between its requests and after its last one, each step
-//! reads the part it uses. Its chat, which grows as long, it loads once, for its first request.
+//! reads the part it uses. Its chat, which grows as long, it loads once, for its first request. The
+//! records of the requests sent before, which are most of a long chat, it doesn't read again: the
+//! journal they start is kept from one reply to the next.
 //!
 //! The replies run through the production session loop with scripted answers (`run_scenario`, the
 //! owner's `scenario_owner`) on a small made-up Ruleset with one button. `read_meter` names every
@@ -10,6 +12,7 @@
 use serde_json::{json, Value as J};
 use std::path::PathBuf;
 use sylvia_agent::builder::ruleset_tests::run_scenario;
+use sylvia_agent::context_ledger::JOURNAL_KIND;
 use sylvia_app::package_materialization::materialize_package_archive;
 use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
@@ -20,6 +23,9 @@ const MOST: usize = 0;
 
 /// The most whole chats one reply may load: the one its first request is built from.
 const MOST_CHATS: usize = 1;
+
+/// The most times one reply after a chat's first may read the records of the requests before it.
+const MOST_RECORDS: usize = 0;
 
 /// A bell on a ferry, which anyone may ring.
 const SOURCE: &str = "format: 1
@@ -66,8 +72,18 @@ impl Drop for Scratch {
     }
 }
 
-/// Plays the steps: every call that loaded a whole history on the way, and every load of a whole chat.
-async fn whole_loads(name: &str, steps: &[J]) -> (Vec<String>, Vec<String>) {
+/// What some steps loaded on the way.
+struct Loads {
+    /// Every call that loaded a whole history.
+    histories: Vec<String>,
+    /// How many times a whole chat was loaded.
+    chats: usize,
+    /// How many times the records of earlier requests were read.
+    records: usize,
+}
+
+/// Plays the steps.
+async fn loads(name: &str, steps: &[J]) -> Loads {
     let compiled = compile_ruleset_source(SOURCE.as_bytes()).expect("the bell's ruleset compiles");
     let archive = materialize_package_archive(&[compiled.draft]).expect("it archives").archive;
     let folder = std::env::temp_dir().join(format!("sylvia-reply-reads-{name}-{}", std::process::id()));
@@ -81,22 +97,30 @@ async fn whole_loads(name: &str, steps: &[J]) -> (Vec<String>, Vec<String>) {
     read_meter::start();
     let result = run_scenario(&archive, scenario.as_object().unwrap(), &scratch.0, &scenario_owner).await;
     let _ = read_meter::finish();
-    let loads = (read_meter::whole_histories(), read_meter::whole_chats());
+    let records = |read: &&String| read.contains(JOURNAL_KIND);
+    let loads = Loads {
+        histories: read_meter::whole_histories(),
+        chats: read_meter::whole_chats().len(),
+        records: read_meter::evidence_reads().iter().filter(records).count(),
+    };
     let result = J::Object(result);
     assert_eq!(result["status"], "passed", "{name}: {result:#}");
     loads
 }
 
-/// What the reply in the last step loaded, over the steps before it: the whole histories, and how
-/// many whole chats.
-async fn loaded_by_the_last(name: &str, steps: &[J]) -> (Vec<String>, usize) {
-    let (before, chats_before) = whole_loads(name, &steps[..steps.len() - 1]).await;
-    let (mut loads, chats) = whole_loads(name, steps).await;
-    for place in before {
-        let own = loads.iter().position(|load| *load == place);
-        loads.remove(own.unwrap_or_else(|| panic!("{name}: {place} is in only one of the two runs")));
+/// What the reply in the last step loaded, over the steps before it.
+async fn loaded_by_the_last(name: &str, steps: &[J]) -> Loads {
+    let before = loads(name, &steps[..steps.len() - 1]).await;
+    let mut last = loads(name, steps).await;
+    for place in before.histories {
+        let own = last.histories.iter().position(|load| *load == place);
+        last.histories
+            .remove(own.unwrap_or_else(|| panic!("{name}: {place} is in only one of the two runs")));
     }
-    (loads, chats.len() - chats_before.len())
+    assert!(last.records > 0, "{name}: a chat's first request starts from its saved records");
+    last.chats -= before.chats;
+    last.records -= before.records;
+    last
 }
 
 fn says(text: &str) -> J {
@@ -154,19 +178,23 @@ async fn a_reply_never_loads_the_whole_history_and_loads_its_chat_once() {
     ];
     let mut over = Vec::new();
     for (name, steps) in replies {
-        let (loads, chats) = loaded_by_the_last(name, &steps).await;
-        println!("{name}: {} {loads:?}, chats {chats}", loads.len());
+        let Loads { histories, chats, records } = loaded_by_the_last(name, &steps).await;
+        println!("{name}: {} {histories:?}, chats {chats}, records {records}", histories.len());
         // The runner loads the chat itself to press Retry, as the owner's command does.
         if chats > MOST_CHATS + usize::from(name == "retried") {
             over.push(format!("{name} loaded the whole chat {chats} times"));
         }
-        if loads.len() > MOST {
-            over.push(format!("{name} loaded {} whole histories: {}", loads.len(), loads.join(", ")));
+        if histories.len() > MOST {
+            over.push(format!("{name} loaded {} whole histories: {}", histories.len(), histories.join(", ")));
+        }
+        if records > MOST_RECORDS {
+            over.push(format!("{name} read the records of earlier requests {records} times"));
         }
     }
     assert!(
         over.is_empty(),
-        "a reply may load {MOST} whole histories and {MOST_CHATS} whole chat:\n{}",
+        "a reply may load {MOST} whole histories and {MOST_CHATS} whole chat, and read earlier requests' \
+         records {MOST_RECORDS} times:\n{}",
         over.join("\n")
     );
 }

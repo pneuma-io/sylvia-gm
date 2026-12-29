@@ -136,6 +136,10 @@ impl OpeningReads for OwnerReads {
         Box::pin(async move { self.store.session_context_since(earlier).await.map_err(coded) })
     }
 
+    fn last_message_sequence<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<Option<i64>>> {
+        Box::pin(async move { self.store.last_message_sequence(session_id).await.map(Some).map_err(coded) })
+    }
+
     fn session_evidence<'a>(
         &'a self,
         session_id: &'a str,

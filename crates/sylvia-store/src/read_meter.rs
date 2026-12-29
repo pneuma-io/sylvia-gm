@@ -28,9 +28,12 @@ static WHOLE: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// The loads of every message of a chat, each by how many it read.
 static CHATS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+/// The reads of a chat's saved evidence of some kinds, each by how many messages it gave.
+static EVIDENCE: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
 /// Count from zero every connection opened from here on, until [`finish`].
 pub fn start() {
-    for loads in [&READS, &WHOLE, &CHATS] {
+    for loads in [&READS, &WHOLE, &CHATS, &EVIDENCE] {
         loads.lock().unwrap_or_else(PoisonError::into_inner).clear();
     }
     *COUNTERS.lock().unwrap_or_else(PoisonError::into_inner) = Some(Counters::new());
@@ -62,6 +65,19 @@ pub fn whole_chats() -> Vec<String> {
 pub(crate) fn whole_chat(session_id: &str, messages: usize) {
     if COUNTERS.lock().unwrap_or_else(PoisonError::into_inner).is_some() {
         CHATS.lock().unwrap_or_else(PoisonError::into_inner).push(format!("{session_id} ({messages})"));
+    }
+}
+
+/// Between [`start`] and [`finish`], each read of a chat's evidence by kind (`AuthorityStore::session_evidence_of_kinds`),
+/// as `<session> <kinds> (<messages>)`, in order.
+pub fn evidence_reads() -> Vec<String> {
+    EVIDENCE.lock().unwrap_or_else(PoisonError::into_inner).clone()
+}
+
+pub(crate) fn saved_evidence(session_id: &str, kinds: &[&str], messages: usize) {
+    if COUNTERS.lock().unwrap_or_else(PoisonError::into_inner).is_some() {
+        let read = format!("{session_id} {} ({messages})", kinds.join(" "));
+        EVIDENCE.lock().unwrap_or_else(PoisonError::into_inner).push(read);
     }
 }
 

@@ -1387,6 +1387,10 @@ impl OpeningReads for Recorded {
             })
         })
     }
+    /// The chat to its end, so a turn reads the ledger's saved records only when it uses them.
+    fn last_message_sequence<'a>(&'a self, _session_id: &'a str) -> BoxFuture<'a, CodedResult<Option<i64>>> {
+        ready(Some(i64::MAX))
+    }
     fn model_context_owner<'a>(
         &'a self,
         campaign_id: &'a str,

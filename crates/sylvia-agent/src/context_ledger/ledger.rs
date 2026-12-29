@@ -291,6 +291,13 @@ impl ContextLedger {
         self.tool_list.clone().unwrap_or_default()
     }
 
+    /// Whether the next plan starts from the session's saved records whatever it is given: this
+    /// ledger holds no journal yet, or hasn't read which tools were sent. A plan may still ask for
+    /// them later, for another context or a fresh journal.
+    pub fn starts_from_saved_records(&self) -> bool {
+        self.state.is_none() || self.tool_list.is_none()
+    }
+
     /// The tool list a request offering `offered` sends: the declared list, or every tool sent so
     /// far followed by any offered tool not yet sent.
     pub fn sent_tools(
