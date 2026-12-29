@@ -1,5 +1,5 @@
 # The test of the attacks SRD Lite's Beasts have in a form, and the recommended forms in the test of the recommended lists.
-ruleset-names crates/sylvia-app +9
+ruleset-names crates/sylvia-app +10
 # A Druid's levels 2 to 4 played in SRD Lite: the forms on the level card, a level gained as a Wolf, and the way back.
 # The plays of the form itself are lines of JSON and add none.
 ruleset-names crates/sylvia-owner +34
