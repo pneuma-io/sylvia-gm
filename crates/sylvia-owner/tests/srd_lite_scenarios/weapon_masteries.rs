@@ -446,8 +446,8 @@ fn a_second_attack_says_nothing_of_a_wolf_the_player_cannot_see() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Bram knocks down a wolf that isn't on the player's map. The card says it falls, and not its name
-/// or its saving throw.
+/// Bram knocks down a wolf that isn't on the player's map. The card says it falls, and not its name,
+/// its Armor Class or its saving throw.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_mastery_says_nothing_of_a_wolf_the_player_cannot_see() {
@@ -464,7 +464,7 @@ fn a_mastery_says_nothing_of_a_wolf_the_player_cannot_see() {
         "steps": [step("I swing at the noise.", turn, json!([
             committed(2),
             {"subject": "tool_results",
-             "path": [2, "result", "result", "result_card", "summary", 7],
+             "path": [2, "result", "result", "result_card", "summary", 6],
              "equals": row("Weapon Mastery", json!("An unseen creature falls Prone (Topple)"), false)},
             wolf_hp(35),
             holds("wolf-1", "conditions", json!(["prone"]))

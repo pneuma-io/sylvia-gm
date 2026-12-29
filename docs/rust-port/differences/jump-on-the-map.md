@@ -13,3 +13,6 @@ anything is spent. A high jump is still the Game Master's to call.
 
 A walk or jump that would end in another creature's space is now refused with "A move can't end there. Choose
 another spot." The old words told the player of a creature they may not have seen, and named a tool's input.
+
+When an Opportunity Attack interrupts a jump, the rest of it has the jump's own Landing row with the result of
+the check. A jump that ends there says so: "Stops here, and the jump comes down".

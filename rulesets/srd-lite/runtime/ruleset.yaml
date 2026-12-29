@@ -81278,11 +81278,23 @@ tools:
     - require:
         condition: use_martial_arts_die == false or _martial_arts_available == true
         error: The Martial Arts die requires eligible Monk weapons and equipment.
+    - set:
+        field: _reaction_ability
+        value: attack_ability
+    - condition: attack_ability == null
+      on_true:
+      - set:
+          field: _reaction_ability
+          value: '''strength'''
+      - set:
+          field: _reaction_ability
+          value: '''dexterity'''
+        condition: '''finesse'' in _reaction_weapon.properties and actor.data.abilities.dexterity > actor.data.abilities.strength'
     - require:
         condition: _reaction_weapon.kind == 'melee'
         error: Opportunity Attacks require a melee weapon or Unarmed Strike.
     - require:
-        condition: attack_ability == 'strength' or 'finesse' in _reaction_weapon.properties or _martial_arts_available
+        condition: _reaction_ability == 'strength' or 'finesse' in _reaction_weapon.properties or _martial_arts_available
           == true
         error: The selected ability is not permitted for this melee weapon.
     - require:
@@ -81310,7 +81322,7 @@ tools:
         error: The target is beyond the selected melee weapon reach.
     - set:
         field: _reaction_damage_modifier
-        value: (actor.data.abilities[attack_ability] - 10) // 2
+        value: (actor.data.abilities[_reaction_ability] - 10) // 2
     - set:
         field: _reaction_attack_modifier
         value: _reaction_damage_modifier
@@ -81401,7 +81413,7 @@ tools:
     - param_actor_626cffaede114fb6
     - param_actor_state_d3c054b169a46c77
     - param_weapon_89b37172fdc4f2e0
-    - param_attack_ability_330c0afbf2c03c87
+    - param_reaction_ability
     - param_wielding_two_handed_f53d4dfc9bb53322
     - param_mounted_e0805b7f3bfbffd0
     - param_attack_distance_a9b18bc4db9a5e35
@@ -81570,10 +81582,12 @@ tools:
           _reaction_reach: _reaction_reach
           _reaction_selected_weapon: _equipped_weapon
           _reaction_copy_serial: _equipped_copy_serial
+          _reaction_ability: _reaction_ability
         condition: weapon != 'unarmed_strike'
       - set:
           field: _reaction_ability
-          value: attack_ability
+          value: if(attack_ability == null, 'strength', attack_ability)
+        condition: weapon == 'unarmed_strike'
       - condition: weapon == 'unarmed_strike'
         on_true:
         - require:
@@ -81734,7 +81748,7 @@ tools:
     - param_damage_modifier_17e437c8721e194f
     - param_damage_type_697172271986b589
     - param_weapon_89b37172fdc4f2e0
-    - param_attack_ability_330c0afbf2c03c87
+    - param_reaction_ability
     - param_wielding_two_handed_f53d4dfc9bb53322
     - param_mounted_e0805b7f3bfbffd0
     - param_use_martial_arts_die_f2a44e4492283adb
@@ -81781,6 +81795,13 @@ tools:
     - condition: actor_state.form_statistics_replaced != true and actor_state.form_cloud != true
       error: Use the actual transformed form's source-defined attacks and anatomy.
     effects:
+    - call: read_srd_attack_sight
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _target_unseen: _target_unseen
+        _target_is_players: _target_is_players
     - condition: lasting_state.pending_srd_movement != null and (lasting_state.pending_srd_movement.stage
         == 'selection' or lasting_state.pending_srd_movement.stage == 'attack') and lasting_state.pending_srd_movement.selected_reactor
         == _actor_state_id
@@ -82492,6 +82513,47 @@ tools:
         text: '{_parts_left_out}'
         style: system
       condition: _parts_left_out != null
+    - call: show_srd_attack_card
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        target_unseen: '{_target_unseen}'
+        target_is_players: '{_target_is_players}'
+        outcome: '{_attack_outcome}'
+        damage: '{_damage_applied}'
+        armor_class: '{_effective_target_armor_class}'
+        hp_lost: '{_damage_hp_lost}'
+        absorbed: '{_damage_absorbed}'
+        hit_texts: '{_creature_hit_texts}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _attack_card: _attack_card
+        _card_attacker: _card_attacker
+        _card_target: _card_target
+        _effective_target_armor_class: _shown_armor_class
+        _damage_hp_lost: _shown_hp_lost
+        _damage_absorbed: _shown_absorbed
+    - condition: _attack_card == 'unseen_target'
+      on_true:
+      - set:
+          field: _stunning_save_roll
+          value: null
+      - set:
+          field: _stunning_save_total
+          value: null
+    - condition: _attack_card == 'unseen_attacker'
+      on_true:
+      - publish:
+          fields:
+            _attack_outcome: _attack_outcome
+            _damage_applied: _damage_applied
+            _card_attacker: _card_attacker
+            _card_target: _card_target
+            _halted_movement_note: _halted_movement_note
+    - condition: _attack_card == 'none'
+      on_true:
+      - publish:
+          fields: {}
     narrative:
       on_success: The Opportunity Attack resolves before the target leaves reach.
       on_failure: The Opportunity Attack is rejected.
@@ -82510,6 +82572,7 @@ tools:
             path: context._attack_card_modifier
           total:
             path: context._attack_adjusted_total
+          optional: true
         summary:
         - label: Outcome
           value:
@@ -82521,11 +82584,11 @@ tools:
           emphasis: true
         - label: Actor
           value:
-            path: context.actor_state.name
+            path: context._card_attacker
           optional: true
         - label: Target
           value:
-            path: context.target_state.name
+            path: context._card_target
           optional: true
         - label: Target AC
           value:
@@ -82577,6 +82640,7 @@ tools:
         - label: D20 results
           value:
             path: context._attack_roll.results
+          optional: true
         - label: Luck
           value:
             path: context._luck_note
@@ -82588,6 +82652,7 @@ tools:
         - label: Roll mode
           value:
             path: context._attack_roll_mode
+          optional: true
         - label: Stat block modifier
           value:
             path: context._base_attack_modifier
@@ -82596,6 +82661,7 @@ tools:
         - label: Exhaustion
           value:
             path: context._attack_exhaustion_modifier
+          optional: true
           omit_zero: true
         - label: Ongoing effects
           value:
@@ -82634,6 +82700,7 @@ tools:
         - label: Damage modifier
           value:
             path: context._damage_modifier
+          optional: true
           omit_zero: true
         - label: Great Weapon Fighting
           value:
@@ -82643,17 +82710,21 @@ tools:
         - label: Damage before defenses
           value:
             path: context._damage_incoming
+          optional: true
           omit_zero: true
         - label: Damage type
           value:
             path: context._weapon_damage_type
+          optional: true
         - label: Temporary HP absorbed
           value:
             path: context._damage_absorbed
+          optional: true
           omit_zero: true
         - label: HP lost
           value:
             path: context._damage_hp_lost
+          optional: true
           omit_zero: true
         - label: Stunning Strike
           value:
@@ -84088,6 +84159,13 @@ tools:
       holder: actor_state
       when: actor_state.spell_slow == true and actor_state.control_confusion_active != true
     effects:
+    - call: read_srd_attack_sight
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _target_unseen: _target_unseen
+        _target_is_players: _target_is_players
     - condition: request_after_hit_smite == true
       on_true:
       - require:
@@ -84210,6 +84288,45 @@ tools:
           lasting_state: '{_lasting_state_id}'
           known_spell_effect: '{known_spell_effect}'
         export_context: '*'
+    - call: show_srd_attack_card
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        target_unseen: '{_target_unseen}'
+        target_is_players: '{_target_is_players}'
+        outcome: '{_unarmed_result}'
+        damage: '{_unarmed_damage}'
+        armor_class: '{_unarmed_target_armor_class}'
+        hp_lost: '{_unarmed_hp_lost}'
+        absorbed: '{_unarmed_absorbed}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _attack_card: _attack_card
+        _card_attacker: _card_attacker
+        _card_target: _card_target
+        _unarmed_target_armor_class: _shown_armor_class
+        _unarmed_hp_lost: _shown_hp_lost
+        _unarmed_absorbed: _shown_absorbed
+    - condition: _attack_card == 'unseen_target'
+      on_true:
+      - set:
+          field: _stunning_save_roll
+          value: null
+      - set:
+          field: _stunning_save_total
+          value: null
+    - condition: _attack_card == 'unseen_target' and _unarmed_roll_kind == 'Saving throw'
+      on_true:
+      - publish:
+          fields:
+            actor:
+              data:
+                name: actor.data.name
+            _card_target: _card_target
+            _unarmed_roll_kind: _unarmed_roll_kind
+            _unarmed_roller: _card_target
+            _unarmed_result: _unarmed_result
+            _unarmed_public_dc: _unarmed_public_dc
     narrative:
       template: '{actor.name} uses an Unarmed Strike to attempt {effect}: {_unarmed_success}.'
       result_fields:
@@ -84258,7 +84375,7 @@ tools:
             path: context.actor.data.name
         - label: Target
           value:
-            path: context.target_state.name
+            path: context._card_target
           optional: true
         - label: Target AC
           value:
@@ -84285,21 +84402,26 @@ tools:
         - label: Roll mode
           value:
             path: context._unarmed_roll_mode
+          optional: true
         - label: Base modifier
           value:
             path: context._ability_modifier
+          optional: true
           omit_zero: true
         - label: Proficiency
           value:
             path: context._proficiency_modifier
+          optional: true
           omit_zero: true
         - label: Exhaustion penalty
           value:
             path: context._exhaustion_penalty
+          optional: true
           omit_zero: true
         - label: Ongoing effects
           value:
             path: context._lasting_d20_modifier
+          optional: true
           omit_zero: true
         - label: Bless dice
           value:
@@ -84438,6 +84560,13 @@ tools:
         combat.disengaged_actor != _target_state_id
       error: The creature cannot make this Opportunity Attack.
     effects:
+    - call: read_srd_attack_sight
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _target_unseen: _target_unseen
+        _target_is_players: _target_is_players
     - condition: lasting_state.pending_srd_movement != null and (lasting_state.pending_srd_movement.stage
         == 'selection' or lasting_state.pending_srd_movement.stage == 'attack') and lasting_state.pending_srd_movement.selected_reactor
         == _actor_state_id
@@ -84556,6 +84685,46 @@ tools:
           lasting_state: '{_lasting_state_id}'
         export_context:
           _halted_movement_note: _halted_movement_note
+    - call: show_srd_attack_card
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        target_unseen: '{_target_unseen}'
+        target_is_players: '{_target_is_players}'
+        outcome: '{_unarmed_result}'
+        damage: '{_unarmed_damage}'
+        armor_class: '{_unarmed_target_armor_class}'
+        hp_lost: '{_unarmed_hp_lost}'
+        absorbed: '{_unarmed_absorbed}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _attack_card: _attack_card
+        _card_attacker: _card_attacker
+        _card_target: _card_target
+        _unarmed_target_armor_class: _shown_armor_class
+        _unarmed_hp_lost: _shown_hp_lost
+        _unarmed_absorbed: _shown_absorbed
+    - condition: _attack_card == 'unseen_target'
+      on_true:
+      - set:
+          field: _stunning_save_roll
+          value: null
+      - set:
+          field: _stunning_save_total
+          value: null
+    - condition: _attack_card == 'unseen_target' and _unarmed_roll_kind == 'Saving throw'
+      on_true:
+      - publish:
+          fields:
+            actor:
+              data:
+                name: actor.data.name
+            _card_target: _card_target
+            _unarmed_roll_kind: _unarmed_roll_kind
+            _unarmed_roller: _card_target
+            _unarmed_result: _unarmed_result
+            _unarmed_public_dc: _unarmed_public_dc
+            _halted_movement_note: _halted_movement_note
     narrative:
       template: '{actor.name} uses an Unarmed Strike to attempt {effect}: {_unarmed_success}.'
       result_fields:
@@ -84601,7 +84770,7 @@ tools:
           optional: true
         - label: Target
           value:
-            path: context.target_state.name
+            path: context._card_target
           optional: true
         - label: Target AC
           value:
@@ -84628,21 +84797,26 @@ tools:
         - label: Roll mode
           value:
             path: context._unarmed_roll_mode
+          optional: true
         - label: Base modifier
           value:
             path: context._ability_modifier
+          optional: true
           omit_zero: true
         - label: Proficiency
           value:
             path: context._proficiency_modifier
+          optional: true
           omit_zero: true
         - label: Exhaustion penalty
           value:
             path: context._exhaustion_penalty
+          optional: true
           omit_zero: true
         - label: Ongoing effects
           value:
             path: context._lasting_d20_modifier
+          optional: true
           omit_zero: true
         - label: Bless dice
           value:
@@ -88761,6 +88935,166 @@ tools:
       visible_to_player: false
     parameters:
     - param_actor_state_d3c054b169a46c77
+  read_srd_attack_sight:
+    description: 'Read before an attack: whether the player can see its target, and whether the target is on the
+      player''s side. A creature the attack destroys is no longer on the map afterwards. Exports _target_unseen and
+      _target_is_players, for show_srd_attack_card.'
+    effects:
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _target_unseen: _player_cannot_see
+        _target_is_players: _player_side
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_target_state_cb03a83d0b3e524f
+    - param_lasting_state_7bff8d20c3cf7d0f
+  show_srd_attack_card:
+    description: 'How much of an attack its card may show, by what the player can see. Exports _attack_card: whole;
+      unseen_target, the target has no name, Armor Class or Hit Points; unseen_attacker, only the outcome and the
+      damage; or none. Also exports _card_attacker and _card_target, their names on the card, and _shown_armor_class,
+      _shown_hp_lost and _shown_absorbed, null when the target is unseen. The Game Master is told what is left
+      out. Attacking ends hiding, so the attacker is read here.'
+    effects:
+    - call: read_srd_player_sight
+      params:
+        actor_state: '{_actor_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _attacker_unseen: _player_cannot_see
+        _attacker_is_players: _player_side
+    - set:
+        field: _attack_card
+        value: '''whole'''
+    - set:
+        field: _attack_card
+        value: if(_attacker_is_players == true, 'unseen_target', 'none')
+      condition: target_unseen == true
+    - set:
+        field: _attack_card
+        value: if(target_is_players == true, 'unseen_attacker', 'none')
+      condition: _attacker_unseen == true
+    - set:
+        field: _card_attacker
+        value: if(_attacker_unseen == true, 'An unseen attacker', actor_state.name)
+    - set:
+        field: _card_target
+        value: if(target_unseen == true, 'An unseen target', target_state.name)
+    - set:
+        field: _shown_armor_class
+        value: if(target_unseen == true, null, armor_class)
+    - set:
+        field: _shown_hp_lost
+        value: if(target_unseen == true, null, hp_lost)
+    - set:
+        field: _shown_absorbed
+        value: if(target_unseen == true, null, absorbed)
+    - set:
+        field: _private_numbers
+        value: ''''''
+    - set:
+        field: _private_numbers
+        value: '''This attack is against Armor Class '' + text(armor_class) + ''. '''
+      condition: armor_class != null
+    - set:
+        field: _private_lost
+        value: ''''''
+    - set:
+        field: _private_lost
+        value: ''' It lost '' + text(hp_lost) + '' Hit Points.'''
+      condition: hp_lost != null
+    - narrate:
+        text: '{_private_numbers}The player cannot see the target, so the card says "An unseen target" and leaves out
+          its name, Armor Class and Hit Points.{_private_lost} Do not tell the player any of this.'
+        style: system
+        priority: high
+      condition: _attack_card == 'unseen_target'
+    - narrate:
+        text: '{_private_numbers}The player cannot see the attacker, so the card says "An unseen attacker", the outcome
+          and the damage, and nothing more. Do not tell the player what it is.'
+        style: system
+        priority: high
+      condition: _attack_card == 'unseen_attacker'
+    - set:
+        field: _private_outcome
+        value: if(outcome == 'critical_hit', 'critical hit', outcome)
+    - narrate:
+        text: '{_private_numbers}The outcome is {_private_outcome}, with {damage} damage. The player cannot see all of this attack,
+          so there is no card. Tell the player only what their character could notice.'
+        style: system
+        priority: high
+      condition: _attack_card == 'none'
+    - for_each:
+        collection: hit_texts
+        as: _private_hit_text
+        do:
+        - narrate:
+            text: 'The hit also does this: {_private_hit_text}'
+            style: system
+            priority: high
+      condition: hit_texts != null and (_attack_card == 'unseen_attacker' or _attack_card == 'none')
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - param_target_state_cb03a83d0b3e524f
+    - name: target_unseen
+      type: boolean
+      required: false
+    - name: target_is_players
+      type: boolean
+      required: false
+    - name: outcome
+      required: false
+    - name: damage
+      type: integer
+      required: false
+    - name: armor_class
+      type: integer
+      required: false
+    - name: hp_lost
+      type: integer
+      required: false
+    - name: absorbed
+      type: integer
+      required: false
+    - name: hit_texts
+      type: array
+      items:
+        type: string
+      required: false
+    - param_lasting_state_7bff8d20c3cf7d0f
+  leave_out_srd_target_rows:
+    description: Exports _shown_rows, the card rows without the ones labelled in left_out.
+    effects:
+    - set:
+        field: _shown_rows
+        value: []
+    - for_each:
+        collection: rows
+        as: _shown_row
+        do:
+        - list_push:
+            list: _shown_rows
+            value: _shown_row
+          condition: _shown_row.label not in left_out
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - name: rows
+      type: array
+      items:
+        type: object
+    - name: left_out
+      type: array
+      items:
+        type: string
   read_srd_card_name:
     description: 'What an attack''s card calls a creature. Exports _card_name, its name, or ''an unseen creature''
       when the player can''t see it; _card_name_first, the same at the start of a line; and _card_unseen, when the
@@ -89657,6 +89991,13 @@ tools:
       holder: actor_state
       when: actor_state.spell_slow == true and attack_sequence == 'light_bonus'
     effects:
+    - call: read_srd_attack_sight
+      params:
+        target_state: '{_target_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _target_unseen: _target_unseen
+        _target_is_players: _target_is_players
     - set:
         field: _equipped_copy_serial
         value: null
@@ -89799,6 +90140,33 @@ tools:
         lasting_state: '{_lasting_state_id}'
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
+    - call: show_srd_attack_card
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_id}'
+        target_unseen: '{_target_unseen}'
+        target_is_players: '{_target_is_players}'
+        outcome: '{_attack_outcome}'
+        damage: '{_damage_applied}'
+        armor_class: '{_effective_target_armor_class}'
+        hp_lost: '{_damage_hp_lost}'
+        absorbed: '{_damage_absorbed}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _attack_card: _attack_card
+        _card_attacker: _card_attacker
+        _card_target: _card_target
+        _effective_target_armor_class: _shown_armor_class
+        _damage_hp_lost: _shown_hp_lost
+        _damage_absorbed: _shown_absorbed
+    - condition: _attack_card == 'unseen_target'
+      on_true:
+      - set:
+          field: _stunning_save_roll
+          value: null
+      - set:
+          field: _stunning_save_total
+          value: null
     narrative:
       on_success: The attack action is spent and the attack roll is resolved.
       on_failure: The attack is rejected.
@@ -89851,7 +90219,7 @@ tools:
           optional: true
         - label: Target
           value:
-            path: context.target.name
+            path: context._card_target
           optional: true
         - label: Target AC
           value:
@@ -90051,10 +90419,12 @@ tools:
         - label: Temporary HP absorbed
           value:
             path: context._damage_absorbed
+          optional: true
           omit_zero: true
         - label: HP lost
           value:
             path: context._damage_hp_lost
+          optional: true
           omit_zero: true
         - label: Stunning Strike
           value:
@@ -90156,6 +90526,13 @@ tools:
       holder: actor_state
       when: actor_state.spell_slow == true and attack_sequence == 'light_bonus'
     effects:
+    - call: read_srd_attack_sight
+      params:
+        target_state: '{_target_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _target_unseen: _target_unseen
+        _target_is_players: _target_is_players
     - set:
         field: _equipped_copy_serial
         value: null
@@ -91394,6 +91771,33 @@ tools:
         lasting_state: '{_lasting_state_id}'
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
+    - call: show_srd_attack_card
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_id}'
+        target_unseen: '{_target_unseen}'
+        target_is_players: '{_target_is_players}'
+        outcome: '{_attack_outcome}'
+        damage: '{_damage_applied}'
+        armor_class: '{_effective_target_armor_class}'
+        hp_lost: '{_damage_hp_lost}'
+        absorbed: '{_damage_absorbed}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _attack_card: _attack_card
+        _card_attacker: _card_attacker
+        _card_target: _card_target
+        _effective_target_armor_class: _shown_armor_class
+        _damage_hp_lost: _shown_hp_lost
+        _damage_absorbed: _shown_absorbed
+    - condition: _attack_card == 'unseen_target'
+      on_true:
+      - set:
+          field: _stunning_save_roll
+          value: null
+      - set:
+          field: _stunning_save_total
+          value: null
     narrative:
       on_success: The attack action is spent and the attack roll is resolved.
       on_failure: The attack is rejected.
@@ -91433,7 +91837,7 @@ tools:
           optional: true
         - label: Target
           value:
-            path: context.target.name
+            path: context._card_target
           optional: true
         - label: Target AC
           value:
@@ -91625,10 +92029,12 @@ tools:
         - label: Temporary HP absorbed
           value:
             path: context._damage_absorbed
+          optional: true
           omit_zero: true
         - label: HP lost
           value:
             path: context._damage_hp_lost
+          optional: true
           omit_zero: true
         - label: Stunning Strike
           value:
@@ -95680,6 +96086,13 @@ tools:
       when: actor.spell_slow == true and actor.control_confusion_active != true and (use_haste_action
         == true or actor.routine_attacks == null or actor.routine_attacks == 0)
     effects:
+    - call: read_srd_attack_sight
+      params:
+        target_state: '{_target_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _target_unseen: _target_unseen
+        _target_is_players: _target_is_players
     - call: read_srd_creature_attack_numbers
       params:
         actor_state: '{_actor_id}'
@@ -97573,6 +97986,49 @@ tools:
         text: '{_printed_attack_note}'
         style: system
       condition: _printed_attack_note != null
+    - set:
+        field: _card_attack_name
+        value: attack_name
+    - call: show_srd_attack_card
+      params:
+        actor_state: '{_actor_id}'
+        target_state: '{_target_id}'
+        target_unseen: '{_target_unseen}'
+        target_is_players: '{_target_is_players}'
+        outcome: '{_attack_outcome}'
+        damage: '{_damage_applied}'
+        armor_class: '{_effective_target_armor_class}'
+        hp_lost: '{_damage_hp_lost}'
+        absorbed: '{_damage_absorbed}'
+        hit_texts: '{_creature_hit_texts}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _attack_card: _attack_card
+        _card_attacker: _card_attacker
+        _card_target: _card_target
+        _effective_target_armor_class: _shown_armor_class
+        _damage_hp_lost: _shown_hp_lost
+        _damage_absorbed: _shown_absorbed
+    - condition: _attack_card == 'unseen_target'
+      on_true:
+      - set:
+          field: _stunning_save_roll
+          value: null
+      - set:
+          field: _stunning_save_total
+          value: null
+    - condition: _attack_card == 'unseen_attacker'
+      on_true:
+      - publish:
+          fields:
+            _attack_outcome: _attack_outcome
+            _damage_applied: _damage_applied
+            _card_attacker: _card_attacker
+            _card_target: _card_target
+    - condition: _attack_card == 'none'
+      on_true:
+      - publish:
+          fields: {}
     narrative:
       on_success: The current creature spends its action and its adjudicated attack is resolved.
       on_failure: The adjudicated creature attack is rejected.
@@ -97592,6 +98048,7 @@ tools:
             path: context._attack_card_modifier
           total:
             path: context._attack_adjusted_total
+          optional: true
         summary:
         - label: Outcome
           value:
@@ -97603,15 +98060,11 @@ tools:
           emphasis: true
         - label: Actor
           value:
-            path: context.actor.data.name
-          optional: true
-        - label: Actor
-          value:
-            path: context.actor.name
+            path: context._card_attacker
           optional: true
         - label: Target
           value:
-            path: context.target.name
+            path: context._card_target
           optional: true
         - label: Weapon
           value:
@@ -97658,7 +98111,7 @@ tools:
           optional: true
         - label: Weapon
           value:
-            path: parameters.attack_name
+            path: context._card_attack_name
           optional: true
         - label: Damage
           value:
@@ -97696,9 +98149,11 @@ tools:
         - label: D20 results
           value:
             path: context._attack_roll.results
+          optional: true
         - label: Roll mode
           value:
             path: context._attack_roll_mode
+          optional: true
         - label: Ability modifier
           value:
             path: context._ability_modifier
@@ -97732,6 +98187,7 @@ tools:
         - label: Exhaustion
           value:
             path: context._attack_exhaustion_modifier
+          optional: true
           omit_zero: true
         - label: Ongoing effects
           value:
@@ -97770,21 +98226,26 @@ tools:
         - label: Damage modifier
           value:
             path: context._damage_modifier
+          optional: true
           omit_zero: true
         - label: Damage before defenses
           value:
             path: context._damage_incoming
+          optional: true
           omit_zero: true
         - label: Damage type
           value:
             path: context._weapon_damage_type
+          optional: true
         - label: Temporary HP absorbed
           value:
             path: context._damage_absorbed
+          optional: true
           omit_zero: true
         - label: HP lost
           value:
             path: context._damage_hp_lost
+          optional: true
           omit_zero: true
         - label: Stunning Strike
           value:
@@ -129266,6 +129727,13 @@ tools:
       holder: actor_state
       when: actor_state.spell_slow == true and sequence != 'flurry_followup'
     effects:
+    - call: read_srd_attack_sight
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _target_unseen: _target_unseen
+        _target_is_players: _target_is_players
     - call: read_srd_held_weapons
       params:
         actor_state: '{_actor_state_id}'
@@ -129448,6 +129916,53 @@ tools:
         lasting_state: '{_lasting_state_id}'
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
+    - call: show_srd_attack_card
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        target_unseen: '{_target_unseen}'
+        target_is_players: '{_target_is_players}'
+        outcome: '{_unarmed_result}'
+        damage: '{_unarmed_damage}'
+        armor_class: '{_unarmed_target_armor_class}'
+        hp_lost: '{_unarmed_hp_lost}'
+        absorbed: '{_unarmed_absorbed}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _attack_card: _attack_card
+        _card_attacker: _card_attacker
+        _card_target: _card_target
+        _unarmed_target_armor_class: _shown_armor_class
+        _unarmed_hp_lost: _shown_hp_lost
+        _unarmed_absorbed: _shown_absorbed
+    - condition: _attack_card == 'unseen_target'
+      on_true:
+      - set:
+          field: _stunning_save_roll
+          value: null
+      - set:
+          field: _stunning_save_total
+          value: null
+      - set:
+          field: _open_hand_save_roll
+          value: null
+      - set:
+          field: _open_hand_save_total
+          value: null
+    - condition: _attack_card == 'unseen_target' and _unarmed_roll_kind == 'Saving throw'
+      on_true:
+      - publish:
+          fields:
+            actor:
+              data:
+                name: actor.data.name
+            _card_target: _card_target
+            _unarmed_roll_kind: _unarmed_roll_kind
+            _unarmed_roller: _card_target
+            _unarmed_result: _unarmed_result
+            _unarmed_public_dc: _unarmed_public_dc
+            _focus_spent: _focus_spent
+            _flurry_remaining: _flurry_remaining
     narrative:
       template: '{actor.name} uses an Unarmed Strike to attempt {effect}: {_unarmed_success}.'
       result_fields:
@@ -129488,7 +130003,7 @@ tools:
             path: context.actor.data.name
         - label: Target
           value:
-            path: context.target_state.name
+            path: context._card_target
           optional: true
         - label: Target AC
           value:
@@ -129515,21 +130030,26 @@ tools:
         - label: Roll mode
           value:
             path: context._unarmed_roll_mode
+          optional: true
         - label: Base modifier
           value:
             path: context._ability_modifier
+          optional: true
           omit_zero: true
         - label: Proficiency
           value:
             path: context._proficiency_modifier
+          optional: true
           omit_zero: true
         - label: Exhaustion penalty
           value:
             path: context._exhaustion_penalty
+          optional: true
           omit_zero: true
         - label: Ongoing effects
           value:
             path: context._lasting_d20_modifier
+          optional: true
           omit_zero: true
         - label: Bless dice
           value:
@@ -141038,6 +141558,20 @@ tools:
         condition: _pending_action.stage != 'awaiting_sanctuary_choice' and _pending_action.stage != 'sanctuary_retarget_validation'
         error: Resolve the saved Sanctuary choice before completing the attack.
     - set:
+        field: _attack_card
+        value: '''whole'''
+    - set:
+        field: _attack_card_read
+        value: _pending_action.owner_kind == 'character_attack' or _pending_action.owner_kind == 'creature_attack' or
+          (_pending_action.owner_kind == 'unarmed_strike' and _pending_action.stage == 'attack_hit_riders')
+    - call: read_srd_attack_sight
+      params:
+        target_state: '{_pending_action.target_state_id}'
+      export_context:
+        _target_unseen: _target_unseen
+        _target_is_players: _target_is_players
+      condition: _attack_card_read == true
+    - set:
         field: _pending_card_title
         value: '''Attack'''
     - set:
@@ -143268,13 +143802,82 @@ tools:
         _tsunami_exit_action_id: _pending_action_id
       condition: lasting_state.has_tsunami_pending_exits == true and (lasting_state.pending_srd_action_stack
         == null or len(lasting_state.pending_srd_action_stack) == 0)
-    - call: read_srd_shown_armor_class
-      params:
-        subject_state: '{_pending_action.target_state_id}'
-        armor_class: '{_effective_target_armor_class}'
-      export_context:
-        _effective_target_armor_class: _shown_armor_class
-      condition: _effective_target_armor_class != null
+    - condition: _attack_card_read == true
+      on_true:
+      - set:
+          field: _unseen_outcome
+          value: if(_unarmed_result == null, _pending_attack_outcome, _unarmed_result)
+      - set:
+          field: _unseen_damage
+          value: if(_unarmed_result == null, _damage_applied, _unarmed_damage)
+      - call: show_srd_attack_card
+        params:
+          actor_state: '{_pending_action.actor_state_id}'
+          target_state: '{_pending_action.target_state_id}'
+          target_unseen: '{_target_unseen}'
+          target_is_players: '{_target_is_players}'
+          outcome: '{_unseen_outcome}'
+          damage: '{_unseen_damage}'
+          armor_class: '{_effective_target_armor_class}'
+          hp_lost: '{_damage_hp_lost}'
+          hit_texts: '{_creature_hit_texts}'
+        export_context:
+          _attack_card: _attack_card
+          _card_attacker: _card_attacker
+          _effective_target_armor_class: _shown_armor_class
+    - condition: _attack_card == 'unseen_target'
+      on_true:
+      - call: leave_out_srd_target_rows
+        params:
+          rows: '{_pending_card_summary}'
+          left_out:
+          - Target AC
+        export_context:
+          _pending_card_summary: _shown_rows
+      - call: leave_out_srd_target_rows
+        params:
+          rows: '{_pending_card_details}'
+          left_out:
+          - Damage
+          - HP lost
+        export_context:
+          _pending_card_details: _shown_rows
+      - list_push:
+          list: _pending_card_details
+          value:
+            label: '''Damage dice'''
+            value: _damage_roll.results
+        condition: _damage_roll != null
+      - set:
+          field: _concentration_save_roll
+          value: null
+    - condition: _attack_card == 'unseen_attacker' or _attack_card == 'none'
+      on_true:
+      - set:
+          field: _attack_roll
+          value: null
+      - set:
+          field: _creature_hit_texts
+          value: null
+      - set:
+          field: _steed_slam_original_roll
+          value: null
+      - set:
+          field: _steed_slam_target_ac
+          value: null
+      - set:
+          field: _pending_card_details
+          value: []
+      - set:
+          field: _pending_card_summary
+          value:
+          - label: '''Outcome'''
+            value: _unseen_outcome
+          - label: '''Actor'''
+            value: _card_attacker
+          - label: '''Damage'''
+            value: _unseen_damage
+        condition: _hit_rider_deferred != true
     - condition: _attack_roll != null and _pending_card_summary != null
       on_true:
       - list_push:
@@ -143385,6 +143988,18 @@ tools:
         on_true:
         - publish:
             fields: {}
+    - condition: _attack_card == 'none'
+      on_true:
+      - publish:
+          fields: {}
+    - condition: _attack_card == 'unseen_attacker'
+      on_true:
+      - publish:
+          fields:
+            _pending_card_title: _pending_card_title
+            _pending_card_summary: _pending_card_summary
+            _pending_card_details: _pending_card_details
+            _spell_featured_equations: _spell_featured_equations
     metadata:
       category: combat
       result_card:
@@ -171538,6 +172153,13 @@ tools:
       when: actor_state.spell_slow == true and actor_state.control_confusion_active != true and (use_haste_action
         == true or actor_state.routine_attacks == null or actor_state.routine_attacks == 0)
     effects:
+    - call: read_srd_attack_sight
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _target_unseen: _target_unseen
+        _target_is_players: _target_is_players
     - call: require_srd_pending_window_closed
     - call: project_srd_transformation
       params:
@@ -171700,6 +172322,23 @@ tools:
         lasting_state: '{_lasting_state_id}'
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
+    - call: show_srd_attack_card
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        target_unseen: '{_target_unseen}'
+        target_is_players: '{_target_is_players}'
+        outcome: '{_attack_outcome}'
+        damage: '{_effective_damage}'
+        armor_class: '{_effective_target_armor_class}'
+        hp_lost: '{_hp_lost}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _attack_card: _attack_card
+        _card_attacker: _card_attacker
+        _card_target: _card_target
+        _effective_target_armor_class: _shown_armor_class
+        _hp_lost: _shown_hp_lost
     metadata:
       model_behavior: resolves_player_intent
       category: combat
@@ -171724,7 +172363,7 @@ tools:
             path: context.actor_state.name
         - label: Target
           value:
-            path: context.target_state.name
+            path: context._card_target
         - label: Target AC
           value:
             path: context._effective_target_armor_class
@@ -184085,6 +184724,13 @@ tools:
       holder: actor_state
       when: actor_state.spell_slow == true and actor_state.control_confusion_active != true
     effects:
+    - call: read_srd_attack_sight
+      params:
+        target_state: '{_target_state_id}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _target_unseen: _target_unseen
+        _target_is_players: _target_is_players
     - call: require_srd_pending_window_closed
     - call: project_srd_transformation
       params:
@@ -184186,6 +184832,23 @@ tools:
         lasting_state: '{_lasting_state_id}'
         known_spell_effect: '{known_spell_effect}'
       export_context: '*'
+    - call: show_srd_attack_card
+      params:
+        actor_state: '{_actor_state_id}'
+        target_state: '{_target_state_id}'
+        target_unseen: '{_target_unseen}'
+        target_is_players: '{_target_is_players}'
+        outcome: '{_attack_outcome}'
+        damage: '{_effective_damage}'
+        armor_class: '{_effective_target_armor_class}'
+        hp_lost: '{_hp_lost}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _attack_card: _attack_card
+        _card_attacker: _card_attacker
+        _card_target: _card_target
+        _effective_target_armor_class: _shown_armor_class
+        _hp_lost: _shown_hp_lost
     metadata:
       model_behavior: resolves_player_intent
       category: combat
@@ -184210,7 +184873,7 @@ tools:
             path: context.actor_state.name
         - label: Target
           value:
-            path: context.target_state.name
+            path: context._card_target
         - label: Target AC
           value:
             path: context._effective_target_armor_class
@@ -398259,6 +398922,32 @@ tools:
       resolve: entity
       required: false
       default: state
+  show_srd_halted_move:
+    description: 'The card of a move that ends early, in _move_card_title, _move_card_creature and _move_card_end.
+      The title is empty, so there is no card, when the player can''t see the creature.'
+    effects:
+    - call: read_srd_card_name
+      params:
+        subject_state: '{_actor_state_id}'
+      export_context:
+        _card_name_first: _card_name_first
+        _card_unseen: _card_unseen
+    - set:
+        field: _move_card_title
+        value: if(_card_unseen == true, '', 'Scene movement')
+    - set:
+        field: _move_card_creature
+        value: _card_name_first
+    - set:
+        field: _move_card_end
+        value: halted_note
+    metadata:
+      category: internal
+      visible_to_player: false
+    parameters:
+    - param_actor_state_d3c054b169a46c77
+    - name: halted_note
+    - param_lasting_state_7bff8d20c3cf7d0f
   lower_srd_stopped_jumper:
     description: Internal. A jump that is stopped in the air ends straight below. Over something solid the figure
       stays on top of it.
@@ -398341,6 +399030,10 @@ tools:
           _halted_movement_note: _halted_movement_note
       - condition: _halted_movement_note != null
         on_true:
+        - set:
+            field: _halted_movement_note
+            value: _halted_movement_note + ', and the jump comes down'
+          condition: lasting_state.pending_srd_movement.jump_top != null
         - call: lower_srd_stopped_jumper
           params:
             lasting_state: '{_lasting_state_id}'
@@ -398400,6 +399093,15 @@ tools:
     - set:
         field: combat.pending_reaction
         value: null
+    - set:
+        field: _opportunity_card_title
+        value: ''''''
+    - set:
+        field: _player_decides
+        value: false
+    - set:
+        field: _halted_movement_note
+        value: null
     - condition: take_reaction == true
       on_true:
       - set:
@@ -398430,9 +399132,22 @@ tools:
       - set:
           field: lasting_state.pending_srd_movement.stage
           value: '''selection'''
-      - set:
-          field: _opportunity_status
-          value: '''Native Opportunity Attack prepared'''
+      - narrate:
+          text: The attack is ready, and the player is shown nothing of it. Roll it with resolve_opportunity_attack,
+            then finish the move with complete_srd_coordinate_movement.
+          style: system
+        condition: _player_decides != true
+      - condition: _player_decides == true
+        on_true:
+        - set:
+            field: _offered_reactor
+            value: reactor_state.name
+        - set:
+            field: _offered_target
+            value: provoking_state.name
+        - set:
+            field: _move_card_end
+            value: '''Reaction offered'''
     - condition: take_reaction != true
       on_true:
       - set:
@@ -398443,13 +399158,25 @@ tools:
           lasting_state: '{_lasting_state_id}'
         export_context:
           _halted_movement_note: _halted_movement_note
-      - set:
-          field: _opportunity_status
-          value: '''Reaction declined; remaining movement awaits completion'''
-      - set:
-          field: _opportunity_status
-          value: _halted_movement_note
-        condition: _halted_movement_note != null
+      - narrate:
+          text: The Reaction is let go, and the player is shown nothing of it. Finish the move with complete_srd_coordinate_movement.
+            Do not tell the player that this creature could have attacked.
+          style: system
+        condition: _halted_movement_note == null and reactor_state.creature_kind != 'character'
+    - call: show_srd_halted_move
+      params:
+        actor_state: '{_provoking_state_id}'
+        halted_note: '{_halted_movement_note}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _opportunity_card_title: _move_card_title
+        _move_card_creature: _move_card_creature
+        _move_card_end: _move_card_end
+      condition: _halted_movement_note != null
+    - condition: _opportunity_card_title == ''
+      on_true:
+      - publish:
+          fields: {}
     metadata:
       category: combat
       model_behavior: required_ruleset_decision
@@ -398458,11 +399185,26 @@ tools:
       result_card:
         version: 1
         footprint: compact
-        title: Movement Reaction decision
+        title:
+          path: context._opportunity_card_title
         summary:
-        - label: Status
+        - label: Actor
           value:
-            path: context._opportunity_status
+            path: context._offered_reactor
+          optional: true
+        - label: Target
+          value:
+            path: context._offered_target
+          optional: true
+        - label: Creature
+          value:
+            path: context._move_card_creature
+          optional: true
+        - label: Outcome
+          value:
+            path: context._move_card_end
+          optional: true
+          emphasis: true
     parameters:
     - name: provoking_state
       kind: creature
@@ -398515,13 +399257,7 @@ tools:
     - name: weapon
       required: false
       default: ''
-    - name: attack_ability
-      type: enum
-      required: false
-      default: strength
-      enum_values:
-      - strength
-      - dexterity
+    - param_reaction_ability
     - name: wielding_two_handed
       type: boolean
       required: false
@@ -398589,12 +399325,21 @@ tools:
         lasting_state: '{_lasting_state_id}'
       export_context:
         _halted_movement_note: _halted_movement_note
-    - condition: _halted_movement_note != null
+    - set:
+        field: _move_card_title
+        value: ''''''
+    - call: show_srd_halted_move
+      params:
+        actor_state: '{combat.active_actor}'
+        halted_note: '{_halted_movement_note}'
+        lasting_state: '{_lasting_state_id}'
+      export_context:
+        _move_card_title: _move_card_title
+        _move_card_creature: _move_card_creature
+        _move_card_end: _move_card_end
+      condition: _halted_movement_note != null
+    - condition: _halted_movement_note == null
       on_true:
-      - set:
-          field: _opportunity_status
-          value: _halted_movement_note
-      on_false:
       - set:
           field: _coordinate_done_ignored
           value: lasting_state.pending_srd_movement.ignored
@@ -398638,9 +399383,10 @@ tools:
             value:
               kind: '''movement_opportunity_selection'''
               provoking_entity: lasting_state.pending_srd_movement.actor
-        - set:
-            field: _opportunity_status
-            value: '''Another actual reach-boundary reactor awaits decision'''
+        - narrate:
+            text: Another creature can take a Reaction to this move, and the player is shown nothing of it. Settle
+              it with prepare_srd_coordinate_opportunity before the move goes on.
+            style: system
       - condition: continue_movement == true and len(_coordinate_remaining_reactors) == 0
         on_true:
         - set:
@@ -398661,19 +399407,38 @@ tools:
             told_by_caller: true
           export_context: '*'
         - set:
-            field: _opportunity_status
-            value: '''Saved movement continued through the native movement owner'''
+            field: _move_card_title
+            value: '''Scene movement'''
+        - set:
+            field: _move_card_creature
+            value: _scene_movement_actor_name
+        - set:
+            field: _move_card_distance
+            value: _scene_movement_distance
+        - set:
+            field: _move_card_cost
+            value: _scene_movement_cost
       - condition: continue_movement != true
         on_true:
+        - set:
+            field: _stopped_note
+            value: if(lasting_state.pending_srd_movement.jump_top != null, 'Stops here, and the jump comes down',
+              'Stops here')
         - call: lower_srd_stopped_jumper
           params:
             lasting_state: '{_lasting_state_id}'
         - set:
             field: lasting_state.pending_srd_movement
             value: null
-        - set:
-            field: _opportunity_status
-            value: '''Remaining movement cancelled; committed movement retained'''
+        - call: show_srd_halted_move
+          params:
+            actor_state: '{combat.active_actor}'
+            halted_note: '{_stopped_note}'
+            lasting_state: '{_lasting_state_id}'
+          export_context:
+            _move_card_title: _move_card_title
+            _move_card_creature: _move_card_creature
+            _move_card_end: _move_card_end
     - condition: state.has_turned_undead == true and state.pending_srd_movement == null
       on_true:
       - call: read_srd_creature_feet_moved
@@ -398717,11 +399482,29 @@ tools:
       result_card:
         version: 1
         footprint: compact
-        title: Saved movement completion
+        title:
+          path: context._move_card_title
         summary:
-        - label: Status
+        - label: Creature
           value:
-            path: context._opportunity_status
+            path: context._move_card_creature
+          optional: true
+        - label: Distance (feet)
+          value:
+            path: context._move_card_distance
+          optional: true
+        - label: Movement spent (feet)
+          value:
+            path: context._move_card_cost
+          optional: true
+        - label: Landing
+          value:
+            path: context._jump_landing_text
+          optional: true
+        - label: Movement
+          value:
+            path: context._move_card_end
+          optional: true
         - label: Turned
           value:
             path: context._flee_row.value
@@ -402711,6 +403494,13 @@ parameter_declarations:
     - intelligence
     - wisdom
     - charisma
+  param_reaction_ability:
+    name: attack_ability
+    type: enum
+    required: false
+    enum_values:
+    - strength
+    - dexterity
   param_attack_ability_330c0afbf2c03c87:
     name: attack_ability
     type: enum
