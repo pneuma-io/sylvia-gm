@@ -311,12 +311,19 @@ fn reply(request: &Json, number: usize) -> (Json, &'static str) {
             .filter_map(|tool| tool["function"]["name"].as_str())
             .find(|name| name.ends_with("update_campaign_file"))
     });
-    let last = request["messages"].as_array().and_then(|messages| messages.last());
-    let answered = last.is_some_and(|message| message["role"] == "tool");
+    let messages = request["messages"].as_array().map_or(&[][..], Vec::as_slice);
+    let answered = messages.last().is_some_and(|message| message["role"] == "tool");
+    // A note to the Game Master takes an answer of its own.
+    let since = messages.iter().rposition(|message| message["role"] == "assistant").map_or(0, |at| at + 1);
+    let noted = messages[since..].iter().any(|message| message.to_string().contains("SYLVIA_PLAYER_TURN"));
+    let mut told = vec![json!({"kind": "narration", "text": scene})];
+    if noted {
+        told.push(json!({"kind": "ooc", "text": "Noted."}));
+    }
     match offered {
         Some(name) if !answered => {
             let arguments = json!({"state_change": "unchanged", "state_change_summary": "Nothing changes.",
-                "revised_player_facing_response": [{"kind": "narration", "text": scene}]});
+                "revised_player_facing_response": told});
             let call = json!({"index": 0, "id": format!("call-{number}"), "type": "function",
                 "function": {"name": name, "arguments": arguments.to_string()}});
             (json!({"role": "assistant", "tool_calls": [call]}), "tool_calls")
