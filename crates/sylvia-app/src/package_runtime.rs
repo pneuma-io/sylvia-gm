@@ -28,6 +28,7 @@ use sylvia_engine::ruleset::parameter_declarations::{resolve_parameter_declarati
 use sylvia_engine::ruleset::runtime_tables::{load_runtime_tables, RuntimeTables, ToolDef};
 use sylvia_engine::ruleset::{validate_parameter_declarations, validate_ruleset_data};
 use sylvia_engine::{EngineError, ErrorKind};
+use sylvia_store::tool_cache::{let_go_of_oldest, KEPT_RULES_BYTE_BUDGET};
 
 pub const PACKAGE_RUNTIME_PATH: &str = "runtime/ruleset.yaml";
 /// The most bytes a runtime file may hold. What the file passes on its way has to hold more: the
@@ -836,12 +837,13 @@ pub(crate) fn parse_runtime(
     cached_parse(package_id, runtime_bytes, false)
 }
 
-/// The 16 most recently used parsed runtimes, keyed by the package id, the exact bytes and
-/// `authoring`. Package validation (`authoring=true`) reads and fills the authoring entries. An
-/// execution parse first takes an authoring entry for the same bytes: an authoring parse that
-/// succeeds has no duplicate keys, so the execution parse of those bytes builds the same data.
-/// An authoring parse never takes an execution entry, since the execution load skips the
-/// stricter checks. Neither the cache nor the reuse can change a result.
+/// The most recently used parsed runtimes, as many as [`let_go_of_oldest`] keeps by number and by
+/// the size of their bytes, keyed by the package id, the exact bytes and `authoring`. Package
+/// validation (`authoring=true`) reads and fills the authoring entries. An execution parse first
+/// takes an authoring entry for the same bytes: an authoring parse that succeeds has no duplicate
+/// keys, so the execution parse of those bytes builds the same data. An authoring parse never takes
+/// an execution entry, since the execution load skips the stricter checks. Neither the cache nor the
+/// reuse can change a result.
 ///
 /// A lookup matches the same `Arc` first (see [`RuntimeBytes`]), then equal bytes, by length and
 /// then by content. It never hashes them: a SHA-256 of SRD Lite's 14.5 MB runtime took about
@@ -938,6 +940,7 @@ fn cached_parse_with(
     // Ends this flight on every exit, a panic included, after the result is kept.
     let flight = FlightDone(id);
     let bytes = flight.bytes();
+    RUNTIMES_READ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     // A failed parse is not kept.
     let runtime = Arc::new(load()?);
     let parsed = parsed_runtimes();
@@ -955,12 +958,34 @@ fn cached_parse_with(
         authoring,
         runtime: runtime.clone(),
     });
-    while entries.len() > PARSED_RUNTIME_LIMIT {
-        entries.remove(0);
-    }
+    let gone = let_go_of_oldest(&mut entries, |entry| entry.bytes.len());
     drop(entries);
     drop(flight);
+    if !gone.is_empty() {
+        drop(gone);
+        crate::package_mechanic::PackageHost::let_go_of_unused();
+    }
     Ok(runtime)
+}
+
+/// What is kept of the runtimes read so far, and how often one was read (for tests).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeptRuntimes {
+    pub parsed: usize,
+    /// The hosts prepared from them.
+    pub prepared: usize,
+    /// Every parse since the process started, of bytes that were not kept.
+    pub read: usize,
+}
+
+static RUNTIMES_READ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+pub fn kept_runtimes() -> KeptRuntimes {
+    KeptRuntimes {
+        parsed: parsed_runtimes().lock().unwrap_or_else(PoisonError::into_inner).len(),
+        prepared: crate::package_mechanic::PackageHost::kept(),
+        read: RUNTIMES_READ.load(std::sync::atomic::Ordering::Relaxed),
+    }
 }
 
 /// The kept parsed runtimes, oldest first.
@@ -1104,6 +1129,9 @@ pub fn keep_prepared_rules(
     Ok(())
 }
 
+/// An update's preview reads the old and the new rules by turns: both must fit among the kept ones.
+const _: () = assert!(KEPT_RULES_BYTE_BUDGET >= 2 * PACKAGE_RUNTIME_BYTE_LIMIT);
+
 /// One kept parse and its key: the package id, the exact bytes (kept alive here) and whether it
 /// was the authoring parse.
 struct ParsedRuntime {
@@ -1125,8 +1153,6 @@ impl ParsedRuntime {
         self.bytes.len() == bytes.len() && self.bytes[..] == *bytes
     }
 }
-
-const PARSED_RUNTIME_LIMIT: usize = 16;
 
 /// What the Ruleset test worker reads of the primary package's runtime.
 #[derive(Debug, Clone, PartialEq, Eq)]

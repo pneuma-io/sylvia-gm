@@ -1464,8 +1464,10 @@ impl AuthorityStore {
         if let Some(kept) = self.tool_cache().with(|inner| inner.kept_manifest(&identity)) {
             return Ok(kept);
         }
-        let manifest =
-            std::sync::Arc::new(exact_manifest(&*self.connect()?, (package_id, version, content_sha256))?);
+        let manifest = crate::campaigns::shared_manifest_from_identity(
+            &*self.connect()?,
+            (package_id, version, content_sha256),
+        )?;
         self.tool_cache().with(|inner| inner.keep_manifest(identity, std::sync::Arc::clone(&manifest)));
         Ok(manifest)
     }

@@ -8,6 +8,7 @@ use sylvia_domain::package_archive::PACKAGE_MEMBER_BYTE_LIMIT;
 use sylvia_domain::package_library::{
     campaign_setting_entries, canonical_json_bytes, CandidateStatus, PackageCandidate,
 };
+use sylvia_store::tool_cache::ToolCache;
 use sylvia_store::{AuthorityStore, StoreError};
 
 const MAX_CANDIDATES: usize = 100;
@@ -42,11 +43,20 @@ pub trait LibraryOwner {
     ) -> Result<String, Self::Error>;
     fn package_record(&self, package_id: &str, version: &str, sha256: &str) -> Result<JsonMap, Self::Error>;
     fn package_label(&self, package_id: &str, version: &str, sha256: &str) -> Result<String, Self::Error>;
+
+    /// What the owner keeps of its packages, when it keeps anything.
+    fn kept_packages(&self) -> Option<&ToolCache> {
+        None
+    }
 }
 
 /// The installed packages, through the store's synchronous reads.
 impl LibraryOwner for AuthorityStore {
     type Error = StoreError;
+
+    fn kept_packages(&self) -> Option<&ToolCache> {
+        Some(self.tool_cache())
+    }
 
     fn package_candidates(&self) -> Result<Vec<PackageCandidate>, StoreError> {
         AuthorityStore::package_candidates(self)

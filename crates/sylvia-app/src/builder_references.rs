@@ -23,6 +23,7 @@ use sylvia_domain::session::ContentKind;
 
 use sylvia_domain::json_read::{is_set, list_items, member, optional_member, python_text};
 use sylvia_domain::session::{SessionContext, SessionMessageKind};
+use sylvia_store::tool_cache::ToolCache;
 use sylvia_store::{AuthorityStore, StoreError};
 
 /// An owner error read back as the domain error it stands for: its class, code and text.
@@ -76,6 +77,9 @@ pub(crate) struct DomainOwner<'a, O>(pub(crate) &'a O);
 
 impl<O: ReferenceOwner> LibraryOwner for DomainOwner<'_, O> {
     type Error = DomainError;
+    fn kept_packages(&self) -> Option<&ToolCache> {
+        self.0.kept_packages()
+    }
     fn package_candidates(&self) -> DomainResult<Vec<PackageCandidate>> {
         self.0.package_candidates().map_err(|error| error.as_domain())
     }
