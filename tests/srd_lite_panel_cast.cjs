@@ -331,9 +331,10 @@ test('casting from the Character panel and moving then attacking from the map, o
     await queueSettles(page, false);
     probes.moveWithoutDestination = await queueState(page);
     assert.equal(probes.moveWithoutDestination.reason, 'Choose a destination on the map.');
-    // Neri has no Fly Speed and nothing in her ranged pair: both choices are off and say why.
+    // Neri has no Fly or Climb Speed and nothing in her ranged pair: these choices are off and say why.
     for (const [id, reason] of [
       ['move-fly', 'No Fly Speed.'],
+      ['move-climb', 'No Climb Speed.'],
       ['attack-ranged-dexterity', 'No ranged weapon ready.'],
     ]) {
       const choice = map.locator(`[data-tactical-action="${id}"]`);

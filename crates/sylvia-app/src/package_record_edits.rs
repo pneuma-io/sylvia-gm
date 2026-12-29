@@ -2,7 +2,7 @@
 
 use crate::common::rejected;
 use crate::package_materialization::NormalizedPackageDraft;
-use crate::package_materializer::{bounded_json_shape, reject_reparse_chain, resolve};
+use crate::package_materializer::{bounded_json_shape, reject_reparse_chain, resolve, RECORD_BYTE_LIMIT};
 use std::io::Read;
 use std::path::Path;
 use sylvia_base::json::{loads_hooked, HookFailure, HookPolicy};
@@ -13,7 +13,6 @@ use sylvia_domain::json_read::same_value;
 use sylvia_domain::json_read::scalar;
 
 const RECORD_DIRECTORY: &str = "package-records";
-const RECORD_BYTE_LIMIT: usize = 2 * 1024 * 1024;
 const DERIVED_RECORD_KEYS: [&str; 2] = ["files", "content_sha256"];
 
 fn is_command_rejected(error: &DomainError) -> bool {

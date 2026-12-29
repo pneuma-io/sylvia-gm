@@ -74,6 +74,23 @@
     "$ref": "#/$defs/text4000",
     "description": "Optional private creative direction for the opening exchange. It guides pacing and presentation but does not establish facts, force a scene, or override rules."
    },
+   "starter": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "pitch"
+    ],
+    "properties": {
+     "pitch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "pattern": "^\\S(?:[^\\x00-\\x1f\\x7f-\\x9f]*\\S)?$",
+      "description": "One line that tells a new player what the adventure is. Shown as plain text, without spoilers."
+     }
+    },
+    "description": "Optional. Offers this Plan to a new player as a good first adventure: on Home before they have a campaign, and first in the adventure list. Declare it only when the author asks for a first adventure. The Game Master does not receive it, and Sylvia GM 0.4.2 and older refuse a Plan that has it."
+   },
    "bindings": {
     "$ref": "#/$defs/bindings"
    },

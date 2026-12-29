@@ -1,0 +1,2 @@
+# One played scenario: a wolf nobody prepared stands on the map, and the Game Master is told who is missing.
+ruleset-names crates/sylvia-owner +5
