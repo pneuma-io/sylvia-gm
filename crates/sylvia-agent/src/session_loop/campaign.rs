@@ -299,16 +299,20 @@ fn pending_campaign_file_checkpoint(context: &SessionContext, basis_message_id: 
         .any(|message| message.kind() == SessionMessageKind::Talk && message.sequence() > latest_held)
 }
 
-/// The accepted replacement input, or the failed attempt's own.
+/// The accepted replacement input, or the failed attempt's own. The reserved Retry answers its own
+/// replacement; with none reserved (Resume Session lets go of one that a crash ended) the next Retry
+/// answers the latest.
 pub fn resolve_interruption_basis(
     context: &SessionContext,
     interruption: &NarrationInterruption,
 ) -> CodedResult<SessionMessage> {
-    let replacement = context.messages.iter().find(|message| {
+    let replacement = context.messages.iter().rev().find(|message| {
         (message.kind() == SessionMessageKind::User
             || message.content_kind() == Some(ContentKind::PlayerActionResponse))
-            // `content.get("attempt_id") == interruption.resolving_retry_id`: a missing id equals `None`.
-            && message.content().get("attempt_id").cloned().unwrap_or(Json::Null) == json!(interruption.resolving_retry_id)
+            && interruption
+                .resolving_retry_id
+                .as_deref()
+                .is_none_or(|retry_id| content_is(message, "attempt_id", retry_id))
             && content_is(message, "redirect_interruption_id", &interruption.interruption_id)
     });
     match replacement {
@@ -818,6 +822,55 @@ mod tests {
             "The Game Master's reply was cut off. Everything up to here is saved."
         );
         assert_eq!(said(), 1);
+    }
+
+    /// New input that a crash cut off is what the next Retry answers, not the input it replaced.
+    #[test]
+    fn a_retry_answers_the_latest_input_once_a_crashed_one_is_let_go() {
+        let said = |sequence: i64, kind: SessionMessageKind, content: Json| {
+            SessionMessage::new("session-1", sequence, format!("message-{sequence}"), kind, &content, None)
+                .unwrap()
+        };
+        let session = SessionRecord::new(sylvia_domain::session::SessionRecordFields {
+            session_id: "session-1".into(),
+            campaign_id: Some("campaign-1".into()),
+            role: sylvia_domain::authority::WriterRole::Dm,
+            provider_id: "provider".into(),
+            model_id: "provider/model".into(),
+            status: sylvia_domain::session::SessionStatus::Active,
+            parent_session_id: None,
+            selected_skill: None,
+            scope: Vec::new(),
+            reasoning_effort: None,
+            reasoning_effort_once: None,
+        })
+        .unwrap();
+        let redirect = |attempt: &str| json!({"text": "Another way", "attempt_id": attempt, "redirect_interruption_id": "int-1"});
+        let context = SessionContext {
+            session,
+            messages: vec![
+                said(1, SessionMessageKind::User, json!({"text": "The first way", "attempt_id": "att-1"})),
+                said(2, SessionMessageKind::User, redirect("retry-1")),
+                said(3, SessionMessageKind::User, redirect("retry-2")),
+            ],
+        };
+        let answered = |reserved: Option<&str>, interruption_id: &str| {
+            let interruption = NarrationInterruption {
+                campaign_id: "campaign-1".into(),
+                interruption_id: interruption_id.into(),
+                turn_id: "turn-2".into(),
+                last_action_id: None,
+                failed_attempt_id: "att-1".into(),
+                retryable: true,
+                resolving_retry_id: reserved.map(str::to_owned),
+                resolved_sequence: None,
+            };
+            resolve_interruption_basis(&context, &interruption).unwrap().message_id().to_owned()
+        };
+        assert_eq!(answered(Some("retry-1"), "int-1"), "message-2", "a reserved Retry answers its own");
+        assert_eq!(answered(None, "int-1"), "message-3", "with none reserved, the latest");
+        assert_eq!(answered(Some("retry-3"), "int-1"), "message-1", "a plain Retry answers the first");
+        assert_eq!(answered(None, "int-2"), "message-1", "another interruption's input is not its own");
     }
 
     fn refusal(state: &LoopState) -> CodedError {

@@ -514,14 +514,18 @@ impl AuthorityStore {
                 }
                 Some(_) => {}
                 None => {
+                    // The failed attempt may go on under its own identity only on the TURN it spoke on:
+                    // after Resume Session the interruption can be on another.
+                    let own_turn = (record.failed_attempt_id == retry_id).then_some(&record.turn_id);
                     let collision: Option<i64> = connection
                         .query_row(
-                            "SELECT 1 FROM canonical_events WHERE campaign_id = ? AND attempt_id = ? LIMIT 1",
-                            [campaign_id, retry_id],
+                            "SELECT 1 FROM canonical_events WHERE campaign_id = ? AND attempt_id = ? \
+                             AND turn_id IS NOT ? LIMIT 1",
+                            params![campaign_id, retry_id, own_turn],
                             |row| row.get(0),
                         )
                         .optional()?;
-                    if collision.is_some() && record.failed_attempt_id != retry_id {
+                    if collision.is_some() {
                         return Err(idempotency_conflict(
                             "Retry identity already belongs to another narration attempt",
                         ));

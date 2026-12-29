@@ -787,11 +787,7 @@ impl AuthorityStore {
                         turn_id
                     }
                 };
-                connection.execute(
-                    "UPDATE narration_interruptions SET turn_id = ? \
-                     WHERE campaign_id = ? AND status = 'retryable' AND last_action_id IS NULL AND turn_id != ?",
-                    params![active_turn_id, campaign_id, active_turn_id],
-                )?;
+                crate::stopped_attempts::move_stopped_interruptions(connection, &campaign_id, &active_turn_id)?;
             }
             Ok(result)
         })

@@ -1,0 +1,2 @@
+# A new test makes a session record, which has a field `selected_skill`. SRD Lite has a field of that name, so the count takes the line for a name of its content. No name was added.
+ruleset-names crates/sylvia-agent +1

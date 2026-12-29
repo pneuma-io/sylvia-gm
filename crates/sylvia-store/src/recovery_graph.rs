@@ -796,6 +796,7 @@ impl AuthorityStore {
         if inserted != plan.inserted_count || reused != plan.reused_count {
             return Err(schema_identity("Portable recovery collision plan drifted"));
         }
+        crate::stopped_attempts::let_go_of_moved_retries(connection)?;
         let staged = recovery.staged;
         let result = CampaignRecoveryResult {
             campaign_id: staged.campaign_id.clone(),
