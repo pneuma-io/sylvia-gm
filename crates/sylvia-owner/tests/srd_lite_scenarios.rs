@@ -5617,8 +5617,11 @@ fn ground_the_map_prices_higher_costs_what_the_map_says() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn crawling_over_the_maps_difficult_ground_pays_for_both() {
-    let prone = json!({"conditions": ["prone"]});
-    over_rubble("rubble-crawled", beside_rubble(2), prone, walks_from_the_map(7.5, 12.5).into());
+    let drops = json!({"kind": "player_action", "confirm": true,
+        "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "drop-prone"},
+        "selection": {"map_revision": 1, "actor": "neri"}, "expect": [holds("neri", "conditions", json!(["prone"]))]});
+    let [preview, crawl] = walks_from_the_map(7.5, 12.5);
+    over_rubble("rubble-crawled", beside_rubble(2), json!({}), vec![drops, preview, crawl]);
 }
 
 /// Mud lies over the whole field, rubble and all. Ground that is difficult twice costs one extra foot,
@@ -20451,14 +20454,14 @@ fn a_jump_over_the_maps_difficult_ground_costs_nothing_extra() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// A run-up counts the feet covered, not what they cost: 5.5 feet that take 10.5 are too few. Neither do
+/// A run-up counts the feet covered, not what they cost: 8 feet that take 13 are too few. Neither do
 /// 2 feet crawled over rubble for 6 and the 15 it takes to stand up there.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_run_up_over_the_maps_difficult_ground_counts_the_feet_covered() {
     let runs = vec![
-        bram_goes(5.5, "walk"),
-        bram_goes(15.0, "long_jump"),
+        bram_goes(8.0, "walk"),
+        bram_goes(17.0, "long_jump"),
         bram_goes(9.96875, "walk"),
         bram_goes(24.46875, "long_jump"),
     ];
