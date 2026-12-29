@@ -33,7 +33,8 @@ const preview = {
 async function review(page, shown) {
   // `crypto.randomUUID` needs a secure page.
   await page.goto('https://sylvia.test/');
-  await page.addScriptTag({ content: String(frontendFile('campaign-rules-update.js')) });
+  for (const file of ['dom.js', 'campaign-rules-update.js'])
+    await page.addScriptTag({ content: String(frontendFile(file)) });
   await page.evaluate((result) => {
     const bridge = {
       campaign_rules_update_options: async () => ({
