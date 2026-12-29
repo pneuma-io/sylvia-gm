@@ -215,3 +215,28 @@ fn the_page_test_reads_the_cards_the_app_makes() {
         "the app's preview cards changed: run this test with SYLVIA_WRITE_PREVIEW_CARDS=1, then the page test"
     );
 }
+
+/// The player is told that an area they see is difficult terrain, and nothing else its rules hold.
+#[test]
+fn a_displayed_area_says_that_it_is_difficult_terrain() {
+    let zone = |id: &str, metadata: Json| {
+        json!({"id": id, "map_id": "yard", "metadata": metadata,
+               "shape": {"kind": "box", "min": [0, 0, 0], "max": [10, 10, 5]}})
+    };
+    let player = json!({"label": "Mud", "kind": "terrain"});
+    let scene = json!({
+        "format": 1,
+        "map": {"id": "yard", "revision": 0, "bounds": {"min": [0, 0, 0], "max": [50, 50, 20]},
+                "grid": {"cell_size": 5, "unit": "ft", "origin": [0, 0]},
+                "layers": [{"id": "ground", "min_elevation": 0, "max_elevation": 20}]},
+        "geometry": [], "entities": [], "terrain": [],
+        "zones": [zone("mud", json!({"difficult": true, "source_spell": "secret", "player": player})),
+                  zone("mist", json!({"player": player})),
+                  zone("unseen", json!({"difficult": true}))],
+    });
+    let shown = project_tactical_grid(&json!({"scene": scene})).unwrap();
+    let zones = shown["zones"].as_array().unwrap();
+    let facts: Vec<_> = zones.iter().map(|zone| (zone["id"].as_str().unwrap(), &zone["difficult"])).collect();
+    assert_eq!(facts, [("mud", &Json::Bool(true)), ("mist", &Json::Null)]);
+    assert!(zones.iter().all(|zone| zone.get("metadata").is_none()));
+}

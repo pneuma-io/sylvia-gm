@@ -465,7 +465,12 @@ pub fn project_tactical_grid(value: &Json) -> Result<JsonMap, TacticalGridError>
     let mut zones = Vec::new();
     for item in rows("zones") {
         if let Some(display) = public_display(&item["metadata"], Some(&admitted), Some(&anchors))? {
-            zones.push(displayed_row(item, &["id", "map_id", "shape"], display));
+            let mut zone = displayed_row(item, &["id", "map_id", "shape"], display);
+            // Like a square's own cost, what an area the player sees does to movement is theirs to know.
+            if item["metadata"]["difficult"] == Json::Bool(true) {
+                zone["difficult"] = Json::Bool(true);
+            }
+            zones.push(zone);
         }
     }
 
