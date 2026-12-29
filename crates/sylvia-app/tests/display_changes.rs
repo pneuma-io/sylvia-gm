@@ -76,6 +76,12 @@ async fn shown_panels(store: &StoreHandle, campaign_id: &str) -> String {
     format!("{:?}", shown.await)
 }
 
+/// What the shown panels say of the game itself: the rest also tells whether a reply runs.
+async fn shown_surfaces(store: &StoreHandle) -> Json {
+    let shown = sylvia_app::authority::campaign_panels::presented_campaign_panels(store, CAMPAIGN, None);
+    shown.await.unwrap()["surfaces"].clone()
+}
+
 /// How far each counter moved.
 fn moved(before: DisplayChanges, after: DisplayChanges) -> (u64, u64, u64) {
     assert_eq!(before.epoch, after.epoch);
@@ -566,14 +572,14 @@ async fn a_retry_after_a_stopped_reply_keeps_no_panels() {
     move_operator(&store, "first-move", [4, 4]).await;
     let stopped = narration::interrupt_narration(&store, CAMPAIGN, "first").await.unwrap();
     assert!(panels.upgrade().is_none());
-    let shown = shown_panels(&store, CAMPAIGN).await;
+    let shown = shown_surfaces(&store).await;
     start_in(&store, CAMPAIGN, "retry", Some(stopped.interruption_id)).await;
     say(&store, "retry", "The operator is in the light.").await;
-    assert_eq!(shown_panels(&store, CAMPAIGN).await, shown, "the stopped reply's move stays shown");
+    assert_eq!(shown_surfaces(&store).await, shown, "the stopped reply's move stays shown");
     let events = narration::complete_narration_attempt(&store, CAMPAIGN, "retry").await.unwrap();
     assert_eq!(events.len(), 1, "{events:?}");
     assert_eq!(holding(&store), [""; 0]);
-    assert_eq!(shown_panels(&store, CAMPAIGN).await, shown);
+    assert_eq!(shown_surfaces(&store).await, shown);
 }
 
 /// A reply stopped while its panels are still being written: whether the capture is let finish or
