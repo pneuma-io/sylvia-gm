@@ -1,0 +1,2 @@
+# The page test of a creature whose Speed is 0 presses the ruleset's own walk.
+ruleset-names tests +1

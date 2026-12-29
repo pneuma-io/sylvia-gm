@@ -178,6 +178,85 @@ test('the sheet marks the skills the character has Expertise in', () => {
   );
 });
 
+test('the sheet shows the lines the Ruleset gives: a bonus beside each skill, and what each feature does', () => {
+  const { api, sheet, details } = setup({ fight: false });
+  Object.assign(details, { skill_proficiencies: ['stealth'], weapon_masteries: ['longsword'], languages: ['elvish'] });
+  sheet.data.character_lines = {
+    hero: {
+      fighting_styles: {
+        label: 'Fighting Style',
+        rows: [{ text: 'Defense', note: '+1 to Armor Class.', marked: false }],
+      },
+      skill_proficiencies: {
+        label: 'Skills',
+        rows: [
+          { text: 'Arcana', number: -1, marked: false },
+          { text: 'Athletics', number: 0, marked: false },
+          { text: 'Religion', marked: false },
+          { text: 'Stealth', number: 5, marked: true },
+        ],
+      },
+      weapon_masteries: {
+        label: 'Weapon Mastery',
+        rows: [{ text: 'Longsword', note: 'Sap: a hit weakens.', marked: false }],
+      },
+      reach: { label: 'Reach', rows: [{ text: 'Arm', number: 5, marked: true }] },
+    },
+    other: { fighting_styles: { label: 'Not Theirs', rows: [{ text: 'Archery', marked: false }] } },
+  };
+  const html = api.panelMarkup(sheet);
+  const words = html.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
+  assert.match(words, /\|Fighting Style\|Defense\|\+1 to Armor Class\.\|/);
+  assert.match(words, /\|Weapon Mastery\|Longsword\|Sap: a hit weakens\.\|/);
+  // A skill's number is a bonus, with its sign; one the Ruleset gave no number shows none.
+  assert.match(words, /\|Skills\|Arcana\| \|−1\|Athletics\| \|\+0\|Religion\|Stealth\| \|\+5\| proficient\|/);
+  assert.equal(html.match(/>Skills</g)?.length, 1, 'the record’s own list isn’t drawn beside it');
+  assert.match(words, /\|Reach\|Arm\| \|5\|/, 'another number is no bonus');
+  assert.doesNotMatch(html, /Not Theirs|undefined/);
+});
+
+test('a character the Ruleset gives no lines keeps the sheet it had', () => {
+  const { api, sheet, details } = setup({ fight: false });
+  details.skill_proficiencies = ['stealth'];
+  const before = api.panelMarkup(sheet);
+  for (const lines of [
+    {},
+    { other: {} },
+    { hero: {} },
+    { hero: { skill_proficiencies: { label: 'Skills', rows: [] } } },
+  ]) {
+    sheet.data.character_lines = lines;
+    assert.equal(api.panelMarkup(sheet), before);
+  }
+});
+
+test('a group of lines for every creature stays off the sheet’s own lines', () => {
+  const { api, sheet } = setup({ fight: false });
+  const rows = [{ text: 'Steady', marked: false }];
+  sheet.data.character_lines = {
+    hero: { lasting: { label: 'Lasting', creatures: true, rows }, drills: { label: 'Drills', rows } },
+  };
+  const html = api.panelMarkup(sheet);
+  assert.match(html, /data-character-lines="drills"/);
+  assert.doesNotMatch(html, /data-character-lines="lasting"/);
+});
+
+test('a character’s lines are text, never markup', () => {
+  const { api, sheet } = setup({ fight: false });
+  const markup = '<img src=x onerror="alert(1)">';
+  const rows = [{ text: markup, note: markup, number: markup, marked: true }];
+  sheet.data.character_lines = {
+    hero: { skill_proficiencies: { label: markup, rows }, ['"><b>id']: { label: markup, rows } },
+  };
+  const html = api.panelMarkup(sheet);
+  assert.doesNotMatch(html, /<img|"><b>id/);
+  assert.equal(
+    html.match(/&lt;img src=x onerror=/g)?.length,
+    4,
+    'the skill, and the other group’s label, name and note',
+  );
+});
+
 test('the sheet names species, class and background each as what it is', () => {
   const { api, sheet, details } = setup({ fight: false });
   Object.assign(details, { species: 'elf', background: 'soldier', classes: [{ id: 'ranger', level: 1 }] });

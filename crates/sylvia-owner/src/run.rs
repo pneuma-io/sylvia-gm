@@ -106,7 +106,7 @@ async fn answer_beside(
     }
 }
 
-/// Commands that may wait on a model, and the portrait image read (one file, off the loop): each
+/// Commands that may wait on a model or its server, and the portrait image read (one file, off the loop): each
 /// runs as its own task and answers when it finishes.
 fn is_worker(method: Method) -> bool {
     matches!(
@@ -119,6 +119,7 @@ fn is_worker(method: Method) -> bool {
             | Method::CustomizeReadyCampaign
             | Method::SendCharacterChatMessage
             | Method::PortraitImage
+            | Method::OpeningSize
     )
 }
 
@@ -463,7 +464,7 @@ fn warm_package_runtimes(
     bundled: &Arc<sylvia_app::bundled_packages::BundledPackages>,
 ) {
     use sylvia_app::package_runtime::WarmupPriority;
-    use sylvia_app::runtime_warmup::{newer_bundled, read_runtime, runtimes_to_warm, warm};
+    use sylvia_app::runtime_warmup::{newer_bundled, read_runtime, runtimes_to_warm, that_fit, warm};
     let (store, bundled) = (store.clone(), Arc::clone(bundled));
     tokio::spawn(async move {
         let listed = Arc::clone(&bundled);
@@ -481,9 +482,10 @@ fn warm_package_runtimes(
             let _ = std::thread::Builder::new().name("runtime-warmup".into()).spawn(move || {
                 let priority = crate::background_priority::lower_current_thread()
                     .map(|lowered| Arc::new(lowered) as Arc<dyn WarmupPriority>);
+                let runtimes = that_fit(&[], runtimes);
                 warm(&runtimes, priority.as_ref());
                 // An older campaign's options also read the newer rules this app ships.
-                let newer = newer_bundled(&runtimes, &bundled);
+                let newer = that_fit(&runtimes, newer_bundled(&runtimes, &bundled));
                 warm(&newer, priority.as_ref());
             });
         }

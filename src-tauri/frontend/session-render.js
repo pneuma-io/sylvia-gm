@@ -23,7 +23,7 @@
     selectedStatus,
     setInlineStatus,
   } = window.SylviaSessionActivity;
-  const { refreshBuilderChats } = window.SylviaCampaignIndex;
+  const { refreshBuilderChats, showHome } = window.SylviaCampaignIndex;
   const { refreshQueuePresentation } = window.SylviaActionQueue;
   const { gmCreatureTurn, panelPlayerReason, readRulesetPanels, renderRulesetPanelProjection, renderRulesetPanels } =
     window.SylviaGamePanels;
@@ -35,6 +35,7 @@
     chronologyKeyAttribute,
     forgetDrawnMarkup,
     openCampaign,
+    readStoryFrom,
     renderSessionModelState,
     replaceClickHandler,
     selectedCampaignOpening,
@@ -59,17 +60,21 @@
     'updateCampaignReturnControl',
   ]);
   const {
+    checkWaitingStart,
     pendingCampaignStart,
     refreshSessionInputAdmission,
     selectedSessionEntry,
     settlePendingCampaignStart,
     startPendingCampaign,
+    waitingSmallWindow,
   } = lateBound('SylviaCampaignActions', [
+    'checkWaitingStart',
     'pendingCampaignStart',
     'refreshSessionInputAdmission',
     'selectedSessionEntry',
     'settlePendingCampaignStart',
     'startPendingCampaign',
+    'waitingSmallWindow',
   ]);
   const { openConnectionSettings, openSettings } = lateBound('SylviaSettingsProviders', [
     'openConnectionSettings',
@@ -1818,6 +1823,9 @@
           '<button type="button" class="btn btn-secondary btn-sm" data-retry-display>Retry loading</button></div>'
         : '';
     const busy = activityIsWorking(activity) || Boolean(activity.retryBasis);
+    const choicePending = (Array.isArray(projections) ? projections : []).some(
+      (projection) => projection.kind === 'mechanics_choice',
+    );
     const levelUpOffers = Array.isArray(context?.level_up_offers) ? context.level_up_offers : [];
     const cards = [
       levelUpOffers.length ? levelUpJumpMarkup() : '',
@@ -1844,12 +1852,13 @@
         {
           sessionId: activity.sessionId,
           busy,
-          choicePending: (Array.isArray(projections) ? projections : []).some(
-            (projection) => projection.kind === 'mechanics_choice',
-          ),
+          choicePending,
         },
       ),
       ...live,
+      busy || choicePending || (context?.campaign_ending && context.campaign_ending.choice !== 'continue')
+        ? ''
+        : whatsNextMarkup(context?.whats_next),
     ].filter(Boolean);
     if (!cards.length) {
       const message =
@@ -1867,6 +1876,7 @@
       });
       wireRetryCard(container, activity, campaignId);
       wireMechanicsChoiceControls(container);
+      wireWhatsNext(container);
       container.querySelectorAll('[data-campaign-ending-choice]').forEach((/** @type {SessionElement} */ button) => {
         replaceClickHandler(button, () => {
           if (!button.disabled)
@@ -1880,6 +1890,7 @@
       });
       wireResultCardActions(container);
       wireLevelUpCards(container);
+      wireSmallWindowCard(container);
     });
     const history = state.displayHistory;
     if (history?.sessionId === activity.sessionId) history.projections = projections;
@@ -2982,6 +2993,8 @@
    */
   function withLevelUpCards(messages, cards, offers, { sessionId = '', busy = false, choicePending = false } = {}) {
     const result = [...cards];
+    const smallWindow = busy ? null : waitingSmallWindow(sessionId);
+    if (smallWindow) return [...result, smallWindowCardMarkup(smallWindow)];
     const list = levelUpList(offers).filter(
       (offer) => typeof offer.character === 'string' && Number.isInteger(offer.next_level),
     );
@@ -3021,6 +3034,68 @@
       else atEnd.push(markup);
     }
     return [...result, ...atEnd];
+  }
+
+  /**
+   * The card a start waits on when its opening is larger than the model's context window. It has
+   * the level-up card's look, and always both ways on.
+   * @param {{ sentence: string, unread?: boolean }} smallWindow
+   */
+  function smallWindowCardMarkup(smallWindow) {
+    const title = smallWindow.unread
+      ? "This model's context window couldn't be read"
+      : 'This model is too small for this campaign';
+    return (
+      '<section class="level-up-card" data-chronology-key="small-window" data-small-window-card ' +
+      `aria-label="${title}">` +
+      '<div class="level-up-kicker">Before the adventure starts</div>' +
+      '<div class="level-up-head"><h3>' +
+      `${title}</h3></div>` +
+      `<p>${escapeHtml(smallWindow.sentence)}</p>` +
+      '<div class="lu-footer"><p>Your campaign is saved. Nothing has been sent to the model.</p>' +
+      '<button type="button" class="btn btn-secondary" data-small-window-check>Check again</button>' +
+      '<button type="button" class="btn btn-secondary" data-small-window-start>Start anyway</button>' +
+      '<button type="button" class="btn btn-primary" data-small-window-model>Choose another model</button></div>' +
+      '</section>'
+    );
+  }
+  /** @param {SessionElement} container */
+  function wireSmallWindowCard(container) {
+    const card = container.querySelector('[data-small-window-card]');
+    if (!card) return;
+    // Its first line says what the choice is about, so Story starts there on a small window too.
+    if (!card.dataset.shown) {
+      card.dataset.shown = 'true';
+      readStoryFrom(/** @type {HTMLElement} */ (card));
+    }
+    replaceClickHandler(card, (/** @type {MouseEvent} */ event) => {
+      const target = /** @type {HTMLElement} */ (event.target);
+      const sessionId = state.activeSessionId || '';
+      const check = /** @type {HTMLButtonElement | null} */ (target.closest('[data-small-window-check]'));
+      if (check && !check.disabled) {
+        check.disabled = true;
+        check.textContent = 'Checking…';
+        void Promise.resolve(checkWaitingStart(sessionId)).finally(() => {
+          check.disabled = false;
+          check.textContent = 'Check again';
+        });
+      }
+      const start = /** @type {HTMLButtonElement | null} */ (target.closest('[data-small-window-start]'));
+      if (start && !start.disabled) {
+        start.disabled = true;
+        const choice = pendingCampaignStart(sessionId)?.levelUpChoice || null;
+        void Promise.resolve(startPendingCampaign(sessionId, choice, { anyway: true })).finally(() => {
+          start.disabled = false;
+        });
+      } else if (target.closest('[data-small-window-model]')) {
+        // The page closes an open picker on a click outside it, this one included.
+        setTimeout(() => {
+          const picker = $('chat-model-picker-btn');
+          if ($('chat-model-popover').hidden) picker.click();
+          picker.focus();
+        });
+      }
+    });
   }
 
   /** Wire the level-up cards and the jump back to one scrolled past. @param {SessionElement} container */
@@ -3151,6 +3226,62 @@
     wireLevelUpJump(container);
   }
 
+  // ---- What the player can do now ----
+  // The story has left the player no turn of their own to take (`whats_next` on the history page).
+  /** What the page says once every character the player controls is out of play. What became of them is the
+   * Ruleset's to say. @param {string[]} names @param {string} says */
+  const outOfPlayWords = (names, says) => ({
+    lead: `${[names.slice(0, -1).join(', '), ...names.slice(-1)].filter(Boolean).join(' and ')} ${says}.`,
+    rest: 'The story can still go on: tell the Game Master what happens next. Your campaign is saved, and you can start another from Home.',
+  });
+  const NEXT_TURN_WAITS = 'The next turn waits for you.';
+  const SAY_OR_BEGIN = 'Say something, or let it begin.';
+  /** What letting the next turn begin says in the story, as the player's own message. */
+  const GO_ON = 'Go on.';
+
+  /** A host with no Game Master has nobody to write to, so there only the next turn can begin.
+   * @param {JsonRecord | null | undefined} next */
+  function whatsNextMarkup(next) {
+    const alone = Boolean(state.applicationInfo?.no_game_master_note);
+    /** @type {(action: string, label: string, primary?: boolean) => string} */
+    const button = (action, label, primary = false) =>
+      `<button type="button" class="btn ${primary ? 'btn-primary' : 'btn-secondary'} btn-sm" data-whats-next="${action}">${label}</button>`;
+    /** @type {(kind: string, words: string, buttons: string) => string} */
+    const card = (kind, words, buttons) =>
+      `<div class="story-card whats-next-card" data-chronology-key="whats-next-${kind}" role="status">` +
+      `<div>${words}</div><div class="retry-card-choices">${buttons}</div></div>`;
+    if (next?.kind === 'out_of_play' && !alone) {
+      const { lead, rest } = outOfPlayWords((next.names || []).map(String), String(next.says));
+      return card(
+        'out-of-play',
+        `<strong>${escapeHtml(lead)}</strong> ${escapeHtml(rest)}`,
+        button('write', 'Write to the Game Master', true) + button('home', 'Go to Home'),
+      );
+    }
+    if (next?.kind !== 'next_turn') return '';
+    const words = alone ? NEXT_TURN_WAITS : `${NEXT_TURN_WAITS} ${SAY_OR_BEGIN}`;
+    return card('next-turn', words, button('go-on', 'Go on', true));
+  }
+  /** @param {SessionElement} container */
+  function wireWhatsNext(container) {
+    /** @type {Record<string, () => void>} */
+    const does = {
+      write: () => $('player-input').focus(),
+      home: () => showHome(),
+      // One press, one message: a second would wait its turn and let another turn begin unasked. A
+      // note the player is still writing stays in its box.
+      'go-on': () => {
+        const activity = selectedActivity();
+        if (!activityIsWorking(activity) && !activity?.queuedSend) void submitInput(GO_ON, { withNote: false });
+      },
+    };
+    container.querySelectorAll('[data-whats-next]').forEach((button) => {
+      replaceClickHandler(button, () => does[button.dataset.whatsNext]?.());
+    });
+    // A card just drawn shows only while the message box is open.
+    refreshSessionInputAdmission();
+  }
+
   /** The jump pill's place at the top of the story, shown while an open card is scrolled past. */
   function levelUpJumpMarkup() {
     return (
@@ -3214,6 +3345,7 @@
     tickActivityTime,
     wireThinkingInspection,
     withActMarkers,
+    whatsNextMarkup,
     withCampaignEnding,
     withLevelUpCards,
   };

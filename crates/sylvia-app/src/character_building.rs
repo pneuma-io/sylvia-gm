@@ -26,8 +26,9 @@ use sylvia_domain::package_library::{canonical_json_bytes, ParticipantArtifactDe
 use sylvia_engine::dice::Dice;
 use sylvia_engine::exec::bridge::{json_safe, nested_get, nested_set};
 use sylvia_engine::exec::context::{NestedMode, ProcedureExecutor};
+use sylvia_engine::exec::failed_values::described;
 use sylvia_engine::exec::{execute_tool, Combat, MemoryStateBridge, StateBridge, ToolHost};
-use sylvia_engine::expr::{evaluate_expression, Dict, EvalContext, Value};
+use sylvia_engine::expr::{evaluate_expression, Dict, EvalContext, ExecutionBudget, Value};
 use sylvia_engine::ruleset::character_building::{
     self as format, CharacterBuilding, Choice, Flow, Pick, Requirement,
 };
@@ -334,6 +335,20 @@ impl Rules {
             participant: participant.cloned(),
             entity,
         })
+    }
+
+    /// [`Rules::load`] with the declaration, among a package's `participants`, of the kind the
+    /// section builds.
+    pub fn of_package(
+        package_id: &str,
+        runtime_bytes: &(impl RuntimeBytes + ?Sized),
+        participants: &[ParticipantArtifactDeclaration],
+    ) -> Result<Self, Unavailable> {
+        let rules = Self::load(package_id, runtime_bytes, None)?;
+        match participants.iter().find(|item| item.kind == rules.building.participant_kind) {
+            Some(participant) => Self::load(package_id, runtime_bytes, Some(participant)),
+            None => Ok(rules),
+        }
     }
 
     pub fn declaration(&self) -> &CharacterBuilding {
@@ -1131,8 +1146,8 @@ impl Rules {
         tool_name: &str,
         character: &Character,
         campaign: &Json,
-        extra: Dict,
-        seed: u64,
+        (extra, seed): (Dict, u64),
+        budget: Option<&ExecutionBudget>,
     ) -> Result<(sylvia_engine::exec::ToolResult, MemoryStateBridge), String> {
         let Some(tool) = self.host.tool(tool_name) else {
             return Err(format!("The tool '{tool_name}' is not in the runtime."));
@@ -1170,7 +1185,7 @@ impl Rules {
                     &*host,
                     Some(&mut bridge),
                     Combat::Bridge,
-                    None,
+                    budget,
                     dice,
                     None,
                     Some(ProcedureExecutor { depth: 0, combat: Combat::Bridge }),
@@ -1185,11 +1200,46 @@ impl Rules {
         Ok((result, bridge))
     }
 
+    /// `character` as a rules update to this package leaves it: what the declaration's
+    /// `after_update` tool makes of what earlier versions saved. Unchanged when it declares none. The
+    /// tool runs again on its own result, which has to change nothing: a campaign may take many
+    /// updates. `Err` says what the Ruleset got wrong, and the character stays as it was.
+    pub fn after_update(&self, character: &Character, campaign: &Json) -> Result<Character, String> {
+        let Some(tool) = &self.building.after_update else { return Ok(character.clone()) };
+        let once = self.settled(tool, character, campaign)?;
+        if self.settled(tool, &once, campaign)? != once {
+            return Err(format!("Running '{tool}' a second time changes the character again."));
+        }
+        if once.data != character.data {
+            self.check_sheet(&once)?;
+        }
+        // What was wrong with a saved field before isn't this tool's doing.
+        let written = written_fields(&character.state, &once.state);
+        let known = self.state_faults(&written, character);
+        let wrong: Vec<String> =
+            self.state_faults(&written, &once).into_iter().filter(|fault| !known.contains(fault)).collect();
+        if !wrong.is_empty() {
+            return Err(format!("The state the rules made is wrong: {}", wrong.join("; ")));
+        }
+        Ok(once)
+    }
+
+    /// The sheet and state one run of `tool` leaves.
+    fn settled(&self, tool: &str, character: &Character, campaign: &Json) -> Result<Character, String> {
+        let budget = ExecutionBudget::default();
+        let (_, bridge) = self.run_tool(tool, character, campaign, (Dict::new(), 0), Some(&budget))?;
+        let failed = budget.failed_values.into_inner();
+        if !failed.is_empty() {
+            return Err(format!("A value couldn't be worked out: {}", described(&failed)));
+        }
+        left_by(&bridge, character)
+    }
+
     /// What the flow's facts tool publishes for `character`, as the `facts` root; nothing it
     /// writes is kept. `None` when the flow declares none.
     fn facts(&self, flow: &Flow, character: &Character, campaign: &Json) -> Result<Option<Value>, String> {
         let Some(tool) = &flow.facts else { return Ok(None) };
-        let (result, _) = self.run_tool(tool, character, campaign, Dict::new(), 0)?;
+        let (result, _) = self.run_tool(tool, character, campaign, (Dict::new(), 0), None)?;
         Ok(Some(match result.public_context {
             Some(published @ Value::Dict(_)) => published,
             _ => Value::dict(Dict::new()),
@@ -1222,28 +1272,12 @@ impl Rules {
         extra.insert(picks.into(), Value::dict(walk.pick.clone()));
         extra.insert(chosen.into(), Value::dict(walk.chosen.clone()));
         let (result, bridge) =
-            self.run_tool(&flow.apply, character, campaign, extra, seed).map_err(defect)?;
-        let participant = bridge
-            .get_participant(CHARACTER_ID)
-            .and_then(|value| json_safe(&value))
-            .map_err(|error| defect(error.message()))?;
-        let state = bridge
-            .get_entity(CHARACTER_ID)
-            .and_then(|value| json_safe(&value))
-            .map_err(|error| defect(error.message()))?;
-        let (Some(data), true) = (participant.get("data"), state.is_object()) else {
-            return Err(defect("The apply tool left no character.".into()));
-        };
+            self.run_tool(&flow.apply, character, campaign, (extra, seed), None).map_err(defect)?;
+        let next = left_by(&bridge, character).map_err(defect)?;
         // What the tool published; its variables, parameters included, stay with the run.
         let context = match &result.public_context {
             Some(Value::Dict(map)) => (**map).clone(),
             _ => Dict::new(),
-        };
-        let next = Character {
-            kind: character.kind.clone(),
-            schema_id: character.schema_id.clone(),
-            data: data.clone(),
-            state,
         };
         Ok((next, to_json(&context).map_err(unwritable("summary"))?))
     }
@@ -1253,22 +1287,30 @@ impl Rules {
     /// that tool's and never refuses a level here.
     fn check_result(&self, before: &Character, character: &Character) -> Result<(), Refusal> {
         let refuse = |error: String| Refusal::one(Finding::ruleset("ruleset_result_schema", None, error));
-        if let Some(participant) = &self.participant {
-            sylvia_domain::schema_admission::validate_json_value(
-                &character.data,
-                &participant.schema,
-                "character",
-            )
-            .map_err(|error| {
-                refuse(format!(
-                    "The sheet the rules made doesn't fit the package's schema: {}",
-                    error.message()
-                ))
-            })?;
-        }
-        let Some((declarations, kind)) = &self.entity else { return Ok(()) };
+        self.check_sheet(character).map_err(refuse)?;
+        let wrong = self.state_faults(&written_fields(&before.state, &character.state), character);
+        let Some((_, kind)) = self.entity.as_ref().filter(|_| !wrong.is_empty()) else { return Ok(()) };
+        Err(refuse(format!("The state the rules made doesn't fit kind '{kind}': {}", wrong.join("; "))))
+    }
+
+    fn check_sheet(&self, character: &Character) -> Result<(), String> {
+        let Some(participant) = &self.participant else { return Ok(()) };
+        sylvia_domain::schema_admission::validate_json_value(
+            &character.data,
+            &participant.schema,
+            "character",
+        )
+        .map_err(|error| {
+            format!("The sheet the rules made doesn't fit the package's schema: {}", error.message())
+        })
+    }
+
+    /// What is wrong with `fields` of the character's state, by the kind that describes its entity.
+    fn state_faults(&self, fields: &BTreeSet<&str>, character: &Character) -> Vec<String> {
+        let Some((declarations, kind)) = &self.entity else { return Vec::new() };
         let mut wrong: Vec<String> = Vec::new();
-        for field in written_fields(&before.state, &character.state) {
+        for field in fields {
+            let field = *field;
             match character.state.get(field) {
                 Some(value) => wrong.extend(
                     declarations
@@ -1282,10 +1324,19 @@ impl Rules {
                 None => {}
             }
         }
-        if wrong.is_empty() {
-            return Ok(());
-        }
-        Err(refuse(format!("The state the rules made doesn't fit kind '{kind}': {}", wrong.join("; "))))
+        wrong
+    }
+}
+
+/// `character` as a run left it.
+fn left_by(bridge: &MemoryStateBridge, character: &Character) -> Result<Character, String> {
+    let read =
+        |value: Result<Value, _>| value.and_then(|value| json_safe(&value)).map_err(|error| error.message());
+    let mut participant = read(bridge.get_participant(CHARACTER_ID))?;
+    let state = read(bridge.get_entity(CHARACTER_ID))?;
+    match participant.get_mut("data") {
+        Some(data) if state.is_object() => Ok(Character { data: data.take(), state, ..character.clone() }),
+        _ => Err("The tool left no character.".into()),
     }
 }
 

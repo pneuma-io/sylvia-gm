@@ -214,15 +214,10 @@ pub(super) fn waits_for_a_decision(
         {
             continue;
         }
-        let identity = (
-            entry.package_id().to_owned(),
-            entry.version().to_owned(),
-            entry.sha256().to_owned(),
-            declaration.name.clone(),
-        );
+        let package = (entry.package_id().to_owned(), entry.version().to_owned(), entry.sha256().to_owned());
         // Read where it is kept: hundreds of tools are open in a fight, and a copy of each is slow.
         let kept = store.tool_cache().with(|cache| {
-            cache.tools.get(&identity).and_then(|tool| tool.downcast_ref::<CatalogTool>()).map(required)
+            cache.tool(&package, &declaration.name)?.downcast_ref::<CatalogTool>().map(required)
         });
         let waits = match kept {
             Some(waits) => waits,
@@ -244,8 +239,8 @@ fn uncaught(class: &'static str, message: String) -> StoreError {
 /// tool. `package_tool_permanently_refused` is read after that, so its refusal escapes as a runtime
 /// error.
 ///
-/// Each tool is materialized once per owner and kept, keyed by the exact package identity and
-/// tool name, and the runtime bytes it reads are kept for its siblings (the last 16 packages)
+/// Each tool is materialized once and kept with the runtime bytes it reads, by the exact package
+/// identity and tool name, while its package is one of those used last
 /// ([`AuthorityStore::tool_cache`]).
 pub(super) fn package_tool(
     store: &AuthorityStore,
@@ -253,10 +248,9 @@ pub(super) fn package_tool(
     declaration: &sylvia_domain::package_library::ToolDeclaration,
 ) -> StoreResult<Option<CatalogTool>> {
     let package = (entry.package_id().to_owned(), entry.version().to_owned(), entry.sha256().to_owned());
-    let identity = (package.0.clone(), package.1.clone(), package.2.clone(), declaration.name.clone());
     store.tool_cache().with(|cache| {
-        if let Some(existing) = cache.tools.get(&identity).and_then(|tool| tool.downcast_ref::<CatalogTool>())
-        {
+        let kept = cache.tool(&package, &declaration.name);
+        if let Some(existing) = kept.as_ref().and_then(|tool| tool.downcast_ref::<CatalogTool>()) {
             return Ok(Some(existing.clone()));
         }
         let runtime = match cache.runtime_payload(&package) {
@@ -274,12 +268,12 @@ pub(super) fn package_tool(
                 };
                 // Package identities are immutable: sibling tools reuse the verified bytes.
                 let runtime = std::sync::Arc::new(runtime);
-                cache.keep_runtime_payload(package, std::sync::Arc::clone(&runtime));
+                cache.keep_runtime_payload(package.clone(), std::sync::Arc::clone(&runtime));
                 runtime
             }
         };
         let Some(tool) = materialize_tool(entry, declaration, &runtime)? else { return Ok(None) };
-        cache.tools.insert(identity, std::sync::Arc::new(tool.clone()));
+        cache.keep_tool(&package, &declaration.name, std::sync::Arc::new(tool.clone()));
         Ok(Some(tool))
     })
 }
@@ -776,8 +770,8 @@ mod tool_cache_tests {
         // A fresh materialization is a different mechanic (mechanics compare by identity).
         assert_eq!(first.execute, again.execute, "the second read must be the kept tool");
         store.tool_cache().with(|cache| {
-            assert_eq!(cache.tools.len(), 1);
-            assert_eq!(cache.runtime_payloads.len(), 1);
+            assert_eq!(cache.kept_tools(), 1);
+            assert_eq!(cache.kept_packages(), 1);
         });
         // A sibling tool reuses the kept runtime bytes.
         let (sibling_entry, sibling) = basis
@@ -789,8 +783,8 @@ mod tool_cache_tests {
         let sibling_tool = package_tool(&store, &sibling_entry, &sibling).unwrap().unwrap();
         assert_ne!(sibling_tool.execute, first.execute);
         store.tool_cache().with(|cache| {
-            assert_eq!(cache.tools.len(), 2);
-            assert_eq!(cache.runtime_payloads.len(), 1);
+            assert_eq!(cache.kept_tools(), 2);
+            assert_eq!(cache.kept_packages(), 1);
         });
         drop(store);
         let _ = std::fs::remove_dir_all(folder("hit"));
@@ -815,7 +809,7 @@ mod tool_cache_tests {
         .unwrap();
         // No package has that digest, so a miss reads no runtime and finds no tool.
         assert!(package_tool(&store, &other, &declaration).unwrap().is_none());
-        store.tool_cache().with(|cache| assert_eq!(cache.tools.len(), 1));
+        store.tool_cache().with(|cache| assert_eq!(cache.kept_tools(), 1));
         drop(store);
         let _ = std::fs::remove_dir_all(folder("miss"));
     }

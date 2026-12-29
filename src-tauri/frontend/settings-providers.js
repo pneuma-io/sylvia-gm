@@ -72,8 +72,8 @@
   function openSettings(tab = 'models') {
     settingsReturnFocus = document.activeElement;
     const selectedTab = VALID_SETTINGS_TABS.has(tab) ? tab : 'models';
-    // How the last import or delete went was told then. Here it would read as news.
-    $('character-card-outcome').textContent = '';
+    // How the last delete went was told then. Here it would read as news.
+    $('lorebook-library-status').textContent = '';
     // Shown first: a hidden pane ignores the tab's scroll reset, so a reopen would keep the old offset.
     $('settings-overlay').hidden = false;
     showSettingsTab(selectedTab);
@@ -971,6 +971,9 @@
   /** @type {JsonRecord | null} */
   let claudeAccountStatus = null;
   let claudeInstallOutcome = false;
+  function claudeAccountSnapshot() {
+    return claudeAccountStatus || {};
+  }
   // The Accounts page shows one subscription flow at a time. Opening the Claude view never starts
   // Claude Code; only its buttons do, plus the read-only poll while a download or sign-in is unfinished.
   /** @param {string} view */
@@ -1904,6 +1907,7 @@
   window.SylviaSettingsProviders = {
     beginModelConnection,
     chatgptAccountSnapshot,
+    claudeAccountSnapshot,
     clearStaleDiscoveredProviderCapacity,
     closeSettings,
     continueModelConnection,

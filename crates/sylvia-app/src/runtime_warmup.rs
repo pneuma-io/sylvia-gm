@@ -17,11 +17,11 @@ use crate::package_runtime::{
 };
 use std::sync::Arc;
 use sylvia_domain::authority::{LifecycleState, PackageRole};
-use sylvia_store::tool_cache::PackageIdentity;
+use sylvia_store::tool_cache::{PackageIdentity, KEPT_RULES_BYTE_BUDGET};
 use sylvia_store::{AuthorityStore, StoreResult};
 
 /// At most this many runtimes are warmed: the few a player opens first. Every one is parsed in
-/// turn, and each stays in the cache until newer parses push it out.
+/// turn, and each stays in the cache until newer parses push it out ([`that_fit`]).
 pub const WARMED_RUNTIMES: usize = 3;
 
 /// The packages whose runtimes to warm: the primary packages of the active campaigns, most
@@ -108,6 +108,22 @@ pub fn newer_bundled(
         }
     }
     newer
+}
+
+/// The first of `more` that can be kept beside `held`: warming one more would push out one that was
+/// just warmed, the one likeliest to be opened first of all.
+pub fn that_fit(
+    held: &[(PackageIdentity, Arc<Vec<u8>>)],
+    mut more: Vec<(PackageIdentity, Arc<Vec<u8>>)>,
+) -> Vec<(PackageIdentity, Arc<Vec<u8>>)> {
+    let mut bytes: usize = held.iter().map(|(_, runtime)| runtime.len()).sum();
+    let fits = |(_, runtime): &(PackageIdentity, Arc<Vec<u8>>)| {
+        bytes += runtime.len();
+        bytes <= KEPT_RULES_BYTE_BUDGET
+    };
+    let count = more.iter().map(fits).take_while(|fits| *fits).count();
+    more.truncate(count);
+    more
 }
 
 /// Parse each runtime into the process-wide cache, one after another. Off the store thread, on a

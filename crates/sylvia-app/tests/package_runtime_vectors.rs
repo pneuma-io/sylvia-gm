@@ -155,7 +155,7 @@ fn every_case_validates_as_python() {
         // Changed on purpose since values are read by type: a runtime 0.4.1's validator crashed on
         // (`unhashable type`) is refused as an invalid executable layer (VE1), one whose tool's
         // `metadata.category` is `false` or `[]` is refused (VE2), and a runtime `format` that is not
-        // the integer 1 does not match its manifest (VP1).
+        // the integer 1 does not match its manifest (VP1). Cases 75 and 540 fit the larger node cap (D34).
         let wanted = intended::expected("package_runtime", &format!("{index} result"), &actual, &wanted);
         if json_difference(&actual, &wanted).is_some() {
             failures.push(format!("case {index}: python {wanted}\n  rust {actual}"));
@@ -307,13 +307,13 @@ fn oversized_runtime_is_refused_before_parsing() {
     );
 }
 
-/// The package runtime's node cap (`differences.md` D34): admission counts the nodes of the
-/// runtime with its parameter declarations resolved, and admits at most 600,000 (0.4.1 admitted
-/// at most 501,000). The signal-and-static fixture is padded with a `narrative` list to exactly
-/// the cap, then to one node more.
+/// The package runtime's node cap (`differences/larger-rulesets-install.md`): admission counts the
+/// nodes of the runtime with its parameter declarations resolved, and admits at most 1,200,000. The
+/// signal-and-static fixture is padded with a `narrative` list to exactly the cap, then to one node
+/// more.
 #[test]
 fn a_runtime_at_the_node_cap_is_admitted_and_one_node_more_is_refused() {
-    const CAP: usize = 600_000;
+    const CAP: usize = 1_200_000;
     let vectors = vectors();
     let fixture = vectors["shipped"]
         .as_array()

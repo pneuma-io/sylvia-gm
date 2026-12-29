@@ -13,6 +13,7 @@ use crate::library_sources::LibraryOwner;
 use crate::plan_snapshot::PlanSnapshotOwner;
 use sylvia_base::JsonMap;
 use sylvia_domain::package_library::{PackageCandidate, ParticipantArtifactDeclaration};
+use sylvia_store::tool_cache::ToolCache;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 /// One owned handle to the store, for synchronous Builder callbacks.
@@ -38,6 +39,10 @@ impl BlockingStore {
 
 impl LibraryOwner for BlockingStore {
     type Error = StoreError;
+
+    fn kept_packages(&self) -> Option<&ToolCache> {
+        Some(self.store.tool_cache())
+    }
 
     fn package_candidates(&self) -> StoreResult<Vec<PackageCandidate>> {
         self.run(|store| AuthorityStore::package_candidates(store))

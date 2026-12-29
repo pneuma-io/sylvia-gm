@@ -437,7 +437,7 @@ pub async fn run_scenario_through_updates(
         return scenario_result(scenario, steps, Err(ScenarioError::raised("RollSourceAlreadyInstalled")));
     };
     let context = ScenarioContext { archive, scenario, owner, updates, rolls: &rolls };
-    let mut played = Played { receipt: None, tool_results: Vec::new(), updates: 0 };
+    let mut played = Played { receipt: None, tool_results: Vec::new(), updates: 0, last_action: None };
     let mut from = 0;
     // A refused value's record is gone once its owner closes, so each span's are kept here.
     let mut not_worked_out: Vec<Json> = Vec::new();
@@ -580,6 +580,8 @@ struct Played {
     tool_results: Vec<JsonMap>,
     /// How many `rules_update` steps have been played.
     updates: usize,
+    /// The saved action of the last receipt a turn followed.
+    last_action: Option<String>,
 }
 
 /// What every step plays through: the scenario's owner, its turn owner and its one loop.
@@ -645,16 +647,20 @@ async fn play_turn(
 ) -> Result<(), ScenarioError> {
     let store = context.store;
     // `receipt.get("action_id") if responding and receipt else None`, then `not player_action_id`.
-    let player_action_id = if responding {
-        played
-            .receipt
-            .as_ref()
-            .and_then(|receipt| receipt.get("action_id"))
-            .and_then(Json::as_str)
-            .filter(|id| !id.is_empty())
-            .map(str::to_owned)
-    } else {
-        None
+    // `again` (Sylvia's own scenarios): the same saved action as a turn before this one, asked for late.
+    let receipt = played.receipt.as_ref();
+    let saved = receipt
+        .and_then(|receipt| receipt.get("action_id"))
+        .and_then(Json::as_str)
+        .filter(|id| !id.is_empty())
+        .map(str::to_owned);
+    if saved.is_some() {
+        played.last_action.clone_from(&saved);
+    }
+    let player_action_id = match (responding, flag(step, "again")) {
+        (false, _) => None,
+        (true, false) => saved,
+        (true, true) => played.last_action.clone(),
     };
     if responding && player_action_id.is_none() {
         return Err(ScenarioError::Script("A response requires a saved player action.".into()));
@@ -1300,6 +1306,11 @@ async fn play_step(
         let offers = sylvia_app::authority::advancement::level_up_offers(store, CAMPAIGN_ID).await?;
         observations
             .insert("level_up_offers".into(), Json::Array(offers.into_iter().map(Json::Object).collect()));
+    }
+    // `whats_next` (Sylvia's own scenarios): what the page tells the player they can do now.
+    if expect.iter().any(|item| item.get("subject").and_then(Json::as_str) == Some("whats_next")) {
+        let next = sylvia_app::authority::whats_next::whats_next(store, SESSION_ID, CAMPAIGN_ID).await?;
+        observations.insert("whats_next".into(), next.map_or(Json::Null, Json::Object));
     }
     let failures = assertions(expect, &observations)?;
     let mut coverage = checked_outcomes(expect, played.receipt.as_ref(), &played.tool_results);

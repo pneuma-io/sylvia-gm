@@ -11,7 +11,7 @@
 //! an `internal_error` with that class, which the owner reports as its internal-error reply.
 
 use crate::campaign_archive::{
-    failure, limit, EXPECTED_SCHEMA_EXTENSION_PROVENANCE, FORMAT_ID,
+    failure, limit, CORRECTIONS_SCHEMA_EXTENSION_PROVENANCE, EXPECTED_SCHEMA_EXTENSION_PROVENANCE, FORMAT_ID,
     PRE_EFFORT_SOURCE_AUTHORITY_SCHEMA_VERSION, PRIVATE_FORMAT_VERSION, PRIVATE_MEMBER_NAME,
     PRODUCT_GENERATION, PRODUCT_ID, PURGE_SCHEMA_EXTENSION_PROVENANCE, SOURCE_AUTHORITY_SCHEMA_VERSION,
 };
@@ -396,7 +396,8 @@ impl WriterClaims {
             return false;
         }
         let expected = EXPECTED_SCHEMA_EXTENSION_PROVENANCE.map(|row| row.0);
-        let known = |name: &str| expected.contains(&name) || name == PURGE_SCHEMA_EXTENSION_PROVENANCE.0;
+        let optional = [PURGE_SCHEMA_EXTENSION_PROVENANCE.0, CORRECTIONS_SCHEMA_EXTENSION_PROVENANCE.0];
+        let known = |name: &str| expected.contains(&name) || optional.contains(&name);
         let has = |name: &str| self.extension_names.iter().any(|held| held == name);
         // Every extension this build expects, and at least one it has never heard of.
         let newer_extensions =

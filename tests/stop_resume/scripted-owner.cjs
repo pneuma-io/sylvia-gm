@@ -332,6 +332,8 @@ class ScriptedOwner {
       this.changeChecks = (this.changeChecks || 0) + 1;
       return { epoch: 1, messages: this.changeChecks, campaign: this.changeChecks, gated: 0, held: false, live: {} };
     },
+    // The scripted model manages its own context, so an opening always fits.
+    opening_size: () => null,
     session_history_page: function ({ sessionId }) {
       const c = this.#session(sessionId);
       const messages = c.messages.map((message, index) => ({ session_id: c.session_id, sequence: index + 1,

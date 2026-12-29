@@ -46,6 +46,17 @@ pub fn automatic_step_left_message(aliases: &IndexMap<String, ModelMechanicsTool
     (!steps.is_empty()).then(|| control("automatic_step_left", &compact(&json!({"steps": steps}))))
 }
 
+/// The automatic step the rules refused, with the reason, now the GM's to make possible; `None` when
+/// this round does not offer it.
+pub fn automatic_step_refused_message(
+    aliases: &IndexMap<String, ModelMechanicsTool>,
+    refusal: &JsonMap,
+) -> Option<JsonMap> {
+    let steps = engine_steps(aliases);
+    (!steps.is_empty())
+        .then(|| control("automatic_step_refused", &compact(&json!({"steps": steps, "refusal": refusal}))))
+}
+
 /// The automatic steps this round's list has.
 fn engine_steps(aliases: &IndexMap<String, ModelMechanicsTool>) -> Vec<Json> {
     aliases
@@ -119,6 +130,20 @@ pub fn player_boundary_narration_message(
         "declared_player_intent_pending": player_intent_pending,
     });
     control("player_boundary", &compact(&data))
+}
+
+/// The player is owed a say before another turn begins: what to tell, and where to stop.
+pub fn story_goes_back_message(
+    boundary: &ModelDecisionBoundary,
+    current_player_action: Option<&str>,
+) -> JsonMap {
+    let data = json!({
+        "actor_id": text_or_null(boundary.actor_id.as_deref()),
+        "actor_name": text_or_null(boundary.actor_name.as_deref()),
+        "campaign_revision": boundary.campaign_revision,
+        "current_player_action": text_or_null(current_player_action),
+    });
+    control("story_goes_back", &compact(&data))
 }
 
 /// Validates the GM's request scope without interpreting the player's prose. `None` is a scope

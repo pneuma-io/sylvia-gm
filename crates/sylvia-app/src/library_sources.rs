@@ -4,16 +4,19 @@ use crate::package_materialization::snapshot_record;
 use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{PackageLockEntry, PackageRole};
 use sylvia_domain::error::DomainError;
+use sylvia_domain::package_archive::PACKAGE_MEMBER_BYTE_LIMIT;
 use sylvia_domain::package_library::{
     campaign_setting_entries, canonical_json_bytes, CandidateStatus, PackageCandidate,
 };
+use sylvia_store::tool_cache::ToolCache;
 use sylvia_store::{AuthorityStore, StoreError};
 
 const MAX_CANDIDATES: usize = 100;
 const MAX_PACKAGES: usize = 64;
 const MAX_PATHS_PER_PACKAGE: i64 = 512;
 const MAX_TOTAL_PATHS: usize = 2048;
-const MAX_TEXT_BYTES: i64 = 8 * 1024 * 1024;
+/// Whatever an installed package may hold can be read and copied, its runtime too.
+const MAX_TEXT_BYTES: i64 = PACKAGE_MEMBER_BYTE_LIMIT as i64;
 
 /// The owner reads `LibrarySourceReader` makes. Its own refusals convert into the owner's error
 /// type, as the owner reports them.
@@ -40,11 +43,20 @@ pub trait LibraryOwner {
     ) -> Result<String, Self::Error>;
     fn package_record(&self, package_id: &str, version: &str, sha256: &str) -> Result<JsonMap, Self::Error>;
     fn package_label(&self, package_id: &str, version: &str, sha256: &str) -> Result<String, Self::Error>;
+
+    /// What the owner keeps of its packages, when it keeps anything.
+    fn kept_packages(&self) -> Option<&ToolCache> {
+        None
+    }
 }
 
 /// The installed packages, through the store's synchronous reads.
 impl LibraryOwner for AuthorityStore {
     type Error = StoreError;
+
+    fn kept_packages(&self) -> Option<&ToolCache> {
+        Some(self.tool_cache())
+    }
 
     fn package_candidates(&self) -> Result<Vec<PackageCandidate>, StoreError> {
         AuthorityStore::package_candidates(self)

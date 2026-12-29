@@ -67,7 +67,7 @@ pub const HISTORY_ONLY_MESSAGE_KINDS: [SessionMessageKind; 2] =
 /// Evidence, by its content `kind`, only the session history shows: the GM exchange's records
 /// (its request journal and native records, context checkpoints, tool calls and results, receipts,
 /// corrections and the steps of an engine turn).
-pub const HISTORY_ONLY_EVIDENCE: [&str; 20] = [
+pub const HISTORY_ONLY_EVIDENCE: [&str; 22] = [
     "automatic_engine_transition_completed",
     "automatic_engine_transition_requested",
     "gm_fixed_tool_refusal",
@@ -84,7 +84,9 @@ pub const HISTORY_ONLY_EVIDENCE: [&str; 20] = [
     "provider_empty_completion",
     "provider_forced_tool_call_missing",
     "provider_forced_tool_json_normalized",
+    "provider_player_turn_step",
     "provider_repeated_player_facing_response",
+    "provider_story_goes_back",
     "provider_tool_calls",
     "provider_tool_results",
     "working_context_checkpoint",
