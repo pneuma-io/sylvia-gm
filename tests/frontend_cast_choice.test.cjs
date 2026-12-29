@@ -86,6 +86,9 @@ test('a chosen spell and slot reach the selection; a spell the actor cannot cast
 
 test('an area is drawn at the size the chosen slot gives', () => {
   const { api, map } = setup();
+  // A cast at a point, not at a creature.
+  const { target, ...bindings } = map.actions.find((/** @type {any} */ action) => action.id === 'cast').bindings;
+  map.actions.find((/** @type {any} */ action) => action.id === 'cast').bindings = { ...bindings, origin: 'aim_point' };
   const hero = map.data.entities.find((/** @type {any} */ entity) => entity.id === 'hero');
   const targeting = { action: 'cast', shape: 'sphere', size: 20 };
   hero.castable_spells = [
