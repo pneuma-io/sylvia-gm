@@ -9,7 +9,7 @@ pub mod turn_state;
 
 use serde_json::Value as J;
 use std::sync::Mutex;
-use sylvia_agent::owner_port::{HeldWork, NarrationAttemptStart, OpeningReads, TurnOwner};
+use sylvia_agent::owner_port::{HeldWork, NarrationAttemptStart, OpeningReads, SavedReplies, TurnOwner};
 use sylvia_agent::stateless_mcp::listing::CatalogEntry;
 use sylvia_agent::stateless_mcp::AuthorityFailure;
 use sylvia_agent::stateless_mcp::ModelMechanicsTool;
@@ -544,6 +544,9 @@ pub struct Recorded {
     /// Sessions whose wire journal holds a correction control whose count differs from
     /// Python's (differences row 85).
     pub count_journals: Mutex<Vec<J>>,
+    /// Answers a request's saved replies in one read, as Sylvia's own owner does. The recordings
+    /// hold them one at a time, so by default they are asked for that way.
+    pub replies_at_once: bool,
 }
 
 impl Recorded {
@@ -572,7 +575,14 @@ impl Recorded {
             claude_floors: Mutex::default(),
             answered: Mutex::default(),
             count_journals: Mutex::default(),
+            replies_at_once: false,
         }
+    }
+
+    /// The same owner, answering a request's saved replies in one read.
+    pub fn with_replies_at_once(mut self) -> Self {
+        self.replies_at_once = true;
+        self
     }
 
     /// The same owner, told the assembly 0.4.1 ran from the adapter's recorded environment
@@ -1562,6 +1572,33 @@ impl TurnOwner for Recorded {
             serde_json::json!([session_id, response_id, provider_id, model_id]),
         );
         ready((!result.is_null()).then_some(result))
+    }
+    fn provider_continuations<'a>(
+        &'a self,
+        session_id: &'a str,
+        response_ids: &'a [String],
+        provider_id: &'a str,
+        model_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<SavedReplies>>> {
+        if !self.replies_at_once {
+            return ready(None);
+        }
+        let mut saved = SavedReplies::new();
+        let kwargs = serde_json::json!({"provider_id": provider_id, "model_id": model_id});
+        self.reads.lock().unwrap().retain(|read| {
+            let asked = |id: &&String| {
+                read["name"] == "provider_continuation"
+                    && read["args"] == serde_json::json!([session_id, id])
+                    && read["kwargs"] == kwargs
+            };
+            let Some(id) = response_ids.iter().find(asked) else { return true };
+            if !read["result"].is_null() {
+                saved.insert(id.clone(), Ok(std::sync::Arc::new(read["result"].clone())));
+            }
+            false
+        });
+        self.trail.lock().unwrap().push("provider_continuations".into());
+        ready(Some(saved))
     }
     fn package_record<'a>(
         &'a self,

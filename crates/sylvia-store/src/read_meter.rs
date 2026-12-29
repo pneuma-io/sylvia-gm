@@ -19,6 +19,9 @@ type Counters = BTreeMap<String, Arc<AtomicU64>>;
 
 static COUNTERS: Mutex<Option<Counters>> = Mutex::new(None);
 
+/// Each store call's connection, in order.
+static READS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
 /// The calls that loaded a campaign's whole history.
 static WHOLE: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
@@ -27,7 +30,7 @@ static CHATS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Count from zero every connection opened from here on, until [`finish`].
 pub fn start() {
-    for loads in [&WHOLE, &CHATS] {
+    for loads in [&READS, &WHOLE, &CHATS] {
         loads.lock().unwrap_or_else(PoisonError::into_inner).clear();
     }
     *COUNTERS.lock().unwrap_or_else(PoisonError::into_inner) = Some(Counters::new());
@@ -37,6 +40,11 @@ pub fn start() {
 pub fn finish() -> Steps {
     let counters = COUNTERS.lock().unwrap_or_else(PoisonError::into_inner).take().unwrap_or_default();
     counters.into_iter().map(|(call, steps)| (call, steps.load(Ordering::SeqCst))).collect()
+}
+
+/// Between [`start`] and [`finish`], the `file:line` of each store call that opened a connection, in order.
+pub fn reads() -> Vec<String> {
+    READS.lock().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
 /// Between [`start`] and [`finish`], each call that loaded a campaign's whole history (`AuthorityStore::snapshot`), by
@@ -75,6 +83,7 @@ pub(crate) fn watch(connection: &mut Connection, caller: &Location<'_>) -> rusql
         None => return Ok(()),
         Some(counters) => Arc::clone(counters.entry(place(caller)).or_default()),
     };
+    READS.lock().unwrap_or_else(PoisonError::into_inner).push(place(caller));
     connection.progress_handler(
         1,
         Some(move || {

@@ -7,6 +7,7 @@
 //! next chunk.
 
 use super::context::{ProviderSessionAdapter, SessionProviderInput};
+use super::earlier_replies::EarlierReplies;
 use super::tagged::Tagged;
 use crate::json_map::truthy;
 use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_tools};
@@ -328,6 +329,30 @@ impl ProviderSessionAdapter {
         let session = input.session.fields();
         let chat_transport =
             matches!(transport, Some("chat_completions" | "responses" | "gemini_generate_content"));
+        // Whether the reply an exchange refers to was kept as one this provider and model must get back.
+        let required = |reference: &Json, flag: &str| {
+            let requirement = reference.get("requirement");
+            let field = |name: &str| requirement.and_then(|requirement| requirement.get(name));
+            field(flag) == Some(&Json::Bool(true))
+                && field("provider_id").and_then(Json::as_str) == Some(session.provider_id.as_str())
+                && field("model_id").and_then(Json::as_str) == Some(session.model_id.as_str())
+        };
+        // Whether an exchange is sent with its saved reply.
+        let needs_reply = |reference: &Json, tool_calls: bool| {
+            resend_reasoning
+                || (chat_transport && required(reference, "chat_completion_required"))
+                || (tool_calls && matches!(transport, Some("claude_code" | "anthropic_messages")))
+        };
+        let wanted = messages
+            .iter()
+            .filter_map(|message| {
+                let reference = message.get("_native_reference").filter(|reference| reference.is_object())?;
+                let tool_calls = message.get("tool_calls").is_some_and(truthy);
+                let response_id = reference.get("response_id")?;
+                needs_reply(reference, tool_calls).then(|| python_text(response_id))
+            })
+            .collect();
+        let mut earlier = EarlierReplies::new(self, input, wanted);
         let mut prepared = Vec::new();
         for (position, original) in messages.into_iter().enumerate() {
             let mut message = original;
@@ -336,19 +361,10 @@ impl ProviderSessionAdapter {
                 message.shift_remove("reasoning_content");
             }
             let reference = message.shift_remove("_native_reference");
-            let Some(Json::Object(reference)) = reference else {
+            let Some(reference) = reference.filter(Json::is_object) else {
                 prepared.push(message);
                 continue;
             };
-            let requirement =
-                reference.get("requirement").cloned().unwrap_or_else(|| Json::Object(JsonMap::new()));
-            let required = |flag: &str| {
-                requirement.get(flag) == Some(&Json::Bool(true))
-                    && requirement.get("provider_id").and_then(Json::as_str)
-                        == Some(session.provider_id.as_str())
-                    && requirement.get("model_id").and_then(Json::as_str) == Some(session.model_id.as_str())
-            };
-            let chat_metadata_required = chat_transport && required("chat_completion_required");
             let tool_calls = message.get("tool_calls").is_some_and(truthy);
             if tool_calls && transport == Some("claude_code") {
                 // A fresh Claude Code process replays this exchange as a kept process sent it,
@@ -356,26 +372,13 @@ impl ProviderSessionAdapter {
                 // the blocks only save cost: missing, foreign or mismatched ones leave the saved
                 // message as it is.
                 let response_id = reference.get("response_id").ok_or_else(|| missing_key("response_id"))?;
-                let native = self
-                    .turn_owner()?
-                    .provider_continuation(
-                        input.session.session_id(),
-                        &python_text(response_id),
-                        &session.provider_id,
-                        &session.model_id,
-                    )
-                    .await?;
+                let native = earlier.reply(&python_text(response_id)).await?;
                 let mut blocks = native
                     .as_ref()
                     .and_then(|native| native.get("anthropic_content"))
                     .filter(|blocks| native_tool_ids(blocks) == saved_tool_ids(&message));
-                if let (Some(native), Some(_)) = (&native, &blocks) {
-                    let context_owner = self.gm_context_owner(input).await?;
-                    if context_owner
-                        .is_some_and(|owner| native.get("context_owner") != Some(&Json::Object(owner)))
-                    {
-                        blocks = None;
-                    }
+                if blocks.is_some() && earlier.is_foreign(native.as_deref()).await? {
+                    blocks = None;
                 }
                 if let Some(blocks) = blocks {
                     let mut blocks = blocks.clone();
@@ -392,34 +395,20 @@ impl ProviderSessionAdapter {
                 prepared.push(message);
                 continue;
             }
-            if resend_reasoning
-                || chat_metadata_required
-                || (tool_calls && transport == Some("anthropic_messages"))
-            {
+            if needs_reply(&reference, tool_calls) {
                 let response_id = reference.get("response_id").ok_or_else(|| missing_key("response_id"))?;
-                let native = self
-                    .turn_owner()?
-                    .provider_continuation(
-                        input.session.session_id(),
-                        &python_text(response_id),
-                        &session.provider_id,
-                        &session.model_id,
-                    )
-                    .await?;
-                let context_owner = self.gm_context_owner(input).await?;
-                if let (Some(native), Some(owner)) = (&native, &context_owner) {
-                    if native.get("context_owner") != Some(&Json::Object(owner.clone())) {
-                        return Err(rejected_with(
-                            "Native continuation belongs to another model context",
-                            "provider_native_continuation_mismatch",
-                        ));
-                    }
+                let native = earlier.reply(&python_text(response_id)).await?;
+                if earlier.is_foreign(native.as_deref()).await? {
+                    return Err(rejected_with(
+                        "Native continuation belongs to another model context",
+                        "provider_native_continuation_mismatch",
+                    ));
                 }
                 if chat_transport {
                     message = attach_chat_metadata(
                         &message,
                         native.as_ref().and_then(|native| native.get("chat_completion_metadata")),
-                        required("chat_completion_required"),
+                        required(&reference, "chat_completion_required"),
                     )?;
                 }
                 if resend_reasoning {
@@ -435,14 +424,14 @@ impl ProviderSessionAdapter {
                     if native_fields {
                     } else if let Some(reasoning) = saved_reasoning {
                         message.insert("reasoning_content".into(), reasoning.into());
-                    } else if required("reasoning_required") {
+                    } else if required(&reference, "reasoning_required") {
                         return Err(rejected_with("Required provider reasoning is unavailable; restore a backup or an export including Thinking.", "provider_native_continuation_missing"));
                     }
                     prepared.push(message);
                     continue;
                 }
                 let anthropic = native.as_ref().and_then(|native| native.get("anthropic_content"));
-                if required("anthropic_required") && anthropic.is_none() {
+                if required(&reference, "anthropic_required") && anthropic.is_none() {
                     return Err(rejected_with("This exchange requires native provider data that is unavailable. Restore a backup or an \
                          export that includes Thinking.", "provider_native_continuation_missing"));
                 }
