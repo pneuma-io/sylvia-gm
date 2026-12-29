@@ -723,8 +723,8 @@ impl Recorded {
             panic!("Rust made an extra call: {name} {args} (caller {actor:?})")
         };
         let mut read = reads.remove(position);
-        // docs/rust-port/differences/replies-stay-quick.md: where Python loaded a chat twice in a row, Rust
-        // loads it once and goes on from Python's later answer.
+        // docs/rust-port/differences/replies-stay-quick.md: a chat recorded as read twice in a row is read
+        // once now, and the later recorded answer is the one that counts.
         while name == "session_context" && read.get("callbacks").is_none() {
             let again = reads.iter().position(&mine);
             let Some(at) = again.filter(|at| session_read(&reads[*at]) && reads[*at]["args"] == args) else {
