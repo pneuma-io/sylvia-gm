@@ -25087,11 +25087,11 @@ fn ice_knife_bursts_over_whoever_is_near_its_target() {
         let thrown = cast.commits(json!([wolf_hp_is(8), bram_hp_is(bram)]));
         let result = cast.play_steps_then(&format!("map-cast-ice-knife-{name}"), vec![thrown], |directory| {
             passes_startup_check(directory);
-            // The map asks for the creature it is thrown at, and for no point or area.
+            // The map asks for the creature it is thrown at, and draws the burst around it.
             let offers = &stored(directory, "state")["castable_spells"]["actors"]["neri"];
             let knife =
                 offers.as_array().unwrap().iter().find(|offer| offer["spell"] == "ice_knife").unwrap();
-            assert_eq!(knife["targeting"], json!({"action": "cast-spell"}));
+            assert_eq!(knife["targeting"], json!({"action": "cast-spell", "shape": "sphere", "size": 5}));
         });
         assert!(passed(&result), "{name}: {}", serde_json::to_string_pretty(&result).unwrap());
     }
@@ -25104,6 +25104,23 @@ fn ice_knife_bursts_over_whoever_is_near_its_target() {
             json!([wolf_hp_is(8), holds("neri", "hp", json!(hp))]),
         );
     }
+}
+
+/// One Ice Knife from the map: the creature it hits and one exactly 5 ft from it save against the burst, one a
+/// fifth of a foot further off is untouched, and one slot is spent.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ice_knife_from_the_map_spares_whoever_is_outside_its_ring() {
+    let outside = rift_member(1, "bram", Some("companion")).1;
+    let cast = NeriCast::new("ice_knife", "cast-spell", "spell_slot_1", json!({"target": "wolf-1"}))
+        .wolf_at(30.0)
+        .with_bram([30.0, 10.0, 0.0])
+        .with("oren", [30.0, -10.2, 0.0], outside)
+        .dice([rolled(20, &[15]), rolled(10, &[1]), rolled(6, &[1, 1]), rolled(20, &[1, 1])].concat());
+    cast.passes(
+        "map-cast-ice-knife-in-and-out",
+        json!([wolf_hp_is(8), bram_hp_is(10), holds("oren", "hp", json!(12))]),
+    );
 }
 
 /// The creatures the Game Master names for Ice Knife's burst in a fight don't count: the map says who is there.
