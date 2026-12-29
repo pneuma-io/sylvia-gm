@@ -360,22 +360,46 @@
       if (head) head.after(note);
       else panel.prepend(note);
     }
+    /**
+     * Ask Sylvia to close, and go on asking while it is still saving. Every ask joins the same close.
+     * The connection ending after that is Sylvia having closed.
+     * @returns {Promise<{ status: string, clean?: boolean, message?: string }>}
+     */
+    const closeSylvia = async () => {
+      let saving = false;
+      for (;;) {
+        try {
+          const answer = await postResponse('/api/stop', {
+            method: 'POST',
+            headers,
+            credentials: 'same-origin',
+          });
+          if (answer.status !== 'closing') return answer;
+        } catch (/** @type {any} */ error) {
+          if (saving && error.code === 'outcome_unknown') return { status: 'closed' };
+          throw error;
+        }
+        saving = true;
+        status.textContent = 'Sylvia is still saving. It closes by itself when that is done.';
+      }
+    };
     stopButton.onclick = async () => {
+      const frame = /** @type {HTMLElement} */ (document.getElementById('session-frame'));
       stopButton.disabled = true;
       try {
         await window.SylviaGMFrontend.flushBrowserDrafts();
-        await postResponse('/api/stop', {
-          method: 'POST',
-          headers,
-          credentials: 'same-origin',
-        });
+        status.textContent = 'Sylvia is closing…';
+        frame.inert = true;
+        const closed = await closeSylvia();
         stopped = true;
+        const where = remote ? 'WebUI stopped for all devices' : 'Local WebUI stopped';
         status.textContent =
-          (remote ? 'WebUI stopped for all devices' : 'Local WebUI stopped') +
-          ' · Saved work retained · Launch again to continue.';
-        /** @type {HTMLElement} */ (document.getElementById('session-frame')).inert = true;
+          closed.clean === false
+            ? `${where} · ${closed.message}`
+            : `${where} · Saved work retained · Launch again to continue.`;
       } catch (/** @type {any} */ error) {
         status.textContent = error.message;
+        frame.inert = false;
         stopButton.disabled = false;
       }
     };

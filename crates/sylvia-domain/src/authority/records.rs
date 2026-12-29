@@ -3,8 +3,8 @@
 
 use super::{
     ActionStatus, CanonicalEventType, EventVisibility, LifecycleState, MechanicsChoiceAnswer,
-    MechanicsChoiceRequest, ModelDecisionOwner, PackageLock, Participant, PlayerProjectionKind, TurnStatus,
-    WriterRole,
+    MechanicsChoiceOption, MechanicsChoiceRequest, ModelDecisionOwner, PackageLock, Participant,
+    PlayerProjectionKind, TurnStatus, WriterRole,
 };
 use sylvia_base::{Json, JsonMap};
 
@@ -235,6 +235,20 @@ pub struct PendingMechanicsAction {
     /// The action had rolled dice when it asked. A question saved before this was kept says `false`
     /// either way; what may be done with the question is decided from the dice themselves.
     pub after_roll: bool,
+}
+
+impl PendingMechanicsAction {
+    /// The offer's own "no", when the question is one: setting it aside goes on with this option.
+    pub fn goes_on_with(&self) -> Option<&MechanicsChoiceOption> {
+        let decline = self.choice.decline.as_deref()?;
+        self.choice.options.iter().find(|option| option.option_id == decline)
+    }
+
+    /// Whether the player is asked for an answer and not offered to set the question aside, which would
+    /// take back a roll they have seen. Its card and every sentence about it go by this.
+    pub fn roll_stands(&self) -> bool {
+        self.after_roll && self.goes_on_with().is_none()
+    }
 }
 
 /// One interrupted narration.

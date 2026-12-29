@@ -1312,7 +1312,8 @@ impl ClaudeProvider {
                 } else {
                     RetryReason::Failed
                 };
-                runtime_retries.waiting(reason);
+                let seconds = event.get("retry_delay_ms").and_then(Json::as_f64).unwrap_or(0.0) / 1000.0;
+                runtime_retries.waiting(reason, seconds);
                 continue;
             }
             runtime_retries.went_on();

@@ -9,6 +9,7 @@
 use crate::authority_store::AuthorityStore;
 use crate::error::{authority_coded, rejected, schema_identity, StoreError, StoreResult};
 use crate::guided_start::{campaign_operation_hit_on, insert_campaign_operation, NewOperation};
+use crate::mechanics_choices::table_exists;
 use crate::rows::{exists, named_rows, stored_text, text_is, value_int};
 use crate::schema::{self, Known, CAMPAIGN_SCHEMA_VERSION, PURGE_EXTENSION_NAME};
 use crate::stored_construction::OperationResult;
@@ -56,6 +57,11 @@ const CAMPAIGN_TABLES: [&str; 23] = [
     "participants",
     "turns",
 ];
+
+/// The tables of the questions the rules asked, which a save has once they first asked one. Deleted
+/// before the actions the answers name.
+const QUESTION_TABLES: [&str; 3] =
+    ["pending_mechanics_actions", "pending_mechanics_action_aliases", "mechanics_choice_resolutions"];
 
 /// The tables deleted by campaign before the operations, children before parents.
 const DELETED_TABLES: [&str; 10] = [
@@ -130,6 +136,18 @@ fn verify_campaign_purge_cleanup(connection: &Connection, campaign_id: &str) -> 
             &format!("SELECT 1 FROM \"{table}\" WHERE campaign_id = ? LIMIT 1"),
             &[&campaign_id],
         )? {
+            return Err(schema_identity("Campaign purge left campaign-local authority"));
+        }
+    }
+    // The tables of the rules' open and answered questions come with the first question.
+    for table in QUESTION_TABLES {
+        if table_exists(connection, table)?
+            && exists(
+                connection,
+                &format!("SELECT 1 FROM \"{table}\" WHERE campaign_id = ? LIMIT 1"),
+                &[&campaign_id],
+            )?
+        {
             return Err(schema_identity("Campaign purge left campaign-local authority"));
         }
     }
@@ -241,6 +259,12 @@ impl AuthorityStore {
         }
         check_purge_basis(connection, command)?;
         connection.execute_batch("PRAGMA defer_foreign_keys = ON")?;
+        for table in QUESTION_TABLES {
+            if table_exists(connection, table)? {
+                connection
+                    .execute(&format!("DELETE FROM \"{table}\" WHERE campaign_id = ?"), [campaign_id])?;
+            }
+        }
         for table in DELETED_TABLES {
             connection.execute(&format!("DELETE FROM \"{table}\" WHERE campaign_id = ?"), [campaign_id])?;
         }

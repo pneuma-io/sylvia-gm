@@ -103,7 +103,10 @@ pub(crate) fn table_exists(connection: &Connection, name: &str) -> StoreResult<b
         .is_empty())
 }
 
-fn pending_on(connection: &Connection, campaign_id: &str) -> StoreResult<Option<PendingMechanicsAction>> {
+pub(crate) fn pending_on(
+    connection: &Connection,
+    campaign_id: &str,
+) -> StoreResult<Option<PendingMechanicsAction>> {
     let (columns, rows) = named_rows(
         connection,
         "SELECT * FROM pending_mechanics_actions WHERE campaign_id = ?",
@@ -112,14 +115,25 @@ fn pending_on(connection: &Connection, campaign_id: &str) -> StoreResult<Option<
     rows.into_iter().next().map(|values| pending_from_row(&Named { columns: &columns, values })).transpose()
 }
 
+/// What the player reads when something has to wait for the question the rules left open: what its card
+/// offers them.
+pub fn question_first(pending: &PendingMechanicsAction) -> &'static str {
+    if pending.roll_stands() {
+        "Answer the open question first."
+    } else {
+        "Answer or set aside the open question first."
+    }
+}
+
 /// Whether a question asked at `basis` may still be answered at `revision`: the one rule for a
 /// campaign that is saved while a question is open.
 ///
 /// An answer carries the action out again from the game state, the characters and the rules version
-/// the question was asked on, so it holds through any save that changed none of those. Only a
-/// Campaign File note is such a save: it writes a record beside the game and never into it. Every
-/// other save that moves a campaign on may change what the action reads, and so may a kind of save
-/// this rule has never heard of; after one, no answer fits.
+/// the question was asked on, so it holds through any save that changed none of those. Two kinds are
+/// such saves: a Campaign File note, which writes a record beside the game and never into it, and a
+/// rename, archive, move to Trash or restore, which changes the campaign's name, its place in the
+/// library and its sessions. Every other save that moves a campaign on may change what the action
+/// reads, and so may a kind of save this rule has never heard of; after one, no answer fits.
 ///
 /// The rules have the last word: the answer is accepted only if they come to the same question
 /// again.
@@ -132,23 +146,26 @@ pub(crate) fn answers_still_fit(
     if revision == basis {
         return Ok(true);
     }
-    // A campaign whose file has never held a note has no column for one.
-    let notes_are_kept = named_rows(connection, "PRAGMA table_info(campaign_revisions)", &[])?
-        .1
-        .iter()
-        .any(|column| text_is(&column[1], "continuity_operation_id"));
-    if !notes_are_kept {
+    // An older save has no column for a kind of revision it never held.
+    let columns = named_rows(connection, "PRAGMA table_info(campaign_revisions)", &[])?.1;
+    let beside_the_game: Vec<&str> = ["continuity_operation_id", "lifecycle_operation_id"]
+        .into_iter()
+        .filter(|kind| columns.iter().any(|column| text_is(&column[1], kind)))
+        .collect();
+    if beside_the_game.is_empty() {
         return Ok(false);
     }
     let saves = named_rows(
         connection,
-        "SELECT continuity_operation_id FROM campaign_revisions \
-         WHERE campaign_id = ? AND revision > ? AND revision <= ?",
+        &format!(
+            "SELECT {} FROM campaign_revisions WHERE campaign_id = ? AND revision > ? AND revision <= ?",
+            beside_the_game.join(", ")
+        ),
         &[&campaign_id, &basis, &revision],
     )?
     .1;
     Ok(basis.checked_add(saves.len() as i64) == Some(revision)
-        && saves.iter().all(|save| !matches!(save[0], rusqlite::types::Value::Null)))
+        && saves.iter().all(|save| save.iter().any(|kind| !matches!(kind, rusqlite::types::Value::Null))))
 }
 
 /// The receipt of a choice still awaiting the player.

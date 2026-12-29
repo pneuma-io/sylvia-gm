@@ -1,10 +1,10 @@
 //! Reversible campaign lifecycle operations, the application half: rename, archive, restore from
 //! the archive or Trash, and trash. The store half is `sylvia_store::lifecycle`.
 //!
-//! Each refuses a campaign awaiting a mechanics choice, checks every identity, looks for the
-//! receipt before and after taking the campaign's owner lane, reserves the campaign's transition
-//! (refused, not queued, while campaign work runs) and commits. The operation only refuses work
-//! once the owner is closing.
+//! Each checks every identity, looks for the receipt before and after taking the campaign's owner
+//! lane, reserves the campaign's transition (refused, not queued, while campaign work runs) and
+//! commits. The operation only refuses work once the owner is closing. A question the rules left open
+//! doesn't stand in the way: it stays saved as it is, and a restored campaign asks it again.
 //!
 //! The purge is here too: the irreversible end of the same lifecycle, under the same lane and
 //! transition reservation.
@@ -69,10 +69,6 @@ pub async fn purge_campaign(
     let _lane = store.lanes().owner.acquire(campaign_id).await;
     if let Some(existing) = purge_receipt(store, operation_id, &payload_sha256).await? {
         return Ok(existing);
-    }
-    let owned = campaign_id.to_owned();
-    if store.call(move |store| store.mechanics_choice_is_pending(&owned)).await? {
-        return Err(rejected_with("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
     }
     let _transition = store.lanes().work.reserve_transition(campaign_id).await?;
     let mut external_prepared = false;
@@ -262,10 +258,6 @@ async fn lifecycle_operation(
     display_name: Option<&str>,
     designated_session_id: Option<&str>,
 ) -> StoreResult<CampaignLifecycleResult> {
-    let owned = campaign_id.to_owned();
-    if store.call(move |store| store.mechanics_choice_is_pending(&owned)).await? {
-        return Err(rejected_with("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
-    }
     let identities_valid = validate_authority_identity(operation_id, "Campaign operation identity", false)
         .is_ok()
         && validate_authority_identity(campaign_id, "Campaign identity", false).is_ok()

@@ -28,6 +28,11 @@ harness = false
 name = "webui_files"
 harness = false
 
+# Runs the real WebUI host with itself as the owner, like `webui_files`.
+[[test]]
+name = "webui_stop"
+harness = false
+
 # Dictation against the native libraries the product ships (Windows): runs itself again under
 # each OpenBLAS thread setting, before the library loads. Never part of check.sh; see the
 # dictation check in docs/rust-port/README.md.

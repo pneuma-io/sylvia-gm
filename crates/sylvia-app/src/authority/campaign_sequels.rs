@@ -27,6 +27,7 @@ use sylvia_domain::session::{
 };
 use sylvia_domain::value_ops::py_type_name;
 use sylvia_domain::DomainError;
+use sylvia_store::mechanics_choices::question_first;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 fn coded(kind: &'static str, message: &str) -> StoreError {
@@ -121,8 +122,8 @@ fn preview(
     if member(&ending, "open_world")? != &Json::Bool(true) {
         return Err(rejected("This ending does not support later adventures with this party"));
     }
-    if store.pending_mechanics_action(campaign_id)?.is_some() {
-        return Err(rejected_with("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
+    if let Some(pending) = store.pending_mechanics_action(campaign_id)? {
+        return Err(rejected_with(question_first(&pending), "mechanics_choice_pending"));
     }
     if store.interruptions(campaign_id)?.iter().any(|item| item.retryable)
         || store.pending_player_response(campaign_id)?.is_some()

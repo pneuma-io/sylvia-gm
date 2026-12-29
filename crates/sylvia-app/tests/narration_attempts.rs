@@ -382,7 +382,9 @@ async fn narration_attempts_answer_and_store_as_pythons_owner() {
         drop(handle);
         tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
     }
-    assert_eq!(count, 124, "the record's step count");
+    // Three of the original steps are not here: they refused a disconnected attempt's token, flush
+    // and completion, and a reply now goes on while its page is away (`sylvia-owner`'s lease tests).
+    assert_eq!(count, 121, "the record's step count");
     let python = folder.join("python.sqlite3");
     std::fs::write(&python, gunzip(&vectors.join("final.sqlite3.gz"))).unwrap();
     let (rust_rows, python_rows) = (table_rows(&database, &rust_ids), table_rows(&python, &python_ids));

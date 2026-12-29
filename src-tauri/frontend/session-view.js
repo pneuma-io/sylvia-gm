@@ -41,11 +41,10 @@
     'selectedIndexEntry',
     'selectedSessionEntry',
   ]);
-  const { restoreSelectedSessionDraft, saveSelectedSessionDraft, submitInput } = lateBound('SylviaPlayLoop', [
-    'restoreSelectedSessionDraft',
-    'saveSelectedSessionDraft',
-    'submitInput',
-  ]);
+  const { restoreSelectedSessionDraft, saveSelectedSessionDraft, submitInput, tellReplyDue } = lateBound(
+    'SylviaPlayLoop',
+    ['restoreSelectedSessionDraft', 'saveSelectedSessionDraft', 'submitInput', 'tellReplyDue'],
+  );
   const { renderSidebarState } = lateBound('SylviaShell', ['renderSidebarState']);
   // ---- End of imports ----
   /**
@@ -100,6 +99,8 @@
       if (selectedCampaignOpening() === opening) void openCampaign(opening.campaignId, opening.sessionId);
     });
     refreshSessionInputAdmission();
+    if (!failed.length && !loading.length && state.activeSessionRole === 'dm')
+      void tellReplyDue(opening.campaignId, opening.sessionId);
   }
   /**
    * Say that the open campaign's panels can't be read, with Retry, as an opening that fails does. A chat that

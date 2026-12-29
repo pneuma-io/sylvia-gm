@@ -63,7 +63,7 @@ fn reply_for(chat_id: &str, operation_id: &str) -> Option<Arc<ReplyControl>> {
 }
 
 /// `reply_status`: whether the message's reply is running and why it is waiting to be tried
-/// again, if it is. `stop_reply`: stop it. Either answers for that message's reply only.
+/// again, and until when, if it is. `stop_reply`: stop it. Either answers for that message's reply only.
 fn reply_action(action: &str, chat_id: &str, operation_id: &str) -> DispatchResult {
     let reply = reply_for(chat_id, operation_id);
     if action == "stop_reply" {
@@ -72,8 +72,14 @@ fn reply_action(action: &str, chat_id: &str, operation_id: &str) -> DispatchResu
         }
         return Ok(serde_json::json!({"stopped": reply.is_some()}));
     }
-    let retrying = reply.as_ref().and_then(|reply| reply.waiting()).map(|reason| reason.as_str());
-    Ok(serde_json::json!({"replying": reply.is_some(), "retrying": retrying}))
+    let wait = reply.as_ref().and_then(|reply| reply.waiting());
+    let mut status = serde_json::json!({
+        "replying": reply.is_some(), "retrying": wait.map(|wait| wait.reason.as_str())
+    });
+    if let Some(again_at) = wait.and_then(|wait| wait.again_at) {
+        status["again_at"] = again_at.into();
+    }
+    Ok(status)
 }
 
 params! {

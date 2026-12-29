@@ -162,8 +162,8 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
       'stop', 'retry', 'reconnect', 'initDictation', 'createHostBridge', 'editQueuedSend',
       'signalActiveStreamDisconnect', 'restoreDisconnectedStream', 'renderBuilderSession',
       'renderDMSession', 'ensureSessionActivity', 'finalizeSelectedConstruction', 'renameBuilderChat',
-      'deleteBuilderChat', 'setBuilderArchived', 'setCampaignArchived', 'renderHome', 'renderBuilderChatRail',
-      'deleteReusableLibraryEntry', 'respondToPlayerAction', 'goOnNow', 'openBuilderMode',
+      'deleteBuilderChat', 'setBuilderArchived', 'setCampaignArchived', 'archiveSelectedCampaign', 'renderHome', 'renderBuilderChatRail',
+      'deleteReusableLibraryEntry', 'respondToPlayerAction', 'goOnNow', 'resumeSelectedSession', 'openBuilderMode',
       'showSettingsTab', 'closeSettings', 'updateChatGPTConnection', 'selectChatGPTModel',
       'refreshAdminAudit', 'exportAdminAudit', 'selectDiscoveredProviderModel', 'exportSelectedCampaign',
       'toggleAdminAudit', 'copyVisibleAdminAudit',
@@ -304,6 +304,26 @@ test('Home archives a campaign through its existing owner lifecycle and filters 
   await h.setCampaignArchived('campaign', false);
   assert.match(h.node('builder-chat-rail').innerHTML, /data-builder-session-id="interview"/);
   assert.match(h.node('home-campaign-count').textContent, /1 ongoing/);
+});
+
+test('a stopped campaign with a question open is archived, a playing one says to stop first', async () => {
+  const h = harness();
+  const [chat] = [{ session_id: 'gm', role: 'dm', status: 'active' }];
+  h.state.campaigns = [{ campaign_id: 'campaign', display_name: 'Synthetic', revision: 4,
+    lifecycle: 'active', availability: 'ready', turn_status: 'open', sessions: [chat] }];
+  Object.assign(h.state, { activeCampaignId: 'campaign', activeSessionId: 'gm',
+    activeSnapshot: { campaign_id: 'campaign', revision: 4 } });
+  const asked = [];
+  h.state.bridge.archive_campaign = async (...args) => { asked.push(args.slice(1)); throw new Error('Still saving'); };
+  await h.archiveSelectedCampaign();
+  assert.deepEqual(asked, []);
+  assert.match(h.node('campaign-management-status').textContent, /Press Stop Session first, then Archive/);
+  chat.status = 'stopped';
+  await h.archiveSelectedCampaign();
+  assert.equal(asked.length, 1);
+  assert.match(h.node('campaign-management-status').textContent, /The campaign was not archived: Still saving/);
+  await h.setCampaignArchived('campaign', true);
+  assert.match(h.node('archive-action-status').textContent, /“Synthetic” was not archived.*: Still saving/);
 });
 
 test('reasoning picker shows owner defaults and saves the effort for this chat only', async () => {
@@ -2625,6 +2645,84 @@ test('a typed message takes the place of the reply the page was still asking for
   assert.equal(h.calls.submissions.length, 1);
 });
 
+/** A new window on a chat whose action was saved, and Sylvia closed before the Game Master was asked. */
+async function openedWithReplyDue({ offer = {}, changes = {}, before = () => {} } = {}) {
+  const h = harness(new Map(), { shippedDom: true });
+  configureGM(h);
+  const owner = { changes: { epoch: 'e', campaign: 1, gated: 0, busy: false, held: false, ...changes },
+    offer: offer && { action_id: 'roll', session_id: 'gm', automatic: true, available: true, ...offer } };
+  h.state.bridge.display_changes = async () => owner.changes;
+  h.state.bridge.campaign_panels = async () => ({
+    campaign_id: 'campaign', revision: 1, surfaces: [], response_action: owner.offer });
+  before(h);
+  await h.openCampaign('campaign', 'gm');
+  await h.flush();
+  return { h, owner, story: () => h.node('chronology').dataset.chronologyHtml || '' };
+}
+
+test('a chat opened with a reply still due shows Go on, and two quick presses ask for one reply', async () => {
+  const { h, owner, story } = await openedWithReplyDue();
+  assert.match(story(), /Your action is saved, but the Game Master hasn’t gone on yet\./);
+  assert.match(story(), /data-action="go-on">Go on</);
+  assert.equal(h.calls.submissions.length, 0, 'opening a chat asks for nothing by itself');
+  const presses = [h.goOnNow('gm'), h.goOnNow('gm')];
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 1);
+  const [command] = h.calls.submissions;
+  assert.deepEqual([command.player_action_id, command.automatic_response, command.user_text], ['roll', true, '']);
+  assert.doesNotMatch(story(), /go-on/);
+  owner.offer = null;
+  h.pending.get(command.attempt_id).resolve({ status: 'completed' });
+  await Promise.all(presses);
+  await h.showHome();
+  await h.openCampaign('campaign', 'gm');
+  await h.flush();
+  assert.doesNotMatch(story(), /go-on/);
+  assert.equal(h.calls.submissions.length, 1);
+});
+
+test('a chat opened with no reply due shows no Go on', async () => {
+  for (const [name, options] of Object.entries({
+    'nothing is due': { offer: null },
+    'the player asks for that reply themselves': { offer: { automatic: false } },
+    'it belongs to another chat': { offer: { session_id: 'other' } },
+    'the rules wait for an answer or the session is stopped': { offer: { available: false } },
+  })) {
+    const { h, story } = await openedWithReplyDue(options);
+    assert.doesNotMatch(story(), /go-on/, name);
+    assert.equal(h.calls.submissions.length, 0, name);
+  }
+});
+
+test('a chat opened while Sylvia is at work shows Go on only when that is over', async () => {
+  const { h, owner, story } = await openedWithReplyDue({ changes: { held: true } });
+  assert.doesNotMatch(story(), /go-on/, 'a reply is running');
+  const pass = async () => {
+    for (const [id, timer] of [...h.timers].filter(([, { ms, repeats }]) => !repeats && ms === 500)) {
+      h.timers.delete(id);
+      timer.fn();
+    }
+    await h.flush();
+  };
+  await pass();
+  assert.doesNotMatch(story(), /go-on/);
+  owner.changes = { ...owner.changes, held: false };
+  await pass();
+  assert.match(story(), /data-action="go-on">Go on</);
+  assert.equal(h.calls.submissions.length, 0);
+});
+
+test('a session resumed with a reply still due shows Go on', async () => {
+  const { h, owner, story } = await openedWithReplyDue({ offer: { available: false } });
+  assert.doesNotMatch(story(), /go-on/);
+  h.state.bridge.campaign_index = async () => h.state.campaigns;
+  h.state.bridge.resume_agent_session = async () => { owner.offer = { ...owner.offer, available: true }; };
+  await h.resumeSelectedSession();
+  await h.flush();
+  assert.match(story(), /data-action="go-on">Go on</);
+  assert.equal(h.calls.submissions.length, 0);
+});
+
 test('on-request actions wait for an explicit response without consuming typed input', async () => {
   const h = harness();
   configureGM(h);
@@ -2938,6 +3036,72 @@ test('stopped GM accepts replacement input while preserving its saved continuati
   assert.equal(h.state.sessionActivities.get('gm').retryBasis, null);
 });
 
+test('Stop answers at once and holds the story still until the stop is saved', async () => {
+  const h = harness();
+  configureGM(h);
+  const changes = { epoch: 7, messages: 0, campaign: 0, gated: 0, held: false,
+    live: { run: { active: 'a' }, activity_progress: null, context_status_hint: null, provisional: [] } };
+  const words = ['The door gives way.'];
+  let ending = [];
+  h.state.bridge.session_history_page = async () => ({ latest_sequence: 1 + words.length + ending.length, messages: [
+    { sequence: 1, message_id: 'user-1', kind: 'user', content: { text: 'I shoulder the door.' } },
+    ...words.map((text, index) => ({ sequence: 2 + index, message_id: `beat-${index}`, kind: 'canonical_reference',
+      canonical_sequence: 1 + index, content: { event_type: 'talk', safe_payload: { text } } })),
+    ...ending] });
+  h.state.bridge.player_projection_page = async () => ending.length ? [{ kind: 'retry', safe_payload: {
+    failed_attempt_id: ending[0].content.attempt_id, interruption_id: 'stopped', saved_changes: true } }] : [];
+  h.state.bridge.campaign_panels = async () => ({ campaign_id: 'campaign', revision: 1, surfaces: [] });
+  h.state.bridge.display_changes = async () => structuredClone(changes);
+  // The save that Stop waits for is held until `saved` settles.
+  const saved = deferred();
+  const presses = [];
+  h.state.bridge.interrupt_stream = (...args) => { presses.push(args); return saved.promise; };
+  await h.openCampaign('campaign', 'gm');
+  const running = h.submitInput('I shoulder the door.');
+  await h.flush();
+  const story = () => h.node('chronology').dataset.chronologyHtml;
+  const activity = h.state.sessionActivities.get('gm');
+  const poll = async () => {
+    changes.messages++;
+    h.timers.get(activity.projectionTimer).fn();
+    for (let n = 0; n < 20 && (n === 0 || activity.projectionPollBusy); n++) await h.flush();
+  };
+  await poll();
+  assert.match(story(), /The door gives way/);
+  // A read is under way when Stop is pressed, and comes back with more of the reply.
+  const late = deferred();
+  const read = h.state.bridge.display_changes;
+  h.state.bridge.display_changes = async () => { await late.promise; return read(); };
+  h.timers.get(activity.projectionTimer).fn();
+  await h.flush();
+
+  const stopping = h.stop();
+  await h.flush();
+  assert.equal(h.node('stop-btn').disabled, true, 'the press is answered at once');
+  assert.match(h.node('session-status-text').textContent, /Stopping/);
+  await h.stop();
+  assert.equal(presses.length, 1, 'a second press sends nothing');
+  words.push('Beyond it, something breathes.');
+  changes.messages++;
+  late.resolve();
+  for (let n = 0; n < 20 && activity.projectionPollBusy; n++) await h.flush();
+  await poll();
+  await poll();
+  assert.doesNotMatch(story(), /something breathes/, 'the reply grows no further');
+  assert.doesNotMatch(story(), /You stopped this reply/, 'nothing is called saved before it is');
+
+  const attempt = h.calls.submissions[0].attempt_id;
+  ending = [{ sequence: 4, message_id: 'terminal', kind: 'evidence', content: { kind: 'session_attempt_terminal',
+    attempt_id: attempt, status: 'interrupted', failure_category: 'user_cancelled' } }];
+  saved.resolve();
+  h.pending.get(attempt).resolve({ interruption: { interruption_id: 'stopped' } });
+  await stopping;
+  await running;
+  assert.match(story(), /something breathes[\s\S]*You stopped this reply\. Everything up to here is saved\./);
+  assert.equal(activity.phase, 'stopped');
+  assert.equal(h.node('player-input').disabled, false);
+});
+
 test('sending past a failed GM turn asks to Retry it or discard it and send', async () => {
   const h = harness();
   configureGM(h);
@@ -3004,6 +3168,20 @@ test('a limit that may be used-up credits says what else to check, after the usu
   const said = (more) => h.retryCardContent({ failure_category: 'rate_limit', ...more }, 'interruption', null).message;
   const also_check = 'If it keeps happening, check the plan and credits on the account with the provider.';
   assert.equal(said({ also_check }), `${said({})} ${also_check}`);
+});
+
+test('a turn that a service asked to wait for names the service and how long, not its ID', () => {
+  const h = harness();
+  h.state.modelChoices = [{ provider_id: 'prov-internal-id', provider_name: 'Example Cloud', model_id: 'm' }];
+  const said = (more) => h.retryCardContent(
+    { failure_category: 'rate_limit', asked_to_wait: { provider_id: 'prov-internal-id', ...more } }, 'interruption', null).message;
+  for (const wait of ['about 1 minute', 'about 61 minutes', 'about 24 hours'])
+    assert.ok(said({ wait }).endsWith(
+      ` Example Cloud asked for a wait of ${wait}. Try again later, or choose another model.`), said({ wait }));
+  const gone = said({ wait: 'about 2 hours', provider_id: 'removed-internal-id' });
+  assert.match(gone, / The model provider asked for a wait of about 2 hours\./);
+  assert.doesNotMatch(gone, /internal-id/);
+  assert.match(said({ wait: 'about 2 hours', also_check: 'Check the plan.' }), /another model\. Check the plan\.$/);
 });
 
 test('a used-up allowance says when it resets, on the player’s clock', () => {
@@ -3731,6 +3909,31 @@ for (const [uncertain, nativeString] of [[false, false], [true, false], [false, 
     assert.equal(h.calls.submissions.length, 1, 'narration is never retried silently');
   });
 }
+
+test('a reply cut off after some of its words is never said to have written nothing', async () => {
+  const h = harness();
+  configureGM(h);
+  const sequence = queueSnapshot('completed', [queueStep('Aim', 'committed')], { committed_action_ids: ['op-Aim'] });
+  storyHistory(h, [sequence]);
+  await h.openCampaign('campaign', 'gm');
+  const narration = h.submitInput('', { playerAction: { campaignId: 'campaign', sessionId: 'gm',
+    actionId: 'op-Aim', automatic: false } });
+  const attempt = h.calls.submissions[0].attempt_id;
+  const words = { text: 'The arrow flies.' };
+  h.state.bridge.session_history_page = async () => ({ latest_sequence: 2, messages: [
+    { sequence: 1, message_id: 'queue-1-1', kind: 'evidence', content: sequence },
+    { sequence: 2, message_id: 'talk-1', kind: 'canonical_reference', canonical_sequence: 7,
+      content: { event_type: 'talk', safe_payload: words } }] });
+  h.state.bridge.player_projection = async () => [
+    { kind: 'talk', sequence: 7, attempt_id: attempt, text: words.text, safe_payload: words }];
+  h.pending.get(attempt).reject(new Error('The reply was cut off'));
+  await narration;
+  await h.flush();
+  const html = h.node('chronology').dataset.chronologyHtml;
+  assert.match(html, /The arrow flies\./);
+  assert.match(html, /Action saved/);
+  assert.doesNotMatch(html, /Narration unavailable|No narration was written/);
+});
 
 test('Builder without a configured model explains itself in Models, not in the open campaign chat', async () => {
   const h = harness();

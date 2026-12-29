@@ -14,7 +14,8 @@
 //! - `"do": "hang"`: never reply to this request; carry on with the next.
 //!
 //! After an answer or a refusal, `"then_exit": n` ends the owner with exit code `n`, and
-//! `"then_hang": true` stops reading and never exits by itself (the host must end it).
+//! `"then_hang": true` stops reading and does not exit while the session runs. It leaves after
+//! `HANG_SECONDS`, so that nothing stays behind when the session ends its host.
 //!
 //! A rule with `"times": n` applies to the first `n` requests for its method only. Unmatched
 //! `shutdown` replies `{"status": "closed"}` and ends with exit code 0. Every request line is
@@ -34,6 +35,9 @@ use std::process::ExitCode;
 pub(crate) const RULES_VARIABLE: &str = "SYLVIA_COMPARE_SCRIPTED_OWNER";
 /// Where every request line is appended.
 pub(crate) const LOG_VARIABLE: &str = "SYLVIA_COMPARE_SCRIPTED_OWNER_LOG";
+
+/// Longer than any session with a `then_hang` rule.
+const HANG_SECONDS: u64 = 120;
 
 /// Run as the owner. Returns the exit code the rules call for.
 pub(crate) fn serve(rules_path: &Path) -> ExitCode {
@@ -118,9 +122,8 @@ pub(crate) fn serve(rules_path: &Path) -> ExitCode {
             return ExitCode::from(u8::try_from(code).unwrap_or(1));
         }
         if action["then_hang"] == true {
-            loop {
-                std::thread::sleep(std::time::Duration::from_secs(60));
-            }
+            std::thread::sleep(std::time::Duration::from_secs(HANG_SECONDS));
+            return ExitCode::SUCCESS;
         }
     }
     ExitCode::SUCCESS

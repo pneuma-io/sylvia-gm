@@ -7,8 +7,10 @@
 // saves a note, then the card still on screen takes the answer. The question about a companion, on a
 // phone: set aside with the card's own button, then asked again and set aside by typing. The app is
 // then closed and opened again: both entries are still told, nothing of the companion changed, and the
-// same question asked once more takes its answer. A question that comes after a roll can't be set aside:
-// the card says that the roll stands and takes an answer.
+// same question asked once more waits while the player stops the session, reloads the page and resumes,
+// and takes its answer then. A question that comes after a roll can't be set aside: the card says that the
+// roll stands and takes an answer. The app is closed right after that answer, before the Game Master is asked:
+// opened again, the page says that the reply is still due, and one press brings it.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -173,6 +175,80 @@ async function press(page, method, label) {
   return answer;
 }
 
+/** Every request for a reply that the page makes from here on. @param {import('playwright').Page} page */
+function repliesAsked(page) {
+  /** @type {any[]} */
+  const asked = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname !== '/api/command') return;
+    const sent = request.postDataJSON();
+    if (sent?.method === 'submit_session_input') asked.push(sent.params);
+  });
+  return asked;
+}
+
+/**
+ * The player answers the question, and the app is closed before the Game Master is asked to go on: the answer
+ * is saved, and the page's request never gets to Sylvia.
+ * @param {import('playwright').Page} page @param {string} label
+ */
+async function answersAndLeaves(page, label) {
+  await page.route('**/api/command', (route) =>
+    route.request().postDataJSON()?.method === 'submit_session_input' ? undefined : route.fallback(),
+  );
+  const asked = repliesAsked(page);
+  const { card } = await openQuestion(page);
+  const done = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/command' &&
+      response.request().postDataJSON()?.method === 'resolve_mechanics_choice',
+  );
+  await card.getByRole('button', { name: label, exact: true }).click();
+  const kept = await (await done).json();
+  assert.equal(kept.ok, true, JSON.stringify(kept).slice(0, 600));
+  for (let n = 0; n < 100 && !asked.length; n += 1) await page.waitForTimeout(100);
+  assert.equal(asked.length, 1, 'the page asked, and nobody heard it');
+}
+
+/** The reply that is still due: the card says so, and two quick presses bring one reply. @param {import('playwright').Page} page */
+async function goesOn(page) {
+  const card = page.locator('.waiting-reply-card');
+  const asked = repliesAsked(page);
+  await card.getByText('the Game Master hasn’t gone on yet').waitFor();
+  await page.waitForTimeout(2000);
+  assert.equal(asked.length, 0, 'opening the campaign asks for nothing by itself');
+  await card.scrollIntoViewIfNeeded();
+  await shot(page, '0-reply-still-due');
+  await card.getByRole('button', { name: 'Go on', exact: true }).dblclick();
+  await card.waitFor({ state: 'detached' });
+  await settled(page);
+  await page.locator('#stop-btn').waitFor({ state: 'hidden', timeout: 120000 });
+  assert.equal(asked.length, 1, 'one reply');
+  assert.equal(asked[0].automaticResponse, true);
+  await page.reload();
+  await openTheCampaign(page);
+  await settled(page);
+  assert.equal(await card.count(), 0, 'the reply was told');
+  assert.equal(asked.length, 1);
+}
+
+/** The question of a stopped session: shown, its buttons held, with the way on. @param {import('playwright').Page} page */
+async function waitsForResume(page) {
+  const { card } = await openQuestion(page);
+  await card.getByText('press Resume Session to answer it').waitFor();
+  assert.equal(await card.locator('button:enabled').count(), 0);
+}
+
+/** From the home page into the campaign. @param {import('playwright').Page} page */
+async function openTheCampaign(page) {
+  await page.locator('#home-view').waitFor({ state: 'visible' });
+  await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
+  await page.locator('#home-tutorial').waitFor({ state: 'hidden' });
+  await page.locator(`#home-recent [data-home-campaign-id="${campaignId}"]`).click();
+  await page.locator('#home-view').waitFor({ state: 'hidden' });
+  await page.locator('#player-input').waitFor({ state: 'visible' });
+}
+
 /** Opens the campaign, plays, and requires that the page threw nothing. @param {(page: import('playwright').Page, ids: {player: string, companion: string}) => Promise<void>} play */
 async function inTheApp(play) {
   const browser = await chromium.launch({
@@ -188,12 +264,7 @@ async function inTheApp(play) {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(origin + '/app.html');
-    await page.locator('#home-view').waitFor({ state: 'visible' });
-    await page.locator('#connecting-overlay').waitFor({ state: 'hidden' });
-    await page.locator('#home-tutorial').waitFor({ state: 'hidden' });
-    await page.locator(`#home-recent [data-home-campaign-id="${campaignId}"]`).click();
-    await page.locator('#home-view').waitFor({ state: 'hidden' });
-    await page.locator('#player-input').waitFor({ state: 'visible' });
+    await openTheCampaign(page);
     await settled(page);
     const panels = (await command(page, 'campaign_panels', { campaign_id: campaignId })).result;
     const player = panels?.player_control?.focused_actor_id || panels?.player_control?.actors?.[0]?.id || '';
@@ -291,8 +362,7 @@ test('a question is answered after typing, and set aside from the card and in wo
     await say(page, `OOC: take that roll back. ${call('set_question_aside', {})}`);
     assert.equal((await openQuestion(page)).action, rolled.action, 'the same question');
     assert.equal(await page.locator(ENTRY).count(), 2, 'nothing was set aside');
-    const kept = await press(page, 'resolve_mechanics_choice', 'Keep the roll');
-    assert.equal(kept.ok, true, JSON.stringify(kept).slice(0, 600));
+    await answersAndLeaves(page, 'Keep the roll');
     await page.locator(CARD).waitFor({ state: 'detached' });
     const die = page.locator('.result-die[aria-label^="D20 roll: "]').last();
     assert.equal(await die.getAttribute('aria-label'), `D20 roll: ${seen}`, 'the die the player saw counts');
@@ -303,6 +373,7 @@ test('a question is answered after typing, and set aside from the card and in wo
 test('after the app is closed and opened again', { skip: phase !== 'reopened' }, async () => {
   await inTheApp(async (page, ids) => {
     assert.equal(await page.locator(CARD).count(), 0, 'no question is open');
+    await goesOn(page);
     // The Story opens at its latest part. The page loads the rest when its button is pressed and also when
     // the top is reached, so finding the button and pressing it are one step.
     const loaded = await page.waitForFunction(
@@ -325,9 +396,28 @@ test('after the app is closed and opened again', { skip: phase !== 'reopened' },
     assert.deepEqual([before[PLAYER], before[COMPANION]], [2, 1]);
     await shot(page, '1-reopened');
     await say(page, `Now my friend is ready. ${proposeToCompanion(ids.companion)}`);
+    const asked = await openQuestion(page);
+
+    // The player stops with the question open. It stays on the page, held, also after a reload.
+    await page.locator('#rail-settings-btn').click();
+    await page.locator('#settings-tab-campaign-data').click();
+    await page.locator('#stop-session-btn').click();
+    await page.locator('#stop-session-btn').waitFor({ state: 'hidden' });
+    await page.locator('#close-settings-btn').click();
+    await waitsForResume(page);
+    await shot(page, '2-stopped');
+    await page.reload();
+    await openTheCampaign(page);
+    await waitsForResume(page);
+    await page.locator('#resume-session-btn').click();
+    await settled(page);
+    const again = await openQuestion(page);
+    assert.equal(again.action, asked.action, 'the same question');
+    assert.equal(await again.card.locator('button:disabled').count(), 0);
+    await shot(page, '3-resumed');
     const answered = await press(page, 'resolve_mechanics_choice', 'Apply level-up');
     assert.equal(answered.ok, true, JSON.stringify(answered).slice(0, 600));
     assert.equal((await levels(page))[COMPANION], 2);
-    await shot(page, '2-answered');
+    await shot(page, '4-answered');
   });
 });

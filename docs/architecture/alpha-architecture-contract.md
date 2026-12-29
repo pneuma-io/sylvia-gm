@@ -343,8 +343,8 @@ mechanics result.
 
 An open mechanics choice holds the campaign's rules until it is settled, and its answer carries the
 action out again from the state, characters and rules version it was asked on. One rule says which
-saves leave the answers good (`answers_still_fit` in `sylvia-store`): only a Campaign File note, which
-writes beside the game and never into it. After any other save, or a kind the rule doesn't know, no
+saves leave the answers good (`answers_still_fit` in `sylvia-store`): a Campaign File note, which writes
+beside the game and never into it, and a rename, archive, move to Trash or restore. After any other save, or a kind the rule doesn't know, no
 answer fits. The rules still decide last: when they no longer come to the same question, the answer is
 refused and nothing changes. A finished action is saved at the revision it was carried out on.
 
@@ -352,8 +352,9 @@ refused and nothing changes. A finished action is saved at the revision it was c
 | --- | --- |
 | Campaign File notes: records, journal, plans kept in them, fallback inventory | Still fit: they never touch the state, the characters or the rules version |
 | Messages, knowledge records, interruptions, portraits, panel layout | Still fit: they don't move the campaign's revision |
-| Actions, character bookkeeping, rules updates, sequels and added adventures, preparation and hand-over, renaming, archiving, restoring, deleting | Refused with `mechanics_choice_pending`, so they never meet an open question |
-| Stopping the session | Still fit: a player can always stop, and the question is there on return. Not built yet: Stop Session is still refused with `mechanics_choice_pending`, because stopping completes the TURN the question was asked on and an answer needs that TURN open |
+| Renaming, archiving, moving to Trash, restoring | Still fit: they change the campaign's name, its place in the library and its sessions. A restored campaign asks the question again. Deleting for good removes the question with the campaign |
+| Actions, character bookkeeping, rules updates, sequels and added adventures, preparation and hand-over | Refused with `mechanics_choice_pending`, so they never meet an open question |
+| Stopping the session | Still fit: a player can always stop, and the question is there on return. Stopping leaves the TURN it was asked on open, since an answer carries the action out on that TURN. While the session is stopped the card shows the question with its buttons held, and says to resume |
 
 The player can always set the question aside instead, from its card or in words to the Game Master
 (`set_mechanics_choice_aside`; `set_question_aside` is the Game Master's operation, offered only while
@@ -672,7 +673,9 @@ this store. Providers without reasoning output remain valid.
 
 Canonical stream messages carry durable sequence identifiers so reconnect can replay completed segments. Provisional tokens carry ephemeral stream/segment identity and are never replayed as canonical after failure.
 
-On desktop disconnect, the owner allows a short configurable implementation-level grace interval. If no authorized client reconnects, it cancels unfinished inference, discards incomplete prose, preserves committed mechanics, and records/serves the manual Retry state. It does not continue inference invisibly.
+A page's signals about a reply under way (its beat, its leaving, its return) and Stop are answered when they arrive, also while the owner runs another command, so a slow command of the application's own is never taken for a page that has gone.
+
+On desktop disconnect, the owner allows a short configurable implementation-level grace interval. The reply goes on during it, and one that ends within it is finished and saved as with the page there. If no authorized client reconnects in time, the owner cancels unfinished inference, discards incomplete prose, preserves committed mechanics, and records/serves the manual Retry state. It does not continue inference invisibly.
 
 ### 9.4 Provider calls: send, recover, retry
 

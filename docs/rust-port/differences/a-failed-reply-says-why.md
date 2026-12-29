@@ -36,7 +36,7 @@ the campaign is saved. `Refusal::of` in `sign_in.rs` tells the two apart:
 - without one, 401 is the key's fault and 402 is about money;
 - OpenRouter's 402 for money held back by requests that have just run is a short pause: the request waits as
   long as the service asks, and goes again. No request waits longer than an hour in all because a service
-  asks it to: past that it ends at once with the words for a rate limit, and the player can go on another way;
+  asks it to: past that it ends at once, the player reads how long the service asked for, and can go on another way;
 - 429 is a pause, and the request waits and goes again, unless its `code` names credits or a spending limit
   that has run out (OpenAI's `credit_balance_exhausted`, `project_spend_limit_exceeded` and the like).
   `insufficient_quota` alone stays a pause, because Alibaba uses that name for too many tokens in a minute.

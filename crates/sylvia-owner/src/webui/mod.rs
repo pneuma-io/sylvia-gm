@@ -24,8 +24,12 @@ pub const MAX_UPLOAD_PARAMS_BYTES: usize = 16 * 1024;
 pub const COOKIE: &str = "sylvia_webui";
 pub const REMOTE_COOKIE: &str = "__Host-sylvia_webui";
 pub const REMOTE_SESSION_SECONDS: u64 = 12 * 60 * 60;
-/// `OWNER_EXIT_TIMEOUT`, in seconds.
-pub const OWNER_EXIT_TIMEOUT: u64 = 25;
+/// How long one Stop request waits for the owner before it answers `closing` and lets the page ask
+/// again. It only says how soon the page can say that Sylvia is still saving: nothing is ended when
+/// it passes, so it is as right on a slow computer as on a fast one.
+pub const STOP_ANSWER_SECONDS: u64 = 5;
+/// How long an owner that never opened anything for the player may take to leave before it is ended.
+pub const UNUSED_OWNER_EXIT_SECONDS: u64 = 25;
 
 /// `EXPORTS`: the path-taking export commands the host answers with a download instead.
 pub const EXPORTS: &[(&str, &str, &str)] = &[
@@ -41,6 +45,9 @@ pub use sylvia_commands::page_params::{snake_case, WRAPPED};
 pub fn is_webui_command(method: &str) -> bool {
     crate::method::Method::parse(method).is_some_and(crate::method::Method::webui)
 }
+
+/// The code [`WebUIError::unavailable`] carries.
+const UNAVAILABLE: &str = "webui_unavailable";
 
 /// The code [`WebUIError::unhandled`] carries; no owner error uses it.
 const UNHANDLED_CODE: &str = "__unhandled__";
@@ -60,7 +67,7 @@ impl WebUIError {
 
     /// `WebUIError(message)`: the default code `webui_unavailable`.
     pub fn unavailable(message: impl Into<String>) -> Self {
-        Self::new(message, "webui_unavailable")
+        Self::new(message, UNAVAILABLE)
     }
 
     /// A failure the handler does not answer, which becomes a bare 500. It travels as an error so

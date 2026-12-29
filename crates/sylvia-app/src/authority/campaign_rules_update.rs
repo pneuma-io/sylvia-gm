@@ -49,6 +49,7 @@ use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_domain::DomainError;
 use sylvia_engine::ruleset::state_kinds::STATE_KINDS;
+use sylvia_store::mechanics_choices::question_first;
 use sylvia_store::{AuthorityStore, StoreHandle};
 
 type Outcome<T> = Result<T, ActionError>;
@@ -1544,12 +1545,9 @@ fn review(
     if state.lifecycle != LifecycleState::Active || state.writer != WriterRole::Dm {
         report.report("campaign", "Select an active, playable campaign.");
     }
-    // A waiting choice keeps the session open, so it is the one thing to put right first.
-    if store.pending_mechanics_action(campaign_id)?.is_some() {
-        report.report(
-            "session",
-            "A choice is still waiting for your answer in the story. Answer it, then update.",
-        );
+    // Stopping the session keeps the TURN of an open question, so only the question is named.
+    if let Some(pending) = store.pending_mechanics_action(campaign_id)? {
+        report.report("session", question_first(&pending));
     } else if store.current_open_turn(campaign_id)?.is_some()
         || !snapshot.turns.iter().any(|(_, status)| *status == TurnStatus::Completed)
     {

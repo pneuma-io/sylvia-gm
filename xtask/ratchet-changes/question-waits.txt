@@ -1,0 +1,3 @@
+# The Ruleset test runner's `campaign` step, which plays a rename, the archive, the Trash and a restore:
+# it takes a step and answers with a receipt, both untyped as every step's are.
+json-maps crates/sylvia-agent +2

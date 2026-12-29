@@ -266,6 +266,29 @@ async fn a_refused_connection_is_marked_until_it_answers() {
     }
 }
 
+/// A service that asks for a long wait is told by its connection's name, for every kind of connection, and
+/// nothing is marked. A failure of another kind names no connection.
+#[tokio::test]
+async fn a_wait_the_service_asked_for_is_told_by_the_connections_name() {
+    for (id, _, _) in CONNECTIONS {
+        let owner = Owner::new();
+        let providers = owner.start();
+        for streamed in [true, false] {
+            let asked = |seconds| Some(ProviderError::rate_limit("told by the service", Some(seconds)));
+            for (seconds, wait) in [(3_660.0, "61 minutes"), (86_400.0, "24 hours")] {
+                let said = owner.meet(&providers, id, streamed, asked(seconds)).await.unwrap();
+                let rest =
+                    format!(" asked for a wait of about {wait}. Try again later, or choose another model.");
+                let name = said.strip_suffix(&rest).unwrap_or_else(|| panic!("{id}: {said}"));
+                assert!(!name.is_empty() && name != "The service", "{id}: {said}");
+            }
+            let short = owner.meet(&providers, id, streamed, asked(59.0)).await.unwrap();
+            assert!(!short.contains("asked for a wait") && !short.contains("59"), "{short}");
+            assert!(owner.marked().is_empty(), "{id}");
+        }
+    }
+}
+
 /// A request the service refused while the key is good: the reply says why, and nothing is marked. A mark
 /// that was there stays until the connection answers.
 #[tokio::test]

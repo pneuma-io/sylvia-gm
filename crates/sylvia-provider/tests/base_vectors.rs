@@ -86,15 +86,12 @@ fn owner_replies_match_python() {
             let local = provider_error_reply(&error.clone().at_local_server(), submitted);
             assert_eq!(local.message, python, "{case}");
             assert_eq!(reply.message, python.replace(LOCAL_CONNECTION_MESSAGE, CONNECTION_MESSAGE), "{case}");
-        } else if error.retry_after.is_some_and(|delay| delay < 1e-4) && reply.message != python {
-            // Differences row T7 (#629): a delay below 0.0001 s is written out (`0.00001`), where
-            // Python's `:g` wrote `1e-05`.
-            let (sentence, _) = python.split_once(" Retry delay: ").expect("Python's text has the delay");
-            let (ours, delay) = reply.message.split_once(" Retry delay: ").expect("the delay is shown");
-            assert_eq!(ours, sentence, "{case}");
-            let shown: f64 = delay.trim_end_matches(" seconds.").parse().unwrap();
-            let delay = error.retry_after.unwrap();
-            assert!((shown - delay).abs() <= delay * 5e-6, "{case}: {shown}"); // six significant digits
+        } else if let Some((sentence, _)) = python.split_once(" Retry delay: ") {
+            // Differences row T7: a wait is told in minutes or hours, and one of less than a minute isn't.
+            match error.asked_wait() {
+                None => assert_eq!(reply.message, sentence, "{case}"),
+                Some(_) => assert!(reply.message.contains("asked for a wait of about "), "{case}"),
+            }
         } else {
             assert_eq!(reply.message, python, "{case}");
         }

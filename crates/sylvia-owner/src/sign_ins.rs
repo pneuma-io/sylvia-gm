@@ -10,7 +10,7 @@ use futures_util::StreamExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use sylvia_base::{Json, JsonMap};
-use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult};
+use sylvia_provider::error::{ErrorKind, ProviderError, ProviderResult, WaitedOn};
 use sylvia_provider::hooks::HookManager;
 use sylvia_provider::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use sylvia_provider::sign_in::{SignIn, SignInNeeded};
@@ -63,6 +63,14 @@ impl WatchedSignIn {
                 }
                 let sign_in = needed(self.provider.as_ref(), &error);
                 Err(ProviderError { sign_in: sign_in.map(Box::new), ..error })
+            }
+            // A wait the service asked for is told by the connection's name.
+            Err(error) if error.asked_wait().is_some() => {
+                let waited_on = self.provider.model_info().map(|model| {
+                    let (provider_id, name) = (model.provider_key.clone(), model.provider_name.clone());
+                    Box::new(WaitedOn { provider_id, name })
+                });
+                Err(ProviderError { waited_on, ..error })
             }
             Err(error) => Err(error),
         }

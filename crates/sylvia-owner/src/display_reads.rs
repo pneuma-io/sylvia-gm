@@ -162,10 +162,53 @@ async fn run_job(
         let load_id = state.pending[index].load_id.clone();
         load_id.is_some_and(|load_id| state.cancelled.contains(&load_id))
     };
-    if cancelled {
-        cancelled_reply(&job.request_id);
-    } else {
-        reply(job.work.await);
-    }
+    let answer = if cancelled { None } else { Some(job.work.await) };
+    // Finished before it is answered: whoever has the answer finds this read done.
     state.lock().expect("display read lock").pending.retain(|pending| pending.serial != job.serial);
+    match answer {
+        Some(answer) => reply(answer),
+        None => cancelled_reply(&job.request_id),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::OnceLock;
+
+    /// Whether the reads were idle at each moment an answer was written.
+    type Seen = Arc<Mutex<Vec<(String, bool)>>>;
+
+    fn reads_that_note_when_they_answer() -> (Arc<OnceLock<DisplayReads>>, Seen, Arc<Notify>) {
+        let (reads, seen) = (Arc::new(OnceLock::<DisplayReads>::new()), Seen::default());
+        let answered = Arc::new(Notify::new());
+        let note = {
+            let (reads, seen, answered) = (Arc::clone(&reads), Arc::clone(&seen), Arc::clone(&answered));
+            move |what: &str| {
+                let idle = reads.get().expect("the reads").idle();
+                seen.lock().unwrap().push((what.to_owned(), idle));
+                answered.notify_one();
+            }
+        };
+        let cancelled = note.clone();
+        let made = DisplayReads::new(
+            Arc::new(move |reply| note(reply.as_str().unwrap_or_default())),
+            Arc::new(move |request_id: &str| cancelled(request_id)),
+        );
+        assert!(reads.set(made).is_ok());
+        (reads, seen, answered)
+    }
+
+    #[tokio::test]
+    async fn a_read_has_finished_when_its_answer_is_written() {
+        let (reads, seen, answered) = reads_that_note_when_they_answer();
+        let reads = reads.get().expect("the reads");
+        reads.submit("one".into(), None, Box::pin(async { Json::String("page".into()) }));
+        assert!(!reads.idle(), "a queued read counts as running");
+        answered.notified().await;
+        reads.cancel("left");
+        reads.submit("two".into(), Some("left".into()), Box::pin(async { Json::String("unread".into()) }));
+        answered.notified().await;
+        assert_eq!(*seen.lock().unwrap(), [("page".to_owned(), true), ("two".to_owned(), true)]);
+    }
 }

@@ -23,14 +23,19 @@ use sylvia_domain::authority::{CanonicalReplay, NarrationInterruption};
 use sylvia_store::StoreHandle;
 use tokio::task::JoinHandle;
 
-/// `local_owner.DEFAULT_DISCONNECT_GRACE_SECONDS`: how long a dropped narration stream may
-/// reconnect before its attempt is interrupted.
+/// How long a reply goes on without its page before it is interrupted. Nothing Sylvia does itself
+/// counts against it: the page's signals are answered beside any other command
+/// (`crate::run`), and no wait for a slow operation comes before them. So it only has to be longer
+/// than a page takes to load again, on any computer, and short enough that a reply nobody will read
+/// doesn't run on.
 pub const DEFAULT_DISCONNECT_GRACE_SECONDS: f64 = 30.0;
 
-/// `DEFAULT_ATTACHMENT_LEASE_SECONDS`: the renderer heartbeats every two seconds, but a busy
-/// WebView can delay a beat by several; page unload still disconnects at once.
+/// How long a page may be silent before its reply counts as without a page. The renderer
+/// heartbeats every two seconds, but a busy WebView can delay a beat by several; page unload still
+/// disconnects at once. Taking a slow page for a gone one costs nothing: the reply goes on through
+/// the grace, and the page's next beat reconnects.
 pub const DEFAULT_ATTACHMENT_LEASE_SECONDS: f64 = 15.0;
-/// `DEFAULT_INITIAL_ATTACHMENT_LEASE_SECONDS`: a fresh local inference can take long over its
+/// The silence allowed before the first beat: a fresh local inference can take long over its
 /// first token, so the renderer gets this long to win the first attachment.
 pub const DEFAULT_INITIAL_ATTACHMENT_LEASE_SECONDS: f64 = 120.0;
 
@@ -366,8 +371,7 @@ impl Leases {
                 }
             }
         };
-        let lifecycle =
-            narration::narration_attempt_lifecycle(&self.inner.store, campaign_id, attempt_id).await;
+        let lifecycle = narration::narration_attempt_lifecycle(&self.inner.store, campaign_id, attempt_id);
         let Some((id, generation)) = tracked else {
             return self
                 .untracked_narration(
@@ -493,8 +497,7 @@ impl Leases {
                 Some(lease) => Some((lease.id, lease.attachment_generation)),
             }
         };
-        let lifecycle =
-            narration::narration_attempt_lifecycle(&self.inner.store, campaign_id, attempt_id).await;
+        let lifecycle = narration::narration_attempt_lifecycle(&self.inner.store, campaign_id, attempt_id);
         let Some((id, generation)) = tracked else {
             return self
                 .untracked_narration(
@@ -992,11 +995,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(folder);
     }
 
-    /// The narration attempt vectors' database (campaign `campaign`, TURN `turn`), with leases
-    /// on a clock the test sets, so no attachment or grace timer fires while it runs.
-    fn narration_leases(
-        name: &str,
-    ) -> (Leases, Arc<Mutex<f64>>, sylvia_store::StoreThread, std::path::PathBuf) {
+    /// The narration attempt vectors' database (campaign `campaign`, TURN `turn`).
+    fn narration_store(name: &str) -> (StoreHandle, sylvia_store::StoreThread, std::path::PathBuf) {
         use std::io::Read;
         let vectors = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../sylvia-app/tests/vectors/narration_attempt/base.sqlite3.gz");
@@ -1011,6 +1011,15 @@ mod tests {
             StoreHandle::spawn(move || sylvia_store::AuthorityStore::open_for_application_owner(&path, None))
                 .unwrap();
         store.narration().set_disconnect_grace(30.0).unwrap();
+        (store, thread, folder)
+    }
+
+    /// [`narration_store`] with leases on a clock the test sets, so no attachment or grace timer
+    /// fires while it runs.
+    fn narration_leases(
+        name: &str,
+    ) -> (Leases, Arc<Mutex<f64>>, sylvia_store::StoreThread, std::path::PathBuf) {
+        let (store, thread, folder) = narration_store(name);
         let now = Arc::new(Mutex::new(1000.0));
         let clock = Arc::clone(&now);
         let leases = Leases::new(store, 30.0, 15.0, 120.0, Arc::new(move || *locked(&clock)));
@@ -1135,6 +1144,91 @@ mod tests {
         assert_eq!(
             refusal(leases.heartbeat_narration("campaign", "a3", None).await),
             "Narration attachment is unavailable"
+        );
+        drop((leases, store));
+        thread.join();
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    async fn say(store: &StoreHandle, attempt: &str, words: &str) {
+        use sylvia_domain::authority::ProseChannel;
+        narration::emit_narration_token(store, "campaign", attempt, ProseChannel::Talk, words, None)
+            .await
+            .unwrap();
+    }
+
+    fn told(events: &[sylvia_domain::authority::CanonicalEvent]) -> Vec<Option<&str>> {
+        events
+            .iter()
+            .map(|event| event.safe_payload.get("text").and_then(sylvia_base::Json::as_str))
+            .collect()
+    }
+
+    /// The page goes away while a reply is being told and the reply ends before it is back: every
+    /// word is saved, the reply is completed, and the returning page is told it ended.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_reply_goes_on_while_its_page_is_away() {
+        let (leases, _, thread, folder) = narration_leases("narration-away");
+        let store = leases.inner.store.clone();
+        narration::start_narration_attempt(&store, start("a1")).await.unwrap();
+        leases.track_narration("campaign", "a1", Arc::new(|| {})).unwrap();
+        leases.heartbeat_narration("campaign", "a1", None).await.unwrap();
+        narration::present_narration(&store, "campaign", "a1").await.unwrap();
+        say(&store, "a1", "The door opens").await;
+        leases.signal_disconnect("campaign", "a1", Some(1)).await.unwrap();
+        say(&store, "a1", " slowly.").await;
+        narration::flush_narration(&store, "campaign", "a1").await.unwrap();
+        say(&store, "a1", "Nobody is there.").await;
+        let shown = narration::present_narration(&store, "campaign", "a1").await.unwrap();
+        assert_eq!(told(&shown), [Some("The door opens slowly."), Some("Nobody is there.")]);
+        say(&store, "a1", "You step inside.").await;
+        let saved = narration::complete_narration_attempt(&store, "campaign", "a1").await.unwrap();
+        assert_eq!(
+            told(&saved),
+            [Some("The door opens slowly."), Some("Nobody is there."), Some("You step inside.")]
+        );
+        leases.release_narration("campaign", "a1");
+        assert_eq!(leases.heartbeat_narration("campaign", "a1", Some(1)).await.unwrap(), ended("completed"));
+        assert_eq!(
+            leases.reconnect_narration("campaign", "a1", 0, Some(1)).await.unwrap(),
+            ended("completed")
+        );
+        drop((leases, store));
+        thread.join();
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    /// A call of the application's own holds the narration for ten minutes. The page's beats are
+    /// answered meanwhile, and so are a page that goes and one that comes back, so the reply is
+    /// still the page's when the call is done. Only a page that stays away for the grace loses it.
+    #[tokio::test(start_paused = true)]
+    async fn a_page_is_heard_while_a_slow_call_holds_the_narration() {
+        let (store, thread, folder) = narration_store("narration-held");
+        narration::start_narration_attempt(&store, start("a1")).await.unwrap();
+        let leases = leases(store.clone());
+        leases.track_narration("campaign", "a1", Arc::new(|| {})).unwrap();
+        let region = store.narration().region().await;
+        leases.heartbeat_narration("campaign", "a1", None).await.unwrap();
+        for _ in 0..300 {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            let beat = leases.heartbeat_narration("campaign", "a1", Some(1)).await.unwrap();
+            assert!(matches!(beat, StreamAttachment::Attached((_, 1))), "{beat:?}");
+        }
+        let status = || narration::narration_attempt_lifecycle(&store, "campaign", "a1").unwrap().0;
+        leases.signal_disconnect("campaign", "a1", Some(1)).await.unwrap();
+        assert_eq!(status(), "disconnected");
+        tokio::time::sleep(Duration::from_secs(29)).await;
+        assert_eq!(status(), "disconnected");
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        drop(region);
+        // The reply is cut off when the narration is free, and its interruption saved.
+        tokio::time::resume();
+        while status() != "interrupted" {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(
+            narration::narration_attempt_status(&store, "campaign", "a1").await.unwrap(),
+            "interrupted"
         );
         drop((leases, store));
         thread.join();

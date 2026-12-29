@@ -25,6 +25,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::corrections::ValueCorrection;
 use sylvia_domain::package_library::{activation_payload_sha256, ActivationCommand, ActivationResult};
 use sylvia_store::activation::ActivationCommit;
+use sylvia_store::mechanics_choices::question_first;
 use sylvia_store::StoreHandle;
 
 /// What a reviewed adoption commits.
@@ -84,8 +85,8 @@ where
     let _operation = store.operation()?;
     let campaign_id = command.campaign_id().to_owned();
     let pending = campaign_id.clone();
-    if store.call(move |store| store.mechanics_choice_is_pending(&pending)).await? {
-        return Err(rejected_with("Campaign is awaiting a mechanics choice", "mechanics_choice_pending"));
+    if let Some(pending) = store.call(move |store| store.pending_mechanics_action(&pending)).await? {
+        return Err(rejected_with(question_first(&pending), "mechanics_choice_pending"));
     }
     let payload_sha256 = activation_payload_sha256(command);
     let activation_id = command.activation_id().to_owned();

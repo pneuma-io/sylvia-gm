@@ -4,8 +4,15 @@
   'use strict';
   // ---- Imports ----
   const { lateBound, state } = window.SylviaState;
-  const { $, escapeHtml, friendlyCommandError, narrationProjectionIdentity, renderNarrationMarkdown, whenText } =
-    window.SylviaDom;
+  const {
+    $,
+    escapeHtml,
+    friendlyCommandError,
+    narrationProjectionIdentity,
+    renderNarrationMarkdown,
+    retryWaitText,
+    whenText,
+  } = window.SylviaDom;
   const {
     activityIsWorking,
     ensureSessionActivity,
@@ -56,12 +63,14 @@
   const {
     checkWaitingStart,
     refreshSessionInputAdmission,
+    selectedSessionEntry,
     settlePendingCampaignStart,
     startPendingCampaign,
     waitingSmallWindow,
   } = lateBound('SylviaCampaignActions', [
     'checkWaitingStart',
     'refreshSessionInputAdmission',
+    'selectedSessionEntry',
     'settlePendingCampaignStart',
     'startPendingCampaign',
     'waitingSmallWindow',
@@ -396,17 +405,13 @@
     return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
   }
   // Correlation comes from saved ingress metadata, never arrival timing or narration text.
-  // A request waiting to be tried again, named by the session's provider (its display name only:
-  // provider IDs are internal). Stop stays available throughout the wait.
-  /** @param {string} reason @param {JsonRecord | null} context */
-  function retryWaitStatus(reason, context) {
-    const providerId = context?.session?.provider_id;
+  // A connection's display name, or undefined: provider IDs are internal.
+  /** @param {string | null | undefined} providerId */
+  function providerName(providerId) {
     const choice = state.modelChoices.find(
       (/** @type {JsonRecord} */ candidate) => candidate.provider_id === providerId,
     );
-    const provider = choice?.provider_name || 'the model provider';
-    if (reason === 'rate_limited') return `${provider} asked Sylvia to slow down, retrying…`;
-    return `Can't reach ${provider}, retrying…`;
+    return choice?.provider_name;
   }
   /**
    * @param {JsonRecord[]} messages
@@ -602,7 +607,11 @@
         'Working';
       if (live && phase === 'tool') status = operations[progress?.operation] || phases.tool;
       if (live && role === 'dm') status = gmActivityStatus(phase, progress) || status;
-      if (live && phase === 'waiting_to_retry') status = retryWaitStatus(progress?.operation, context);
+      if (live && phase === 'waiting_to_retry') {
+        // Stop stays available throughout the wait.
+        const provider = providerName(context?.session?.provider_id) || 'the model provider';
+        status = retryWaitText(provider, progress?.operation, progress?.again_at);
+      }
       if (live && role === 'builder' && group.lastStage) status += ` · Last: ${group.lastStage}`;
       const timing = progress || group.timing;
       // A running turn's time is never less than the time since the player sent it, whatever
@@ -1463,8 +1472,11 @@
     });
     return outcomes;
   }
-  /** @param {JsonRecord | undefined} outcome @param {string} key @param {string} sessionId */
-  function actionOutcomeMarkup(outcome, key, sessionId) {
+  /**
+   * @param {JsonRecord | undefined} outcome @param {string} key @param {string} sessionId
+   * @param {Set<unknown>} told the attempts with words in the story
+   */
+  function actionOutcomeMarkup(outcome, key, sessionId, told) {
     if (!outcome) return '';
     const card = (
       /** @type {string} */ tone,
@@ -1498,7 +1510,8 @@
           narrationNotices.get(narrationNoticeKey(sessionId, step.receipt?.action_id || step.operation_id)),
         )
         .find(Boolean);
-      if (notice)
+      // A reply cut off after some of its words stands below, and its own card says so.
+      if (notice && !told.has(notice.attemptId))
         cards.push(
           card(
             'narration',
@@ -1657,6 +1670,10 @@
     const container = $('chronology');
     if (!selectedActivityMatches(activity) || state.activeSessionRole !== 'dm' || state.activeCampaignId !== campaignId)
       return;
+    // From the press of Stop until the stop is saved, the story stays as the player saw it: a read
+    // that comes back meanwhile may carry more of the reply.
+    if (activity.phase === 'stopping' && activity.drawn) ({ context, projections } = activity.drawn);
+    else activity.drawn = { context, projections };
     showContextHint(activity, context);
     renderSessionModelState(context);
     let messages = context && Array.isArray(context.messages) ? context.messages : [];
@@ -1721,6 +1738,12 @@
       context?.latest_canonical_sequence ?? (canonicalSequences.length ? Math.max(...canonicalSequences) : 0);
     if (!displayStatus) activity.retryBasis = null;
     const notDrawn = repeatedReplies(messages, projectionsBySequence);
+    const told = new Set(
+      messages
+        .filter((message) => message.kind === 'canonical_reference' && message.content?.event_type === 'talk')
+        .map((message) => projectionsBySequence.get(message.canonical_sequence)?.attempt_id)
+        .filter(Boolean),
+    );
 
     const sequenceOutcomes = actionSequenceOutcomes(messages);
     /** @type {(JsonRecord | null)[]} */
@@ -1755,7 +1778,7 @@
         if (['session_attempt_terminal', 'reply_records_unsaved', 'reply_records_saved'].includes(content.kind))
           return '';
         if (content.kind === 'action_sequence') {
-          return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId);
+          return actionOutcomeMarkup(sequenceOutcomes.get(messageIndex), key, activity.sessionId, told);
         }
         cardContents[messageIndex] = content;
         return storyResultMarkup(content, key);
@@ -2182,6 +2205,15 @@
     // The owner's own words for a connection that needs a sign-in or a new key, or one refused request.
     const told = terminal?.sign_in || terminal?.request_refused;
     if (told) return told.says;
+    const asked = terminal?.asked_to_wait;
+    if (asked)
+      return [
+        `${providerName(asked.provider_id) || 'The model provider'} asked for a wait of ${asked.wait}.`,
+        'Try again later, or choose another model.',
+        asked.also_check,
+      ]
+        .filter(Boolean)
+        .join(' ');
     if (!used) return [FAILURE_REASONS[terminal?.failure_category], terminal?.also_check].filter(Boolean).join(' ');
     const spent = 'Your allowance with this provider is used up.';
     const another = 'or choose another model for this chat to play on now.';
@@ -2225,9 +2257,11 @@
     const ended =
       payload.recovery_kind === 'opening'
         ? 'Campaign opening narration was interrupted. The campaign is saved; retry the opening.'
-        : payload.saved_changes === true
-          ? `Game changes were saved, but Sylvia couldn't finish ${unfinished || 'the narration'}.`
-          : `No game changes were saved for this turn. Sylvia couldn't finish ${unfinished || 'the response'}.`;
+        : payload.failure_category === 'user_cancelled'
+          ? 'You stopped this reply. Everything up to here is saved.'
+          : payload.saved_changes === true
+            ? `Game changes were saved, but Sylvia couldn't finish ${unfinished || 'the narration'}.`
+            : `No game changes were saved for this turn. Sylvia couldn't finish ${unfinished || 'the response'}.`;
     const interrupted = reason ? `${ended} ${reason}` : ended;
     if (choice?.kind === 'held')
       return creature
@@ -2310,6 +2344,14 @@
       ? `Go on without this offer, as with “${goesOnWith}”.`
       : 'Go on without answering. The action that asked does not happen, and nothing is spent.';
   }
+  /** What an open question waits for before it can be answered, or '' while the player is in play. */
+  function questionWaits() {
+    const lifecycle = state.activeSnapshot?.lifecycle?.value || state.activeSnapshot?.lifecycle || 'active';
+    if (lifecycle !== 'active') return 'The question is saved: restore the campaign to answer it.';
+    if (selectedSessionEntry()?.status === 'stopped')
+      return 'Session stopped. The question is saved: press Resume Session to answer it.';
+    return '';
+  }
   /** @param {JsonRecord} p */
   function renderProjection(p, activity = selectedActivity()) {
     // p is a PlayerProjection-shaped object: {kind, sequence, text,
@@ -2358,17 +2400,21 @@
         `data-basis-revision="${escapeHtml(String(payload.basis_revision ?? ''))}" ` +
         `data-choice-id="${escapeHtml(payload.choice_id || '')}" ` +
         `data-choice-sequence="${escapeHtml(String(payload.choice_sequence ?? 0))}"`;
+      // Out of play, no Game Master could tell what the answer does.
+      const waits = questionWaits();
+      const held = waits ? 'disabled ' : '';
       // Dice the player has seen are not taken back: an answer is the way on, unless none works.
       const asked = { actionId: payload.action_id || p.action_id, choiceSequence: payload.choice_sequence ?? 0 };
       const rollStands = payload.roll_stands === true && state.refusedQuestion !== questionKey(asked);
+      const stands = 'The dice are already rolled, so the roll stands. Choose one of the answers to go on.';
       const aside = rollStands
-        ? '<span>The dice are already rolled, so the roll stands. Choose one of the answers to go on.</span>'
-        : `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${question}>` +
-          `Set aside</button><span>${escapeHtml(setAsideMeans(payload.goes_on_with))}</span>`;
+        ? `<span>${escapeHtml(waits || stands)}</span>`
+        : `<button class="btn btn-secondary btn-sm" data-action="set-mechanics-choice-aside" ${held}${question}>` +
+          `Set aside</button><span>${escapeHtml(waits || setAsideMeans(payload.goes_on_with))}</span>`;
       const buttons = options
         .map(
           (/** @type {JsonRecord} */ option) =>
-            `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ${question} ` +
+            `<button class="btn btn-primary btn-sm" data-action="resolve-mechanics-choice" ${held}${question} ` +
             `data-option-id="${escapeHtml(option.option_id || '')}">` +
             `${escapeHtml(option.label || option.option_id || '')}</button>`,
         )

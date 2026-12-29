@@ -175,7 +175,11 @@ pub fn run() -> u8 {
         tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("the WebUI runtime starts");
     let port = u16::try_from(arguments.port).expect("checked above");
     match runtime.block_on(host::serve(&data_root, port, remote, owner_program(), frontend())) {
-        Ok(()) => 0,
+        Ok(Ok(())) => 0,
+        Ok(Err(error)) => {
+            eprintln!("{error}");
+            1
+        }
         Err(error) => {
             eprintln!("WebUI could not start: {error}");
             1
