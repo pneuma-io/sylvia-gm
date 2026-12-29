@@ -185,6 +185,7 @@ mechanic_families:
     effects:
     - increment: {field: state.lit, amount: 1}
     narrative: {success: The lantern burns.}
+    metadata: {model_behavior: resolves_player_intent, player_controls: {confirmation: required, response: automatic}}
   sleep:
     parameters: []
     pre_conditions: []
@@ -192,6 +193,7 @@ mechanic_families:
     - increment: {field: state.nights, amount: 1}
     - set: {field: state.lit, value: '0'}
     narrative: {success: The night passes.}
+    metadata: {model_behavior: resolves_player_intent, player_controls: {confirmation: required, response: automatic}}
   grow:
     parameters:
     - {name: walker, type: entity_id, source: choice, resolve: entity, kind: walker}
