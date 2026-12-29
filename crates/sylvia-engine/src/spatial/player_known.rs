@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, HashSet};
 use sylvia_base::{Json, JsonMap};
 
 /// The closed public presentation record.
-const DISPLAY_FIELDS: [&str; 11] = [
+const DISPLAY_FIELDS: [&str; 12] = [
     "label",
     "kind",
     "state",
@@ -19,8 +19,11 @@ const DISPLAY_FIELDS: [&str; 11] = [
     "height_label",
     "material_label",
     "display_geometry",
+    "links",
 ];
 const MAX_LABEL_BYTES: usize = 256;
+/// The most links one display may carry.
+const MAX_LINKS: usize = 8;
 
 /// Whether a spatial admission failure is one the caller recovers from (a validation, type or
 /// value error).
@@ -37,12 +40,49 @@ fn trimmed_text(text: &str, limit: usize) -> bool {
     !stripped.is_empty() && stripped == text && text.len() <= limit
 }
 
+/// A display's links (`[{to, kind, state?}]`), keeping only those whose `to` is in `known`
+/// (none without it), or `None` when any link is malformed: more than [`MAX_LINKS`], an unknown
+/// key, blank or overlong text, or a repeated `to` and `kind`.
+fn known_links(value: &Json, known: Option<&HashSet<String>>) -> Option<Vec<Json>> {
+    let items = value.as_array().filter(|items| items.len() <= MAX_LINKS)?;
+    let mut seen: HashSet<(&str, &str)> = HashSet::new();
+    let mut kept = Vec::new();
+    for item in items {
+        let link = item.as_object()?;
+        if link.keys().any(|key| !matches!(key.as_str(), "to" | "kind" | "state")) {
+            return None;
+        }
+        let (Some(Json::String(to)), Some(Json::String(kind))) = (link.get("to"), link.get("kind")) else {
+            return None;
+        };
+        if !trimmed_text(to, MAX_LABEL_BYTES) || !trimmed_text(kind, 64) || !seen.insert((to, kind)) {
+            return None;
+        }
+        let state = match link.get("state") {
+            None | Some(Json::Null) => None,
+            Some(Json::String(state)) if trimmed_text(state, MAX_LABEL_BYTES) => Some(state),
+            Some(_) => return None,
+        };
+        if known.is_some_and(|known| known.contains(to)) {
+            let mut shown = serde_json::json!({"to": to, "kind": kind});
+            if let Some(state) = state {
+                shown["state"] = Json::String(state.clone());
+            }
+            kept.push(shown);
+        }
+    }
+    Some(kept)
+}
+
 /// The closed public presentation record, or `None` (hidden). A zone's display geometry is
-/// admitted against `scene`.
+/// admitted against `scene`. Links are kept only to the entities in `known_entities` (the
+/// player-known ones); without it the record carries no links, so a link never shows where an
+/// unknown creature is.
 pub fn public_display(
     metadata: &Json,
     scene: Option<&AdmittedSpatialScene>,
     visible_anchors: Option<&HashSet<String>>,
+    known_entities: Option<&HashSet<String>>,
 ) -> Result<Option<JsonMap>, SpatialError> {
     let Json::Object(metadata) = metadata else { return Ok(None) };
     match metadata.get("display_anchor") {
@@ -79,6 +119,14 @@ pub fn public_display(
         }
         Some(_) => return Ok(None),
     }
+    match raw.get("links").filter(|links| !links.is_null()).map(|links| known_links(links, known_entities)) {
+        None => {}
+        Some(None) => return Ok(None),
+        Some(Some(kept)) if kept.is_empty() => {}
+        Some(Some(kept)) => {
+            result.insert("links".into(), Json::Array(kept));
+        }
+    }
     if let Some(geometry) = raw.get("display_geometry") {
         let Some(scene) = scene else { return Ok(None) };
         let Json::Object(shape) = geometry else { return Ok(None) };
@@ -106,7 +154,9 @@ pub fn public_display(
 pub fn visible_anchor_ids(scene: &JsonMap) -> Result<HashSet<String>, SpatialError> {
     let mut anchors = HashSet::new();
     for item in scene["entities"].as_array().expect("admitted entities") {
-        if item["active"] == Json::Bool(true) && public_display(&item["metadata"], None, None)?.is_some() {
+        if item["active"] == Json::Bool(true)
+            && public_display(&item["metadata"], None, None, None)?.is_some()
+        {
             anchors.insert(item["id"].as_str().expect("an admitted identity").to_owned());
         }
     }
@@ -115,18 +165,24 @@ pub fn visible_anchor_ids(scene: &JsonMap) -> Result<HashSet<String>, SpatialErr
 
 /// The admitted scene with only its publicly displayed geometry, entities and zones. Kept
 /// rows carry their mechanical metadata (`retain_metadata`, for internal Ruleset previews)
-/// or `{"player": display}`.
+/// or `{"player": display}`, where an entity keeps only its links to other shown, active
+/// entities.
 pub fn player_known_spatial_scene(value: &Json, retain_metadata: bool) -> Result<JsonMap, SpatialError> {
     let admitted = admit_spatial_scene(value)?;
     let mut scene = admitted.as_payload();
     let anchors = visible_anchor_ids(&scene)?;
     for category in ["geometry", "entities", "zones"] {
         let zones = category == "zones";
+        let entities = category == "entities";
         let mut kept = Vec::new();
         for item in scene[category].as_array().expect("admitted rows") {
             let Json::Object(row) = item else { unreachable!("admitted rows are objects") };
-            let display =
-                public_display(&row["metadata"], zones.then_some(&admitted), zones.then_some(&anchors))?;
+            let display = public_display(
+                &row["metadata"],
+                zones.then_some(&admitted),
+                zones.then_some(&anchors),
+                entities.then_some(&anchors),
+            )?;
             if let Some(display) = display {
                 let mut row = row.clone();
                 if !retain_metadata {
