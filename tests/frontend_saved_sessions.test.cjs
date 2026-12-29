@@ -2517,18 +2517,23 @@ async function answeredQuestion() {
     owner.panelReads += 1;
     return { campaign_id: 'campaign', revision: 1, surfaces: [], response_action: owner.offer };
   };
-  return { h, owner,
+  /** The pause before the next question to the owner. */
+  const pause = (asking) => {
+    const found = [...h.timers].filter(([key, { ms, repeats }]) =>
+      !repeats && ms >= 500 && ms <= 5000 && !asking.before.has(key)).at(-1);
+    assert.ok(found, 'the page asks again');
+    return found;
+  };
+  return { h, owner, pause,
     story: () => h.node('chronology').dataset.chronologyHtml || '',
     ask() {
       const before = new Set(h.timers.keys());
       return { before, done: h.respondToPlayerAction('campaign', 'gm', 'roll') };
     },
-    /** Lets the pause before the next question to the owner pass. */
-    async next(asking) {
+    /** Lets that pause pass: the one now, or the one given. */
+    async next(asking, paused = null) {
       await h.flush();
-      const [id, timer] = [...h.timers].filter(([key, { ms, repeats }]) =>
-        !repeats && ms >= 500 && ms <= 5000 && !asking.before.has(key)).at(-1) || [];
-      assert.ok(timer, 'the page asks again');
+      const [id, timer] = paused || pause(asking);
       h.timers.delete(id);
       timer.fn();
       await h.flush();
@@ -2602,16 +2607,18 @@ test('a request the owner did not take gives the player the button again', async
 });
 
 test('a typed message takes the place of the reply the page was still asking for', async () => {
-  const { h, owner, ask, next } = await answeredQuestion();
+  const { h, owner, ask, next, pause } = await answeredQuestion();
   owner.busy = true;
   const asking = ask();
   await next(asking);
+  // The typed message's reply brings timers of its own.
+  const paused = pause(asking);
   h.node('player-input').value = 'I go on.';
   const typed = h.submitInput('I go on.');
   await h.flush();
   assert.deepEqual(h.calls.submissions.map((command) => command.user_text), ['I go on.']);
   owner.busy = false;
-  await next(asking);
+  await next(asking, paused);
   await asking.done;
   h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
   await typed;
