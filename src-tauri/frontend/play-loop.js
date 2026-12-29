@@ -1,6 +1,10 @@
 // @ts-check
 /* Sylvia GM — the play loop: drafts, submit, live streaming, Stop, Retry and reconnect (window.SylviaPlayLoop). */
 /** @typedef {{ campaignId: string, sessionId: string, actionId: string, automatic?: boolean }} PlayerAction */
+/**
+ * A saved action the Game Master goes on from by itself, and whether the player was told that it hasn't yet.
+ * @typedef {{ campaignId: string, sessionId: string, actionId: string, told: boolean, tell: () => void }} WaitingReply
+ */
 (() => {
   'use strict';
   // ---- Imports ----
@@ -34,6 +38,7 @@
     renderChangedPlayerProjection,
     renderPlayerProjection,
     tickActivityTime,
+    waitingReplies,
   } = window.SylviaSessionRender;
   const { refreshSessionInputAdmission } = window.SylviaCampaignActions;
   const { followStoryLatest } = window.SylviaSessionView;
@@ -183,7 +188,93 @@
     setInlineStatus('Session model switched');
     return true;
   }
+  // How often the page asks whether the Game Master can go on, and after how long it says that it couldn't.
+  const REPLY_ASK_MS = 500;
+  const REPLY_ASK_SLOWEST_MS = 5000;
+  const REPLY_QUIET_MS = 10000;
   /**
+   * Whether the Game Master can go on from a saved action now. While a reply is live or the owner holds the
+   * campaign for other work, the panels say nothing certain about it, so they aren't asked.
+   * `none`: nothing is left to ask for, because the action was answered or its rules want no reply by itself.
+   * @param {WaitingReply} waiting
+   * @returns {Promise<'offered' | 'waiting' | 'busy' | 'failed' | 'none'>}
+   */
+  async function replyOffer({ campaignId, sessionId, actionId }) {
+    if (activityIsWorking(activityForSession(sessionId))) return 'busy';
+    try {
+      const changes = await state.bridge.display_changes?.(campaignId, sessionId);
+      if (changes?.busy || changes?.held) return 'busy';
+      const offer = (await state.bridge.campaign_panels(campaignId))?.response_action;
+      if (activityIsWorking(activityForSession(sessionId))) return 'busy';
+      if (!offer?.automatic || offer.action_id !== actionId || (offer.session_id && offer.session_id !== sessionId))
+        return 'none';
+      return offer.available ? 'offered' : 'waiting';
+    } catch {
+      return 'failed';
+    }
+  }
+  /** Draw or take away the card that says the Game Master hasn't gone on. @param {WaitingReply} waiting */
+  async function showWaitingReply({ campaignId, sessionId }) {
+    if (state.activeCampaignId !== campaignId || state.activeSessionId !== sessionId) return;
+    await renderPlayerProjection(campaignId, sessionId, { loadPanels: false });
+  }
+  /**
+   * Say that the Game Master hasn't gone on, with a button to ask again, and let the caller go on.
+   * @param {WaitingReply} waiting
+   */
+  async function tellWaitingReply(waiting) {
+    waiting.told = true;
+    waitingReplies.set(waiting.sessionId, waiting);
+    selectedStatus(activityForSession(waiting.sessionId), '');
+    waiting.tell();
+    await showWaitingReply(waiting);
+  }
+  /**
+   * Ask for the Game Master's reply to a saved action. A request the owner didn't take leaves the action as it
+   * was, so the player is given the button again; one it took has the Retry card.
+   * @param {WaitingReply} waiting
+   */
+  async function askToGoOn(waiting) {
+    const { campaignId, sessionId, actionId } = waiting;
+    await submitInput('', { playerAction: { campaignId, sessionId, actionId, automatic: true } });
+    // The request never began: the owner wasn't asked.
+    if (waitingReplies.get(sessionId) === waiting) return tellWaitingReply(waiting);
+    if (waitingReplies.has(sessionId) || activityForSession(sessionId)?.phase !== 'interrupted') return;
+    if ((await replyOffer(waiting)) === 'offered' && !waitingReplies.has(sessionId)) await tellWaitingReply(waiting);
+  }
+  /**
+   * Ask until the Game Master can go on, then ask for the reply. Any request for a reply, such as a typed
+   * message, takes its place (`submitInput`).
+   * @param {WaitingReply} waiting
+   */
+  async function waitToGoOn(waiting) {
+    const { sessionId } = waiting;
+    let pause = REPLY_ASK_MS;
+    for (let waited = 0; ; waited += pause) {
+      const answer = await replyOffer(waiting);
+      if (waitingReplies.get(sessionId) !== waiting) return;
+      if (answer === 'offered') return askToGoOn(waiting);
+      if (answer === 'none') {
+        waitingReplies.delete(sessionId);
+        if (waited) selectedStatus(activityForSession(sessionId), '');
+        if (waiting.told) await showWaitingReply(waiting);
+        return;
+      }
+      if (waiting.told) {
+        // The chat may be closed or its campaign gone; its card asks again when the player is back.
+        if (answer === 'failed' && state.activeSessionId !== sessionId) return;
+      } else if (waited >= REPLY_QUIET_MS) await tellWaitingReply(waiting);
+      else if (answer !== 'busy' || !activityIsWorking(activityForSession(sessionId)))
+        selectedStatus(activityForSession(sessionId), 'Saved · the Game Master goes on in a moment');
+      // Reading the panels is work for the owner in a long campaign: ask for them less and less often.
+      pause = answer === 'busy' ? REPLY_ASK_MS : Math.min(pause * 2, REPLY_ASK_SLOWEST_MS);
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      if (waitingReplies.get(sessionId) !== waiting) return;
+    }
+  }
+  /**
+   * The Game Master goes on by itself from an action the player saved, as soon as Sylvia lets it. It returns
+   * once the reply is over, nothing is to be answered, or the page has said that it is still waiting.
    * @param {string} campaignId
    * @param {string} sessionId
    * @param {string} actionId
@@ -192,23 +283,26 @@
     // Main already schedules the response after a forwarded action commits.
     if (window.__sylviaPanelContext) return;
     if (!sessionId || !state.bridge.campaign_panels) return;
+    /** @type {WaitingReply} */
+    const waiting = { campaignId, sessionId, actionId, told: false, tell: () => {} };
+    /** @type {Promise<void>} */
+    const told = new Promise((resolve) => {
+      waiting.tell = resolve;
+    });
+    waitingReplies.set(sessionId, waiting);
     try {
-      const projection = await state.bridge.campaign_panels(campaignId);
-      const offer = projection?.response_action;
-      if (
-        !offer?.automatic ||
-        !offer.available ||
-        offer.action_id !== actionId ||
-        (offer.session_id && offer.session_id !== sessionId)
-      )
-        return;
-      await submitInput('', { playerAction: { campaignId, sessionId, actionId, automatic: true } });
+      await Promise.race([waitToGoOn(waiting), told]);
     } catch (error) {
       selectedStatus(
-        state.sessionActivities.get(sessionId),
+        activityForSession(sessionId),
         friendlyCommandError('Action saved; Sylvia’s response could not start', error),
       );
     }
+  }
+  /** The player presses Go on: ask for the reply now, whatever the panels say. @param {string} sessionId */
+  async function goOnNow(sessionId) {
+    const waiting = waitingReplies.get(sessionId);
+    if (waiting && !activityIsWorking(activityForSession(sessionId))) await askToGoOn(waiting);
   }
   /**
    * @param {string} text
@@ -360,6 +454,8 @@
       saveSelectedSessionDraft();
     }
     activity = beginSessionActivity(activity, command.attempt_id);
+    // Any reply answers the saved actions too. Shortening the chat is no reply.
+    if (!compact) waitingReplies.delete(sessionId);
     activity.contextCompaction = compact;
     activity.ownerId = compact || sessionRole === 'builder' ? sessionId : campaignId;
     // A queued message already left the message box, which may hold the player's next one.
@@ -970,6 +1066,7 @@
     clearAcceptedInput,
     editQueuedSend,
     finishSessionActivity,
+    goOnNow,
     persistDisconnectedActivities,
     reconnect,
     refreshActivityControls,

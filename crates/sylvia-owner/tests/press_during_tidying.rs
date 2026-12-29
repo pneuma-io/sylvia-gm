@@ -1,7 +1,7 @@
 //! Between two replies Sylvia works on the chat by itself. What the player does in that moment goes
-//! through on a real campaign, a dealt Mahjong hand: a click on the table, a queued move, archiving the
-//! campaign and updating its rules. The work is stopped, saves nothing more, and loses nothing the chat
-//! already held.
+//! through on a real campaign: on a dealt Mahjong hand a click on the table, a queued move, archiving the
+//! campaign and updating its rules; on a made-up Ruleset the answer to a question the rules ask. The work
+//! is stopped, saves nothing more, and loses nothing the chat already held.
 
 use serde_json::{json, Value as J};
 use std::path::{Path, PathBuf};
@@ -9,10 +9,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use sylvia_agent::builder::ruleset_tests::run_scenario;
 use sylvia_agent::session_loop::campaign::{CampaignSessionLoop, LoopHooks};
+use sylvia_agent::session_loop::provider::{SessionEvents, SessionProvider, SessionProviderError};
+use sylvia_agent::session_loop::{SessionInputKind, SessionProviderInput, SessionRunRequest};
 use sylvia_agent::working_context::{compact_ahead_provider, CompactMessages};
 use sylvia_app::action_sequences::{compose_action_sequence, ComposeRequest};
 use sylvia_app::action_sequences::{PlayerActionAnswer, PlayerActionRequest};
-use sylvia_app::authority::actions::{execute_action, ActionExecution};
+use sylvia_app::authority::actions::{execute_action, resolve_mechanics_choice, ActionExecution};
+use sylvia_app::authority::campaign_panels::campaign_panels;
 use sylvia_app::authority::campaign_rules_update::{
     adopt_campaign_rules_update, campaign_rules_update_options, preview_campaign_rules_update,
     RulesUpdateAdoption,
@@ -21,8 +24,10 @@ use sylvia_app::authority::direct_actions::player_action;
 use sylvia_app::authority::sequence_owner::AuthoritySequences;
 use sylvia_app::authority::{lifecycle, snapshots::snapshot, turns};
 use sylvia_app::bundled_packages::{BundledPackages, BundledSources};
+use sylvia_app::package_materialization::materialize_package_archive;
+use sylvia_app::ruleset_source::compile_ruleset_source;
 use sylvia_base::JsonMap;
-use sylvia_domain::authority::{ActionCommand, LifecycleState, WriterRole};
+use sylvia_domain::authority::{ActionCommand, LifecycleState, ResolveMechanicsChoiceCommand, WriterRole};
 use sylvia_domain::session::{SessionMessage, SessionStatus};
 use sylvia_owner::owner_reads::OwnerReads;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
@@ -103,9 +108,6 @@ impl Table {
     /// The hand dealt by the Mahjong Ruleset 0.4.1 shipped; the other seats discard until it is the
     /// player's move.
     async fn dealt(name: &str) -> Self {
-        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-        let _ = std::fs::remove_dir_all(&folder);
-        std::fs::create_dir_all(&folder).unwrap();
         let archive =
             "tests/fixtures/shipped-0.4.1/rulesets/riichi-mahjong/riichi-mahjong-0.1.1.sylvia-gm-package";
         let archive = std::fs::read(repository().join(archive)).unwrap();
@@ -118,12 +120,7 @@ impl Table {
                  "arguments": {"player": "you", "match_format": "east_only"}},
                 {"kind": "narration", "text": "The tiles are dealt."}]}]
         });
-        let dealt = run_scenario(&archive, scenario.as_object().unwrap(), &folder, &scenario_owner).await;
-        assert_eq!(dealt["status"], "passed", "{:#}", J::Object(dealt.clone()));
-        let database = folder.join("campaign.sqlite3");
-        let (store, _thread) =
-            StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
-        let table = Self { store, folder };
+        let table = Self::played(name, &archive, &scenario).await;
         for play in 0..40 {
             let (game, revision) = table.game().await;
             if game["actor"] == "you.seat" {
@@ -149,6 +146,33 @@ impl Table {
             assert!(matches!(done, ActionExecution::Receipt(_)), "the move asks nothing");
         }
         panic!("the player never comes to move");
+    }
+
+    /// The campaign `scenario` leaves, open as the owner has it.
+    async fn played(name: &str, archive: &[u8], scenario: &J) -> Self {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let played = run_scenario(archive, scenario.as_object().unwrap(), &folder, &scenario_owner).await;
+        assert_eq!(played["status"], "passed", "{:#}", J::Object(played.clone()));
+        let database = folder.join("campaign.sqlite3");
+        let (store, _thread) =
+            StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+        Self { store, folder }
+    }
+
+    /// The Game Master threw a die for the player, and the rules ask whether to throw again.
+    async fn asked(name: &str) -> Self {
+        let scenario = json!({
+            "id": name, "description": "A thrown die.", "covers": [], "participants": [],
+            "initial_state": [{"key": "state", "value": {"stones": 1, "shown": 0}}],
+            "rolls": [{"sides": 6, "value": 2}],
+            "steps": [{"kind": "gm_turn", "message": "I throw the die, then I look around.",
+                       "replies": [{"kind": "tool", "tool": "throw_die", "arguments": {}}],
+                       "expect": [{"subject": "receipt", "path": ["choice", "choice_id"],
+                                   "equals": "throw-again"}]}]
+        });
+        Self::played(name, &throwing_rules(), &scenario).await
     }
 
     /// The game's state and the campaign's revision.
@@ -232,6 +256,56 @@ impl Table {
     }
 }
 
+/// Rules of one action: a die is thrown, and the player may spend a stone to throw it again.
+fn throwing_rules() -> Vec<u8> {
+    let source = json!({
+        "format": 1, "id": "example.thrown-die", "version": "1.0.0", "label": "A thrown die",
+        "publisher": "Tests",
+        "mechanic_families": {"throw": {
+            "parameters": [], "pre_conditions": [],
+            "effects": [
+                {"dice": {"expression": "1d6"}, "store_as": "_roll"},
+                {"request_choice": {
+                    "choice_id": "throw-again", "prompt": "You threw {_roll.total}. Throw again?",
+                    "options": [{"id": "keep", "label": "Keep it"}, {"id": "again", "label": "Throw again"}],
+                    "decline": "keep"
+                }, "store_as": "_answer"},
+                {"set": {"field": "state.shown", "value": "_roll.total"}}
+            ],
+            "narrative": {"success": "The die lies still."}
+        }},
+        "public_actions": [{
+            "name": "throw_die", "family": "throw", "description": "Throw the die.", "configure": {},
+            "capability": "example.thrown-die.play", "state_predicates": [], "turn_statuses": ["open"],
+            "writers": ["dm"], "reference_availability": "included",
+            "gameplay_resolution": "engine_family", "deterministic_part": null, "gm_part": null
+        }],
+        "private_mechanics": [], "definitions": {}, "participant_artifacts": [],
+        "state_schemas": [{"key": "state", "schema": {"type": "object"}, "references": []}],
+        "ui_surfaces": [], "procedures": {}, "operating_guide": "The die decides."
+    });
+    let compiled = compile_ruleset_source(&serde_json::to_vec(&source).unwrap())
+        .unwrap_or_else(|error| panic!("the made-up Ruleset compiles: {error:?}"));
+    materialize_package_archive(&[compiled.draft]).unwrap().archive
+}
+
+/// A Game Master that keeps what it is asked to answer.
+#[derive(Default)]
+struct Asked(Mutex<Option<JsonMap>>);
+
+impl SessionProvider for Asked {
+    fn run<'a>(
+        &'a self,
+        input: SessionProviderInput,
+        _events: &'a mut dyn SessionEvents,
+    ) -> BoxFuture<'a, Result<(), SessionProviderError>> {
+        let basis = input.basis_message_id.as_deref();
+        let asked = input.history.messages.iter().find(|message| Some(message.message_id()) == basis);
+        *self.0.lock().unwrap() = asked.map(|message| message.content().clone());
+        Box::pin(async { Ok(()) })
+    }
+}
+
 /// A chat over twice as long as the model's window.
 fn a_long_chat() -> Vec<JsonMap> {
     let mut messages = vec![json!({"role": "system", "content": "You are the GM."})];
@@ -253,6 +327,50 @@ async fn a_click_goes_through_while_the_chat_is_tidied() {
         assert!(matches!(answer, PlayerActionAnswer::Receipt(_)), "{answer:?}");
         let (after, moved) = table.game().await;
         assert!(moved > revision && after != before, "the tile was played");
+    }
+}
+
+/// The rules asked the player something in the Game Master's reply. The answer is saved, the panels offer
+/// to go on from it at once, and the Game Master is asked to, without a word typed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_game_master_goes_on_from_an_answer_while_the_chat_is_tidied() {
+    let _one = ONE_AT_A_TIME.lock().await;
+    for (name, tidying) in [("answer-reading", Tidying::Reading), ("answer-asking", Tidying::Asking)] {
+        let table = Table::asked(name).await;
+        let pending = table.store.call(|store| store.pending_mechanics_action(CAMPAIGN)).await.unwrap();
+        let pending = pending.expect("the rules ask");
+        let answer = ResolveMechanicsChoiceCommand {
+            campaign_id: CAMPAIGN.into(),
+            action_id: pending.action_id.clone(),
+            resolution_id: "keeps-it".into(),
+            owner_id: OWNER.into(),
+            expected_revision: pending.basis_revision,
+            choice_id: pending.choice.choice_id.clone(),
+            option_id: "keep".into(),
+            session_id: Some(SESSION.into()),
+            choice_sequence: 0,
+        };
+        let gm = Arc::new(Asked::default());
+        table
+            .during(tidying, |session_loop| async {
+                let session_loop = session_loop;
+                let done = resolve_mechanics_choice(&table.store, OWNER, &answer).await;
+                assert!(matches!(done.unwrap(), ActionExecution::Receipt(_)), "the answer is saved");
+                let offer = campaign_panels(&table.store, CAMPAIGN, None).await.unwrap()["response_action"].clone();
+                let offered = (&offer["action_id"], &offer["automatic"], &offer["available"]);
+                assert_eq!(offered, (&json!(pending.action_id), &json!(true), &json!(true)), "{offer:#}");
+                let turn = offer["turn_id"].as_str().unwrap();
+                let mut request = SessionRunRequest::new(SESSION, turn, "goes-on", "goes-on-message", "");
+                request.input_kind = SessionInputKind::PlayerActionResponse;
+                request.player_action_id = Some(pending.action_id.clone());
+                request.automatic_response = true;
+                // What this Game Master says to it, nothing, is not looked at.
+                let _ = session_loop.run(request, Arc::clone(&gm) as Arc<dyn SessionProvider>).await;
+            })
+            .await;
+        let asked = gm.0.lock().unwrap().take().expect("the Game Master is asked to go on");
+        assert_eq!(asked["kind"], "player_action_response", "{asked:?}");
+        assert_eq!(asked["player_action_id"], json!(pending.action_id));
     }
 }
 
