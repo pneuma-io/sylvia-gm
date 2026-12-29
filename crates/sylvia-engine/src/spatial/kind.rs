@@ -7,6 +7,7 @@ pub enum QueryKind {
     Exposure,
     Path,
     CrossedZones,
+    CrossedTerrain,
     Area,
     BodyProximity,
     CircleOverlap,
@@ -16,11 +17,12 @@ pub enum QueryKind {
 }
 
 impl QueryKind {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Ray,
         Self::Exposure,
         Self::Path,
         Self::CrossedZones,
+        Self::CrossedTerrain,
         Self::Area,
         Self::BodyProximity,
         Self::CircleOverlap,
@@ -36,6 +38,7 @@ impl QueryKind {
             Self::Exposure => "exposure",
             Self::Path => "path",
             Self::CrossedZones => "crossed_zones",
+            Self::CrossedTerrain => "crossed_terrain",
             Self::Area => "area",
             Self::BodyProximity => "body_proximity",
             Self::CircleOverlap => "circle_overlap",

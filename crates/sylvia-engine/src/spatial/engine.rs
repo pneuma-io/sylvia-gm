@@ -99,6 +99,8 @@ pub(crate) struct CompiledScene {
     pub zones: Vec<SpatialObject>,
     pub terrain: HashMap<Cell, f64>,
     pub terrain_costs: Vec<f64>,
+    /// Each square's costs with the elevations of the layer they lie on: (lowest, highest, cost).
+    pub ground: HashMap<Cell, Vec<(f64, f64, f64)>>,
 }
 
 fn num(value: &Json) -> f64 {
@@ -276,10 +278,22 @@ pub(crate) fn compile(scene: &AdmittedSpatialScene) -> CompiledScene {
         .collect();
     let mut terrain = HashMap::new();
     let mut terrain_costs = Vec::new();
+    let mut ground: HashMap<Cell, Vec<(f64, f64, f64)>> = HashMap::new();
+    let layers: HashMap<&str, (f64, f64)> = payload["map"]["layers"]
+        .as_array()
+        .expect("admitted layers")
+        .iter()
+        .map(|layer| {
+            let id = layer["id"].as_str().expect("an admitted layer id");
+            (id, (num(&layer["min_elevation"]), num(&layer["max_elevation"])))
+        })
+        .collect();
     for value in payload["terrain"].as_array().expect("admitted terrain") {
         let cell = (value["cell"][0].as_i64().unwrap(), value["cell"][1].as_i64().unwrap());
         terrain.insert(cell, num(&value["cost"]));
         terrain_costs.push(num(&value["cost"]));
+        let (lowest, highest) = layers[value["layer_id"].as_str().expect("an admitted layer id")];
+        ground.entry(cell).or_default().push((lowest, highest, num(&value["cost"])));
     }
     CompiledScene {
         admitted: scene.clone(),
@@ -292,6 +306,7 @@ pub(crate) fn compile(scene: &AdmittedSpatialScene) -> CompiledScene {
         zones,
         terrain,
         terrain_costs,
+        ground,
     }
 }
 
@@ -1169,6 +1184,75 @@ fn resolve_zones(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
         json!({
             "crossings": candidates.iter().take(maximum).map(|candidate| candidate.2.clone()).collect::<Vec<_>>(),
             "truncated": candidates.len() > maximum,
+        }),
+    )
+}
+
+/// The line from `start` to `end` in order, cut where the ground's cost changes. Ground without a cost of
+/// its own costs 1. A square's edge belongs to it, and its layer's top to the layer above; where two
+/// squares with a cost share the line the dearer counts.
+fn resolve_terrain(scene: &CompiledScene, query: &JsonMap) -> JsonMap {
+    let (start, end) = (vec3(&query["start"]), vec3(&query["end"]));
+    let size = scene.cell_size;
+    let square = |axis: usize, value: f64| floor((value - scene.origin[axis]) / size);
+    let range = |axis: usize| {
+        let (low, high) = (start[axis].min(end[axis]), start[axis].max(end[axis]));
+        square(axis, low) - 1..=square(axis, high) + 1
+    };
+    let mut inside: Vec<(f64, f64, f64)> = Vec::new();
+    for x in range(0) {
+        for y in range(1) {
+            for (lowest, highest, cost) in scene.ground.get(&(x, y)).into_iter().flatten() {
+                if start[2] == end[2] && !(*lowest <= start[2] && start[2] < *highest) {
+                    continue;
+                }
+                let (left, near) = (scene.origin[0] + x as f64 * size, scene.origin[1] + y as f64 * size);
+                let (mut entry, mut exit) = (0.0_f64, 1.0_f64);
+                for (axis, low, high) in
+                    [(0, left, left + size), (1, near, near + size), (2, *lowest, *highest)]
+                {
+                    let along = end[axis] - start[axis];
+                    if along.abs() <= EPSILON {
+                        if start[axis] < low - EPSILON || start[axis] > high + EPSILON {
+                            exit = -1.0;
+                        }
+                        continue;
+                    }
+                    let (one, other) = ((low - start[axis]) / along, (high - start[axis]) / along);
+                    entry = entry.max(one.min(other));
+                    exit = exit.min(one.max(other));
+                }
+                let (entry, exit) = (clean(entry), clean(exit));
+                if entry < exit {
+                    inside.push((entry, exit, *cost));
+                }
+            }
+        }
+    }
+    let mut cuts: Vec<f64> = inside.iter().flat_map(|(entry, exit, _)| [*entry, *exit]).collect();
+    cuts.extend([0.0, 1.0]);
+    cuts.sort_by(f64::total_cmp);
+    cuts.dedup();
+    let mut pieces: Vec<(f64, f64, f64)> = Vec::new();
+    for pair in cuts.windows(2) {
+        let cost = inside
+            .iter()
+            .filter(|(entry, exit, _)| *entry <= pair[0] && pair[1] <= *exit)
+            .map(|(_, _, cost)| *cost)
+            .reduce(f64::max)
+            .unwrap_or(1.0);
+        match pieces.last_mut() {
+            Some(last) if last.2 == cost => last.1 = pair[1],
+            _ => pieces.push((pair[0], pair[1], cost)),
+        }
+    }
+    with(
+        provenance(scene, QueryKind::CrossedTerrain),
+        json!({
+            "pieces": pieces
+                .iter()
+                .map(|(entry, exit, cost)| json!({"entry": entry, "exit": exit, "cost": cost}))
+                .collect::<Vec<_>>(),
         }),
     )
 }
@@ -2106,6 +2190,7 @@ pub(crate) fn resolve(scene: &CompiledScene, query: &AdmittedSpatialQuery) -> Re
         QueryKind::Exposure => resolve_exposure(scene, payload),
         QueryKind::Path => return resolve_path(scene, payload),
         QueryKind::CrossedZones => resolve_zones(scene, payload),
+        QueryKind::CrossedTerrain => resolve_terrain(scene, payload),
         QueryKind::Area => return resolve_area(scene, payload),
         QueryKind::BodyProximity => resolve_body_proximity(scene, payload),
         QueryKind::CircleOverlap => resolve_circle_overlap(scene, payload),

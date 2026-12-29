@@ -26,6 +26,7 @@ const fn result_keys(kind: QueryKind) -> &'static [&'static str] {
         QueryKind::Exposure => &["samples", "visible_samples", "exposure", "occluders"],
         QueryKind::Path => &["found", "cells", "cost", "expanded", "truncated"],
         QueryKind::CrossedZones => &["crossings", "truncated"],
+        QueryKind::CrossedTerrain => &["pieces"],
         QueryKind::Area => &["results", "truncated"],
     }
 }
@@ -523,6 +524,24 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialRes
             let truncated = boolean(&item["truncated"], code, "$.truncated")?;
             put("crossings", Json::Array(crossings));
             put("truncated", json!(truncated));
+        }
+        QueryKind::CrossedTerrain => {
+            let input = array(&item["pieces"], 0, MAX_TOTAL_CELLS as usize, code, "$.pieces")?;
+            let mut pieces = Vec::new();
+            let mut reached = 0.0;
+            for (index, raw) in input.iter().enumerate() {
+                let path = format!("$.pieces[{index}]");
+                let piece = object(raw, &["entry", "exit", "cost"], code, &path)?;
+                let [entry, exit, cost] = [("entry", 0.0), ("exit", 0.0), ("cost", f64::MIN_POSITIVE)]
+                    .map(|(name, least)| number(&piece[name], Some(least), code, &format!("{path}.{name}")));
+                let (entry, exit, cost) = (entry?, exit?, cost?);
+                if float(&entry) < reached || float(&entry) >= float(&exit) || float(&exit) > 1.0 {
+                    return reject("Terrain pieces are out of order", code, path);
+                }
+                reached = float(&exit);
+                pieces.push(json!({"entry": entry, "exit": exit, "cost": cost}));
+            }
+            put("pieces", Json::Array(pieces));
         }
         QueryKind::Area => {
             let input = array(&item["results"], 0, 4096, code, "$.results")?;

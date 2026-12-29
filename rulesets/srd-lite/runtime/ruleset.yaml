@@ -157781,6 +157781,7 @@ tools:
           plants: 0
           growth: 0
           other: 0
+          ground: 1
     - set:
         field: _route_plant_records
         value: []
@@ -157825,8 +157826,9 @@ tools:
         collection: _route_zones
         as: _route_zone
         do:
-        - condition: _route_zone.metadata.plane == plane and (_route_zone.metadata.difficult == true or _route_zone.metadata.plants
-            == true or _route_zone.id in _ice_storm_route_zone_ids) and (_route_zone.metadata.ground_environment
+        - condition: (_route_zone.metadata.plane == plane or (_route_zone.metadata.plane == null and plane ==
+            'material')) and (_route_zone.metadata.difficult == true or _route_zone.metadata.plants ==
+            true or _route_zone.id in _ice_storm_route_zone_ids) and (_route_zone.metadata.ground_environment
             != true or ignore_ground_environments != true)
           on_true:
           - call: srd_information_segment_interval
@@ -157855,6 +157857,7 @@ tools:
                     == true, 1, 0)
                   growth: if(_route_zone_slows and _route_zone.metadata.plant_growth == true, 1, 0)
                   other: if(_route_zone_slows and _route_zone.metadata.plant_growth != true, 1, 0)
+                  ground: 0
             - list_push:
                 list: _route_cuts
                 value:
@@ -157867,6 +157870,42 @@ tools:
                   t: _segment_exit
                   turn: -1
                   counts: _route_zone_counts
+    - condition: lasting_state.spatial_scene.terrain != null and len(lasting_state.spatial_scene.terrain) >
+        0 and movement_mode != 'fly' and movement_mode != 'ceiling' and movement_mode != 'long_jump' and movement_mode
+        != 'high_jump' and movement_mode != 'spell_jump' and plane != 'ethereal' and ignore_ground_environments
+        != true
+      on_true:
+      - spatial_query:
+          scene: state.spatial_scene
+          operation: crossed_terrain
+          query:
+            map_id: '{lasting_state.spatial_scene.map.id}'
+            start: '{start}'
+            end: '{end}'
+        store_as: _route_ground
+      - set:
+          field: _route_ground_pieces
+          value: _route_ground.pieces
+      - set:
+          field: _route_ground_before
+          value: 1
+      - for_each:
+          collection: _route_ground_pieces
+          as: _route_ground_piece
+          do:
+          - list_push:
+              list: _route_cuts
+              value:
+                t: _route_ground_piece.entry
+                turn: 1
+                counts:
+                  plants: 0
+                  growth: 0
+                  other: 0
+                  ground: _route_ground_piece.cost - _route_ground_before
+          - set:
+              field: _route_ground_before
+              value: _route_ground_piece.cost
     - set:
         field: _route_minor_intervals
         value: []
@@ -158281,15 +158320,8 @@ tools:
                 condition: _route_mid > _space_cost_interval.entry and _route_mid < _space_cost_interval.exit
           - set:
               field: _route_piece_cost
-              value: (_route_cut.t - _route_previous) * _route_distance
-          - set:
-              field: _route_piece_cost
-              value: _route_piece_cost * 2
-            condition: _route_piece_difficult == true
-          - set:
-              field: _route_piece_cost
-              value: _route_piece_cost + (_route_cut.t - _route_previous) * _route_distance * _growth_route_extra
-            condition: _growth_route_extra > 0
+              value: (_route_cut.t - _route_previous) * _route_distance * max(if(_route_piece_difficult ==
+                true, 2, 1) + _growth_route_extra, _route_here.ground)
           - condition: lasting_state.has_thorn_wall == true and len(actor_subject) > 0
             on_true:
             - set:
@@ -158361,6 +158393,7 @@ tools:
               plants: _route_here.plants + _route_cut.turn * _route_cut.counts.plants
               growth: _route_here.growth + _route_cut.turn * _route_cut.counts.growth
               other: _route_here.other + _route_cut.turn * _route_cut.counts.other
+              ground: _route_here.ground + _route_cut.turn * _route_cut.counts.ground
           condition: _route_cut.counts != null
         - set:
             field: _route_previous
@@ -186709,7 +186742,8 @@ tools:
                   volume: '{_route_zone.shape}'
                 export_context:
                   _segment_hit: _segment_hit
-              - condition: _segment_hit == true and _route_zone.metadata.plane == plane
+              - condition: _segment_hit == true and (_route_zone.metadata.plane == plane or (_route_zone.metadata.plane
+                  == null and plane == 'material'))
                 on_true:
                 - set:
                     field: _route_plants
@@ -343316,7 +343350,8 @@ tools:
                   - set:
                       field: _segment_hit
                       value: _quake_route_applies == true
-                - condition: _segment_hit == true and _route_zone.metadata.plane == plane
+                - condition: _segment_hit == true and (_route_zone.metadata.plane == plane or (_route_zone.metadata.plane
+                    == null and plane == 'material'))
                   on_true:
                   - set:
                       field: _route_plants
@@ -388425,12 +388460,33 @@ tools:
       - set:
           field: _visual_old_zones
           value: lasting_state.spatial_scene.zones
+      - set:
+          field: _map_ground_named
+          value: false
       - for_each:
           collection: _visual_old_zones
           as: _visual_old_zone
           do:
           - condition: _visual_old_zone.metadata.srd_lite_persistent_spell_map != true
             on_true:
+            - condition: _visual_old_zone.metadata.difficult == true and _visual_old_zone.metadata.player == null
+              on_true:
+              - set:
+                  field: _visual_ground_known
+                  value:
+                    player:
+                      label: '''Difficult ground'''
+                      kind: '''terrain'''
+              - set:
+                  field: _visual_ground
+                  value:
+                    metadata: merge(_visual_old_zone.metadata, _visual_ground_known)
+              - set:
+                  field: _visual_old_zone
+                  value: merge(_visual_old_zone, _visual_ground)
+              - set:
+                  field: _map_ground_named
+                  value: true
             - list_push:
                 list: _map_next_zones
                 value: _visual_old_zone
@@ -389206,7 +389262,7 @@ tools:
           error: Known spell extents exceed the existing scene-zone limit.
       - set:
           field: _map_zones_changed
-          value: len(_map_next_zones) != len(lasting_state.spatial_scene.zones)
+          value: _map_ground_named or len(_map_next_zones) != len(lasting_state.spatial_scene.zones)
       - set:
           field: _map_zone_index
           value: 0
@@ -399569,7 +399625,7 @@ tools:
       export_context: '*'
     - require:
         condition: _movement_cost <= actor_state.movement_remaining + if(actor_state.movement_remaining > 0, 0.5, 0.000000001)
-        error: The creature does not have enough movement remaining.
+        error: The creature does not have enough movement remaining. Choose a nearer spot.
     - set:
         field: _movement_cost
         value: max(0, min(_movement_cost, actor_state.movement_remaining))

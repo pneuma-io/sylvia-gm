@@ -5523,6 +5523,226 @@ fn map_fly_grants_flight_to_the_chosen_creatures() {
         .passes("map-cast-fly", json!([card_row(5, "Neri Vale", json!("Fly Speed 60 feet; can hover"))]));
 }
 
+/// Rubble in a strip from 5 to 25 ft, as the scene's own ground of `cost`. Neri stands
+/// 2.5 ft before it and her turn is first; the wolf is far off.
+fn beside_rubble(cost: i64) -> J {
+    let mut scene =
+        field(vec![body("neri", [2.5, 2.5, 0.0], "humanoid"), body("wolf-1", [2.5, 42.5, 0.0], "beast")]);
+    scene["terrain"] = rubble(&[[13, 12], [14, 12], [15, 12], [16, 12]], cost);
+    scene
+}
+
+/// Ground of `cost` in the scene's 5-ft `cells`, of which [12, 12] begins at the map's middle.
+fn rubble(cells: &[[i64; 2]], cost: i64) -> J {
+    cells.iter().map(|cell| json!({"cell": cell, "layer_id": "ground", "cost": cost})).collect()
+}
+
+fn the_two_meet(scene: J) -> Vec<J> {
+    vec![
+        wolf(),
+        tool(
+            "start_combat_encounter_entities",
+            json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+                   "second_surprised": false, "tie_winner": "first", "combat_scenes": [scene]}),
+        ),
+    ]
+}
+
+/// Neri walks to `to` ft from the map's panel: the map says she spends `cost` before she goes, and that
+/// is what is taken off her 30.
+fn walks_from_the_map(to: f64, cost: f64) -> [J; 2] {
+    walks_from_the_map_at(1, to, cost)
+}
+
+/// The same on the map's `revision`.
+fn walks_from_the_map_at(revision: i64, to: f64, cost: f64) -> [J; 2] {
+    let walk = |preview: bool, expect: J| {
+        json!({"kind": "player_action", "preview_only": preview, "confirm": !preview, "expect": expect,
+               "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
+               "selection": {"map_revision": revision, "actor": "neri", "aim_point": [to, 2.5, 0]}})
+    };
+    [
+        walk(true, json!([{"subject": "receipt", "path": ["map_preview", "path", "cost"], "equals": cost}])),
+        walk(
+            false,
+            json!([{"subject": "receipt", "path": ["status"], "equals": "committed"},
+                   {"subject": "state", "path": [ENTITIES, "neri", "movement_remaining"], "equals": 30.0 - cost}]),
+        ),
+    ]
+}
+
+/// The fight over rubble in `scene`, with Neri's saved state changed by `state`, then `steps`.
+fn over_rubble(id: &str, scene: J, state: J, steps: Vec<J>) {
+    let (bard, mut bard_state) = rift_member(0, "neri", None);
+    for (key, value) in state.as_object().unwrap() {
+        bard_state[key] = value.clone();
+    }
+    let mut all = vec![step("I look at the rubble.", the_two_meet(scene), json!([committed(1)]))];
+    all.extend(steps);
+    let result = play(json!({
+        "id": id, "description": "The player walks over rubble.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": rolled(20, &[15, 5]), "steps": all
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// The same mud where the scene doesn't say which plane it lies on: it lies on the material one, as a body
+/// or a wall without a plane does, and 15 ft take 30.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_difficult_area_with_no_plane_recorded_costs_double() {
+    let mut scene = beside_rubble(2);
+    scene["terrain"] = json!([]);
+    scene["zones"] = mud(1);
+    scene["zones"][0]["metadata"].as_object_mut().unwrap().remove("plane").unwrap();
+    over_rubble("mud-without-a-plane", scene, json!({}), walks_from_the_map(17.5, 30.0).into());
+}
+
+/// Mud the scene gives no name to show. The rules charge for it, so the map shows it as difficult ground,
+/// and says the 30 ft that 15 ft take before she goes.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_difficult_area_nobody_named_is_shown_and_priced_before_the_move() {
+    let mut scene = beside_rubble(2);
+    scene["terrain"] = json!([]);
+    scene["zones"] = mud(1);
+    scene["zones"][0]["metadata"].as_object_mut().unwrap().remove("player").unwrap();
+    let [preview, mut walk] = walks_from_the_map_at(2, 17.5, 30.0);
+    walk["expect"].as_array_mut().unwrap().push(json!({
+        "subject": "state", "path": [LASTING, "spatial_scene", "zones", 0, "metadata", "player"],
+        "equals": {"label": "Difficult ground", "kind": "terrain"}}));
+    over_rubble("mud-without-a-name", scene, json!({}), vec![preview, walk]);
+}
+
+/// 10 ft that go 7.5 ft over rubble take 17.5 of Neri's 30, and the map says so before she goes. 20 ft
+/// are too far, and she is told what to do.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_over_the_maps_difficult_ground_costs_double() {
+    let too_far = json!({
+        "kind": "action_sequence",
+        "steps": [{"step_id": "too-far",
+                   "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "move-walk"},
+                   "selection": {"map_revision": 1, "actor": "neri", "aim_point": [22.5, 2.5, 0]}}],
+        "expect": [{"subject": "receipt", "path": ["steps", 0, "error"], "equals":
+                    "The creature does not have enough movement remaining. Choose a nearer spot."}]});
+    let [preview, walk] = walks_from_the_map(12.5, 17.5);
+    over_rubble("rubble-costs-double", beside_rubble(2), json!({}), vec![preview, too_far, walk]);
+}
+
+/// The map's own number is what a foot costs: 7.5 of these 10 ft cost three feet each.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn ground_the_map_prices_higher_costs_what_the_map_says() {
+    over_rubble("rubble-costs-triple", beside_rubble(3), json!({}), walks_from_the_map(12.5, 25.0).into());
+}
+
+/// Crawling costs one extra foot, and Difficult Terrain another: 5 ft of crawling, half of it over
+/// rubble, take 12.5.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn crawling_over_the_maps_difficult_ground_pays_for_both() {
+    let drops = json!({"kind": "player_action", "confirm": true,
+        "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "drop-prone"},
+        "selection": {"map_revision": 1, "actor": "neri"}, "expect": [holds("neri", "conditions", json!(["prone"]))]});
+    let [preview, crawl] = walks_from_the_map(7.5, 12.5);
+    over_rubble("rubble-crawled", beside_rubble(2), json!({}), vec![drops, preview, crawl]);
+}
+
+/// Mud lies over the whole field, rubble and all. Ground that is difficult twice costs one extra foot,
+/// so 15 ft take 30.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn difficult_ground_under_a_difficult_area_is_paid_for_once() {
+    let mut scene = beside_rubble(2);
+    scene["zones"] = mud(1);
+    over_rubble("rubble-in-mud", scene, json!({}), walks_from_the_map(17.5, 30.0).into());
+}
+
+/// Flying over the rubble costs what the way is long: 12 ft on and 5 ft up are 13 ft of Neri's 60.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn flying_over_the_maps_difficult_ground_costs_nothing_extra() {
+    let flies = tool(
+        "move_srd_scene_creature",
+        json!({"actor_state": "neri", "destination": [14.5, 2.5, 5], "mode": "fly"}),
+    );
+    let left = json!([committed(0),
+        {"subject": "state", "path": [ENTITIES, "neri", "movement_remaining"], "equals": 47.0}]);
+    let steps = vec![step("I fly over it.", vec![flies], left)];
+    over_rubble("rubble-flown-over", beside_rubble(2), json!({"flying_speed": 60}), steps);
+}
+
+/// The wolf walks 10 ft over rubble on its turn and pays 20 of its 40, as a player's character would.
+/// Neri's Thunderwave then pushes it 10 ft back over the same rubble, which takes nothing from it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_pushed_creature_pays_nothing_for_difficult_ground() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut scene =
+        field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"), body("wolf-1", [20.0, 0.0, 0.0], "beast")]);
+    scene["terrain"] = rubble(&[[14, 11], [15, 11], [14, 12], [15, 12]], 2);
+    let left =
+        json!({"subject": "state", "path": [ENTITIES, "wolf-1", "movement_remaining"], "equals": 20.0});
+    let mut replies = the_two_meet(scene);
+    replies.extend([wolf_moves_to(10.0), ends_the_turn()]);
+    let result = play(json!({
+        "id": "rubble-pushed-over", "description": "The wolf crosses rubble and is pushed back.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard],
+        "rolls": ([rolled(20, &[5, 15]), rolled(8, &[1, 2]), rolled(20, &[2])].concat()),
+        "steps": [
+            step("I let it come.", replies, json!([committed(2), committed(3), left])),
+            {"kind": "player_action", "confirm": true,
+             "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "cast-direction"},
+             "selection": {"map_revision": 2, "actor": "neri", "spell": "thunderwave", "slot": "spell_slot_1",
+                           "orientation": [1, 0]},
+             "expect": [
+                {"subject": "receipt", "path": ["status"], "equals": "committed"},
+                {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 1, "position", 0],
+                 "equals": 20.0},
+                left]}
+        ]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A fight saved on 0.4.2's rules, on a map with rubble, takes these rules and plays on: the next move
+/// over it costs double.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_042_fight_over_rubble_plays_on_after_the_rules_update() {
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let mut steps = vec![
+        step("I look at the rubble.", the_two_meet(beside_rubble(2)), json!([committed(1)])),
+        json!({"kind": "rules_update", "expect": [
+            {"subject": "receipt", "path": ["preview", "conflicts"], "equals": []},
+            {"subject": "receipt", "path": ["preview", "compatible"], "equals": true},
+            {"subject": "receipt", "path": ["adoption", "status"], "equals": "committed"},
+            {"subject": "receipt", "path": ["state_kept"], "equals": true}]}),
+        json!({"kind": "resume", "expect": []}),
+    ];
+    steps.extend(walks_from_the_map(12.5, 17.5));
+    let wolf_comes =
+        tool("move_srd_scene_creature", json!({"actor_state": "wolf-1", "destination": [2.5, 22.5, 0]}));
+    let on = vec![ends_the_turn(), wolf_comes, ends_the_turn()];
+    steps.push(step("I'm across.", on, json!([committed(0), committed(1), committed(2)])));
+    let result = play_updating(
+        "shipped-0.4.2",
+        json!({
+            "id": "update-042-rubble", "description": "A saved fight over rubble takes the update.",
+            "covers": [],
+            "initial_state": [{"key": "entities", "value": {"neri": bard_state}},
+                              {"key": "state", "value": rift_state("shipped-0.4.2")}],
+            "participants": [bard], "rolls": rolled(20, &[15, 5]), "steps": steps
+        }),
+        |_| BundledSources::from_repository_root(&repository()),
+        passes_startup_check,
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
 /// The ground a saved Earthquake shakes is Difficult Terrain: 10 ft over it take 20 of Neri's 30.
 /// No spell in SRD Lite lays such ground, so the campaign starts with it.
 #[test]
@@ -20203,7 +20423,7 @@ fn a_jump_clears_a_low_table_and_mud_but_no_wall() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
-/// Landing in Difficult Terrain asks for Acrobatics against DC 10. A failed check asks a Fighter about Tactical
+/// Landing in Difficult Terrain, a spell's or the map's own, asks for Acrobatics against DC 10. A failed check asks a Fighter about Tactical
 /// Mind first; he lets it stand, and the jump ends Prone.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
@@ -20227,8 +20447,80 @@ fn a_jump_into_mud_may_end_prone() {
     on_his_feet.extend(lands(json!([])));
     let stands = vec![step("I leap into the mud.", leaps(), J::Array(on_his_feet))];
     for (id, steps, rolls) in [("falls", falls, vec![d20(2), d20(2)]), ("stands", stands, vec![d20(19)])] {
-        let result =
-            bram_leaps(&format!("jump-into-mud-{id}"), |scene| scene["zones"] = mud(1), steps, rolls, |_| {});
+        for (ground, key, value) in [("mud", "zones", mud(1)), ("rubble", "terrain", rubble(&[[13, 12]], 2))]
+        {
+            let id = format!("jump-into-{ground}-{id}");
+            let result = bram_leaps(&id, |scene| scene[key] = value, steps.clone(), rolls.clone(), |_| {});
+            assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+        }
+    }
+}
+
+/// A jump over the map's rubble costs its own 16 feet and, landing clear of it, asks for no check.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_jump_over_the_maps_difficult_ground_costs_nothing_extra() {
+    let result = bram_leaps(
+        "jump-over-rubble",
+        |scene| scene["terrain"] = rubble(&[[14, 12], [15, 12], [16, 12]], 2),
+        vec![step(
+            "I run and leap the rubble.",
+            vec![bram_goes(10.0, "walk"), bram_goes(26.0, "long_jump")],
+            json!([
+                committed(0),
+                committed(1),
+                bram_is_at([26.0, 0.0, 0.0]),
+                holds("bram", "conditions", json!([])),
+                holds("bram", "movement_remaining", json!(4.0))
+            ]),
+        )],
+        vec![],
+        |_| {},
+    );
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+/// A run-up counts the feet covered, not what they cost: 8 feet that take 13 are too few. Neither do
+/// 2 feet crawled over rubble for 6 and the 15 it takes to stand up there.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_run_up_over_the_maps_difficult_ground_counts_the_feet_covered() {
+    let runs = vec![
+        bram_goes(8.0, "walk"),
+        bram_goes(17.0, "long_jump"),
+        bram_goes(9.96875, "walk"),
+        bram_goes(24.46875, "long_jump"),
+    ];
+    let ran = json!([
+        committed(0),
+        refused(1, TOO_FAR_TO_JUMP),
+        committed(2),
+        committed(3),
+        holds("bram", "movement_remaining", json!(0.53125))
+    ]);
+    let crawls = vec![
+        takes_a_stance("bram", "prone"),
+        bram_goes(2.0, "walk"),
+        takes_a_stance("bram", "standing"),
+        bram_goes(11.0, "long_jump"),
+        bram_goes(10.0, "long_jump"),
+    ];
+    let crawled = json!([
+        committed(0),
+        committed(1),
+        committed(2),
+        refused(3, TOO_FAR_TO_JUMP),
+        committed(4),
+        holds("bram", "movement_remaining", json!(1.0))
+    ]);
+    for (id, goes, expect) in [("run", runs, ran), ("crawled", crawls, crawled)] {
+        let result = bram_leaps(
+            &format!("run-up-over-rubble-{id}"),
+            |scene| scene["terrain"] = rubble(&[[12, 12]], 2),
+            vec![step("I cross the rubble and leap.", goes, expect)],
+            vec![],
+            |_| {},
+        );
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
     }
 }
@@ -20827,10 +21119,14 @@ fn the_page_is_sent(directory: &Path, tool: &str) -> Vec<String> {
     use sylvia_store::{AuthorityStore, StoreHandle};
 
     let database = directory.join("campaign.sqlite3");
-    let (store, _thread) =
+    let (store, thread) =
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let sent = runtime.block_on(player_projection(&store, "scenario-campaign"));
+    // The campaign has one owner at a time: it is let go before whoever reads it next opens it.
+    drop(runtime);
+    drop(store);
+    thread.join();
     let sent =
         sent.unwrap_or_else(|error| panic!("the page can't be read, {}: {error:?}", directory.display()));
     let sent = sent.into_iter().map(|mut item| {
@@ -21583,6 +21879,114 @@ fn a_players_move_is_attacked_and_finished() {
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_players_move_is_attacked_and_cancelled() {
     the_player_backs_away_at_once("player-move-cancelled", None, Some(false), rolled(20, &[1]), json!([]));
+}
+
+/// The rest of the bard's move, reply `index`, has the card any move has: her name, then the row `label`.
+fn the_rest_of_her_move(index: usize, label: &str) -> [J; 3] {
+    let card = |part: J, equals: &str| {
+        let path = [json!([index, "result", "result", "result_card"]), part]
+            .map(|part| part.as_array().unwrap().clone());
+        json!({"subject": "tool_results", "path": path.concat(), "equals": equals})
+    };
+    [
+        card(json!(["title"]), "Scene movement"),
+        card(json!(["summary", 0, "value"]), "Neri Vale"),
+        card(json!(["summary", 1, "label"]), label),
+    ]
+}
+
+/// `wolf` lets her go.
+fn lets_her_go(wolf: &str) -> J {
+    tool(
+        "prepare_srd_coordinate_opportunity",
+        json!({"reactor_state": wolf, "actor_can_see_target": true, "target_can_see_actor": true,
+               "take_reaction": false}),
+    )
+}
+
+/// The bard walks away from a wolf 5 ft east of her and another at `second`. `settled` follows her move,
+/// which is reply 5; `cards` is what the cards on the way say.
+fn walks_away_from_two(id: &str, second: [f64; 3], rolls: &[i64], settled: Vec<J>, cards: Vec<J>) {
+    let mut other = wolf();
+    other["arguments"]["creature_id"] = json!("wolf-2");
+    let scene = field(vec![
+        body("neri", [0.0, 0.0, 0.0], "humanoid"),
+        body("wolf-1", [5.0, 0.0, 0.0], "beast"),
+        body("wolf-2", second, "beast"),
+    ]);
+    let mut replies = vec![
+        wolf(),
+        other,
+        hostile("wolf-1", "neri"),
+        hostile("wolf-2", "neri"),
+        tool(
+            "start_group_combat_encounter",
+            json!({"combatants": ["neri", "wolf-1", "wolf-2"], "combat_scenes": [scene]}),
+        ),
+        the_players_bard_backs_away(),
+    ];
+    replies.extend(settled);
+    replies.push(ends_the_fight());
+    let (bard, bard_state) = rift_member(0, "neri", None);
+    let result = play(json!({
+        "id": id, "description": "The player's own character walks away from two wolves.", "covers": [],
+        "initial_state": [{"key": "entities", "value": {"neri": bard_state}}],
+        "participants": [bard], "rolls": rolled(20, rolls),
+        "steps": [step("I back away from the wolves.", replies, cards.into())]
+    }));
+    assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
+}
+
+fn she_goes_on() -> J {
+    tool("complete_srd_coordinate_movement", json!({"continue_movement": true}))
+}
+
+/// Two wolves could bite the bard as she walks away. The first lets her go, the second misses, and she
+/// gets there. No card says that a wolf could still strike; her move has its card once she has made it.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_move_two_wolves_could_stop_has_its_card_once_it_is_made() {
+    let mut settled = vec![lets_her_go("wolf-1"), she_goes_on()];
+    settled.extend(the_wolf_snaps(true));
+    settled[2]["arguments"]["reactor_state"] = json!("wolf-2");
+    let mut cards = vec![no_card(6), no_card(7), no_card(8)];
+    cards.extend(the_rest_of_her_move(10, "Distance (feet)"));
+    walks_away_from_two("move-cards", [0.0, 5.0, 0.0], &[15, 5, 4, 1], settled, cards);
+}
+
+/// The second wolf stands farther along her way, so her move is stopped once more. Each part of it has its
+/// own card, with how far she got, and none says why she stopped.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn each_part_of_a_move_stopped_twice_has_its_own_card() {
+    let settled = vec![lets_her_go("wolf-1"), she_goes_on(), lets_her_go("wolf-2"), she_goes_on()];
+    let mut cards = vec![no_card(6), no_card(8)];
+    cards.extend(the_rest_of_her_move(7, "Distance (feet)"));
+    cards.extend(the_rest_of_her_move(9, "Distance (feet)"));
+    walks_away_from_two("move-stopped-twice", [-10.0, 5.0, 0.0], &[15, 5, 4], settled, cards);
+}
+
+/// The Game Master calls off the rest of her move, and its card says that she stops where she is.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_card_of_a_move_called_off_says_she_stops_here() {
+    let mut replies = the_players_fight_starts();
+    replies.extend([
+        the_players_bard_backs_away(),
+        lets_her_go("wolf-1"),
+        tool("complete_srd_coordinate_movement", json!({"continue_movement": false})),
+        ends_the_fight(),
+    ]);
+    let mut expect = vec![no_card(4)];
+    expect.extend(the_rest_of_her_move(5, "Movement"));
+    expect.push(json!({"subject": "tool_results", "equals": "Stops here",
+        "path": [5, "result", "result", "result_card", "summary", 1, "value"]}));
+    the_player_backs_away(
+        "move-called-off",
+        None,
+        vec![step("I back away from the wolf.", replies, expect.into())],
+        vec![],
+    );
 }
 
 /// The bite takes the bard's last Hit Point as she walks away. The rules end the rest of her move, and
@@ -22737,7 +23141,8 @@ fn what_a_queued_step_gives_counts_for_the_steps_behind_it() {
         let dash = on_the_map("dash", json!({"actor": "bram"}));
         fight.queues_and_runs(&[walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 0.0, 50.0)]);
         // The Dash is what opens it, and it opens no more than it gives.
-        let short = Some("The creature does not have enough movement remaining.".to_owned());
+        let short =
+            Some("The creature does not have enough movement remaining. Choose a nearer spot.".to_owned());
         assert_eq!(fight.said(&[walk("bram", 0.0, 25.0), walk("bram", 0.0, 50.0)]), [None, short.clone()]);
         fight.queues_and_runs(&[walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 0.0, 55.0)]);
         let too_far = [walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 40.0, 45.0)];
@@ -22746,7 +23151,10 @@ fn what_a_queued_step_gives_counts_for_the_steps_behind_it() {
         let back = fight.said(&[walk("bram", 0.0, 25.0), walk("bram", 0.0, 0.0)]);
         assert_eq!(
             back[1].as_deref(),
-            Some("The creature does not have enough movement remaining after the steps already queued.")
+            Some(
+                "After the steps already queued: The creature does not have enough movement remaining. \
+                 Choose a nearer spot."
+            )
         );
         let surge = on_the_sheet("action-surge", "bram");
         let dodge = on_the_map("dodge", json!({"actor": "bram"}));
@@ -24170,7 +24578,7 @@ fn the_last_foot_of_a_move_is_not_refused_where_a_foot_costs_two() {
         json!([
             committed(3),
             holds("neri", "movement_remaining", json!(0)),
-            refused(4, "The creature does not have enough movement remaining."),
+            refused(4, "The creature does not have enough movement remaining. Choose a nearer spot."),
             {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
              "equals": [-15.2, 0.0, 0.0]}
         ]),
