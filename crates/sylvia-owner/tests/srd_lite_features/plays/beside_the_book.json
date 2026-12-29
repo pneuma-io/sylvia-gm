@@ -549,11 +549,11 @@
       "equals": "action_committed"
      },
      {
-      "at": "saved.complete_srd_coordinate_movement.0.card.summary.1.label",
+      "at": "saved.complete_srd_coordinate_movement.0.card.summary.3.label",
       "equals": "Turned"
      },
      {
-      "at": "saved.complete_srd_coordinate_movement.0.card.summary.1.value",
+      "at": "saved.complete_srd_coordinate_movement.0.card.summary.3.value",
       "equals": "It runs 40 feet away."
      },
      {
