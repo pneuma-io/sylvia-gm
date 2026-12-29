@@ -37,6 +37,8 @@ fn repository() -> PathBuf {
 
 #[path = "srd_lite_scenarios/creature_entries.rs"]
 mod creature_entries;
+#[path = "srd_lite_scenarios/update_saves.rs"]
+mod update_saves;
 
 fn read_json(path: &str) -> J {
     serde_json::from_slice(&std::fs::read(repository().join(path)).unwrap()).unwrap()
@@ -3078,6 +3080,18 @@ fn play_through_updates(
         println!("{id}: played in another SYLVIA_SRD_SCENARIO_SHARD");
         return JsonMap::from_iter([("status".to_owned(), json!("passed"))]);
     }
+    let scratch = Scratch::new(id);
+    play_through_updates_in(&scratch, archive, scenario, sources, saved)
+}
+
+/// [`play_through_updates`] in `scratch`, which may hold a campaign that an earlier build saved.
+fn play_through_updates_in(
+    scratch: &Scratch,
+    archive: impl FnOnce() -> Vec<u8>,
+    scenario: J,
+    sources: impl FnOnce(&Path) -> Vec<BundledSources>,
+    saved: impl FnOnce(&Path),
+) -> JsonMap {
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let archive = archive();
     let scenario = scenario.as_object().unwrap().clone();
@@ -3087,7 +3101,6 @@ fn play_through_updates(
         .into_iter()
         .map(|sources| std::sync::Arc::new(BundledPackages::new(sources)))
         .collect();
-    let scratch = Scratch::new(&name);
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap();
     let result = runtime.block_on(async {
         tokio::time::timeout(
@@ -3347,9 +3360,24 @@ fn updated_mid_cast(id: &str, after: J, rolls: &[J]) -> JsonMap {
 
 /// [`updated_mid_cast`] for a campaign on the SRD Lite in `tests/fixtures/<shipped>`.
 fn updated_mid_cast_from(shipped: &str, id: &str, after: J, rolls: &[J]) -> JsonMap {
-    let cast = json!({"spell": "vicious_mockery", "caster": "neri", "caster_state": "neri",
-                      "slot_resource": "cantrip", "verbal_component_available": true, "target": "wolf-1"});
-    updated_with_open_cast(shipped, id, rift_member(0, "neri", Some("companion")), cast, after, rolls)
+    updated_with_open_cast(shipped, id, rift_member(0, "neri", Some("companion")), the_verse(), after, rolls)
+}
+
+/// What opens the bard's Vicious Mockery at the wolf.
+fn the_verse() -> J {
+    json!({"spell": "vicious_mockery", "caster": "neri", "caster_state": "neri",
+           "slot_resource": "cantrip", "verbal_component_available": true, "target": "wolf-1"})
+}
+
+/// The bard and the wolf start a fight, 30 feet apart.
+fn neri_faces_the_wolf() -> J {
+    tool(
+        "start_combat_encounter_entities",
+        json!({"first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
+               "second_surprised": false, "tie_winner": "first",
+               "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
+                                            body("wolf-1", [30.0, 0.0, 0.0], "beast")])]}),
+    )
 }
 
 /// [`updated_mid_cast_from`] with the open cast's own caster and `cast`, the call that opens it.
@@ -3379,11 +3407,7 @@ fn updated_with_open_cast(
         "steps": [
             {"kind": "gm_turn", "message": "Neri starts a cutting verse at the wolf.", "replies": [
                 wolf(),
-                tool("start_combat_encounter_entities", json!({
-                    "first_actor": "neri", "second_actor": "wolf-1", "first_surprised": false,
-                    "second_surprised": false, "tie_winner": "first",
-                    "combat_scenes": [field(vec![body("neri", [0.0, 0.0, 0.0], "humanoid"),
-                                                 body("wolf-1", [30.0, 0.0, 0.0], "beast")])]})),
+                neri_faces_the_wolf(),
                 tool("begin_srd_spell_action", cast)
             ], "stopped": true, "expect": [
                 {"subject": "tool_results", "path": [2, "result", "status"], "equals": "action_committed"},

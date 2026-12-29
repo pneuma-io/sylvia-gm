@@ -436,7 +436,10 @@ pub async fn run_scenario_through_updates(
     };
     let context = ScenarioContext { archive, scenario, owner, updates, rolls: &rolls };
     let mut played = Played { receipt: None, tool_results: Vec::new(), updates: 0, last_action: None };
-    let mut from = 0;
+    // `played` (Sylvia's own scenarios): how many of the steps an earlier build played. It saved the
+    // campaign that is already in `directory`, and the scenario goes on from there.
+    let earlier = scenario.get("played").and_then(Json::as_u64).and_then(|count| usize::try_from(count).ok());
+    let mut from = earlier.unwrap_or(0);
     // A refused value's record is gone once its owner closes, so each span's are kept here.
     let mut not_worked_out: Vec<Json> = Vec::new();
     let outcome = loop {
