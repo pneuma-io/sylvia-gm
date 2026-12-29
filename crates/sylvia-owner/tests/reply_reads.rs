@@ -132,6 +132,9 @@ fn fails() -> J {
 async fn a_reply_never_loads_the_whole_history_and_loads_its_chat_once() {
     let retried = json!({"kind": "gm_turn", "retry": true, "expect": rings(1),
                          "replies": [says("The bell has rung.")]});
+    // "Discard and send": new words that leave the failed reply behind.
+    let typed_on = json!({"kind": "gm_turn", "message": "I walk on.", "redirect": true, "discard": true,
+                          "expect": rings(1), "replies": [says("The quay lies behind you.")]});
     let rang = json!({"kind": "gm_turn", "message": "I ring it.", "expect": rings(1), "replies": [
         {"kind": "tool", "tool": "ring_bell", "arguments": {}}, says("It rings.")]});
     let noted = json!({"kind": "gm_turn", "message": "I look for a boat.", "expect": rings(0), "replies": [
@@ -146,6 +149,7 @@ async fn a_reply_never_loads_the_whole_history_and_loads_its_chat_once() {
         ("pressed", vec![message("I wait."), press(1), answered(1)]),
         ("pressed-again", vec![press(1), answered(1), press(2), answered(2)]),
         ("pressed-after-a-failure", vec![fails(), press(2), answered(2)]),
+        ("typed-after-a-failure", vec![fails(), typed_on]),
         ("retried", vec![fails(), retried]),
     ];
     let mut over = Vec::new();
