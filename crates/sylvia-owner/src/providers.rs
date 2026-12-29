@@ -67,6 +67,7 @@ impl RuntimeHooks for OwnerRuntimes {
                 base_url: Data::Str(request.base_url.into()),
                 query: Data::Str(request.query.into()),
                 limit: Data::Int(request.limit),
+                only_model: Some(request.query.into()),
                 ..Discover::default()
             };
             discover_provider_models(
