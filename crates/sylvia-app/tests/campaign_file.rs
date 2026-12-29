@@ -2,7 +2,7 @@
 //! through `sylvia_app::authority::campaign_file::update_campaign_file` in order.
 //!
 //! - `campaign_file_runs.json` on its committed base: a Plan-less and a Plan campaign, each step's
-//!   answer or refusal, then the final database row for row.
+//!   answer or refusal, then the final database row for row. One step answers otherwise on purpose.
 //! - `campaign_file_srd_runs.json` on a base built here ([`installed_base`]): character
 //!   bookkeeping through the bundled SRD Lite package, each step, then each table it changed.
 
@@ -22,6 +22,9 @@ use sylvia_store::{AuthorityStore, StoreHandle, StoreThread};
 
 mod shipped;
 use shipped::SHIPPED_0_4_1;
+
+/// The step of `campaign_file_runs.json` that damages a stored message; the next one saves.
+const DAMAGED_MESSAGE: usize = 13;
 
 fn gunzip(path: &Path) -> Vec<u8> {
     let mut bytes = Vec::new();
@@ -195,7 +198,10 @@ async fn campaign_file_updates_answer_and_store_as_pythons_owner() {
     std::fs::write(&database, gunzip(&vectors().join("base.sqlite3.gz"))).unwrap();
     let (handle, thread) = open(&database);
     let mut failures = Vec::new();
-    replay(&handle, &database, record["owner_id"].as_str().unwrap(), runs, &mut failures).await;
+    // 0.4.1 refused this one step; `a_damaged_old_message_does_not_stop_a_campaign_file_save` plays it.
+    assert_eq!(runs[DAMAGED_MESSAGE + 1]["name"], "its session read");
+    let compared: Vec<Json> = runs.iter().filter(|run| run["name"] != "its session read").cloned().collect();
+    replay(&handle, &database, record["owner_id"].as_str().unwrap(), &compared, &mut failures).await;
     drop(handle);
     tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
     let python = folder.join("python.sqlite3");
@@ -207,6 +213,36 @@ async fn campaign_file_updates_answer_and_store_as_pythons_owner() {
         }
     }
     assert!(failures.is_empty(), "{} Campaign File steps differ:\n{}", failures.len(), failures.join("\n"));
+}
+
+/// A save reads the campaign as it stands, not its whole history, so an old message it does not use
+/// cannot stop it. 0.4.1 loaded everything and refused every save from then on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_damaged_old_message_does_not_stop_a_campaign_file_save() {
+    let record = record("campaign_file_runs.json");
+    let mut runs = record["runs"].as_array().unwrap()[DAMAGED_MESSAGE..=DAMAGED_MESSAGE + 1].to_vec();
+    assert_eq!(runs[0]["name"], "a stored message with NaN");
+    runs[1]["outcome"] = json!({"ok": {
+        "status": "campaign_file_updated",
+        "operation_id": "nan-1",
+        "change_count": 1,
+        "changes": [{
+            "operation_id": "nan-1-1",
+            "record_id": "current_scene",
+            "kind": "scene",
+            "resulting_revision": 1,
+        }],
+        "resulting_revision": 1,
+    }});
+    let folder = work_folder("campaign-file-damaged-message");
+    let database = folder.join("authority.sqlite3");
+    std::fs::write(&database, gunzip(&vectors().join("base.sqlite3.gz"))).unwrap();
+    let (handle, thread) = open(&database);
+    let mut failures = Vec::new();
+    replay(&handle, &database, record["owner_id"].as_str().unwrap(), &runs, &mut failures).await;
+    drop(handle);
+    tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
