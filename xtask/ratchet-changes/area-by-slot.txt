@@ -1,0 +1,2 @@
+# A page test of the cast choice sets the list of spells the panel is sent.
+ruleset-names tests +1

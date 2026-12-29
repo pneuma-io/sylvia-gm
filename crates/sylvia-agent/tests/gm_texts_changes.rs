@@ -30,6 +30,16 @@ const CHANGED: &[(&str, &str, &str)] = &[
         "#1291: new, the step has not happened and Sylvia does not take it again by itself",
     ),
     (
+        "automatic_step_refused_prefix",
+        "5c60808aaa29daf4d52bd5990f150042bed3997a58ae387b2233c70708814eb7",
+        "#1292: new, names the control that hands over an automatic step the rules refused",
+    ),
+    (
+        "automatic_step_refused_suffix",
+        "8f26637d812d6b6fbfcb9c9e6c65774fe03d2ec50e50d082c062827183f4c0a6",
+        "#1292: new, the step has not happened, and Sylvia takes it again after another operation",
+    ),
+    (
         "gm_system_contract_version",
         "ad57366865126e55649ecb23ae1d48887544976efea46a48eb5d85a6eeb4d306",
         "#952: GM contract 97 to 98 for the paragraph below; #1029: 98 to 99, words beside calls \
@@ -92,6 +102,16 @@ const CHANGED: &[(&str, &str, &str)] = &[
          beat goes in a narrate call beside the calls it describes; #952: such as a line before a \
          roll or an attack; #1029: where narrate is offered, all words in a beat go in it, \
          and words beside calls without it are never shown",
+    ),
+    (
+        "story_goes_back_prefix",
+        "63bd65cfb25a226e20badffbf1a5efde4c80476da9944770c23fd093b60f1897",
+        "#1423: new, the player is owed a say before another turn begins",
+    ),
+    (
+        "story_goes_back_suffix",
+        "0c77d9c371c0b51c2f6a1ac3d8505bc58a99ad6b0af882d7672b14b443d2c173",
+        "#1423: new, tell what happened and stop for the player",
     ),
     (
         "unsettled_beats_control",

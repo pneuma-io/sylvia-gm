@@ -31,6 +31,7 @@ use crate::json_value::{is_set, text_of, Malformed};
 use crate::provider::{BoxFuture, ChunkStream, Provider, ProviderRequest};
 use crate::retry::{Retries, RetryReason, RetrySleep, RuntimeRetries};
 use crate::runtime_process::resolve_path;
+use crate::sign_in::RequestRefused;
 use crate::types::RetryConfig;
 use crate::types::{
     CacheUsage, LiveContext, ModelInfo, ProviderResponse, ProviderStreamChunk, PyValue, TokenUsage, ToolCall,
@@ -1717,9 +1718,10 @@ impl ClaudeProvider {
                 Some("rate_limit_event") => {
                     let info = get_or_empty(&whole, "rate_limit_info")?;
                     if is_text(get(&info, "status")?, "rejected") {
-                        return Err(ProviderError::rate_limit(
+                        return Err(ProviderError::allowance_used(
                             "Claude reports that this account has reached its usage limit.",
-                            None,
+                            // Seconds since the Unix epoch.
+                            info.get("resetsAt").and_then(Json::as_i64),
                         )
                         .into());
                     }
@@ -2096,11 +2098,21 @@ pub fn runtime_failure(event: &JsonMap) -> ProviderError {
         .to_lowercase();
     let status_is = |codes: &[i64]| status.is_some_and(|status| codes.contains(&status));
     let any = |words: &[&str]| words.iter().any(|word| text.contains(word));
-    if status_is(&[401, 403]) || any(&["not logged in", "authentication", "login required", "oauth"]) {
+    if status.is_none() && any(&["not logged in", "login required"]) {
+        return ProviderError::signed_out("Sign in again through the Claude runtime. Saved work is kept.");
+    }
+    if status_is(&[401]) || any(&["not logged in", "authentication", "login required", "oauth"]) {
         return ProviderError::new(
             ErrorKind::Authentication,
             "Sign in again through the Claude runtime. Saved work is kept.",
         );
+    }
+    if status_is(&[402, 403]) {
+        let why = match status {
+            Some(402) => RequestRefused::Spending,
+            _ => RequestRefused::named_in(&text),
+        };
+        return ProviderError::new(ErrorKind::Provider, why.after_a_reply(false)).refused_request(why);
     }
     if status_is(&[429]) || any(&["rate_limit", "rate limit", "usage limit", "quota"]) {
         return ProviderError::rate_limit(
@@ -2434,6 +2446,22 @@ mod tests {
         assert_eq!(error.kind, ErrorKind::Authentication);
         let error = runtime_failure(&failed("API Error: (ECONNRESET)", Json::from(429)));
         assert_eq!(error.kind, ErrorKind::RateLimit);
+    }
+
+    #[test]
+    fn a_refused_request_is_not_a_refused_sign_in() {
+        for (said, status, why) in [
+            (r#"API Error: 403 {"error":{"type":"permission_error"}}"#, 403, RequestRefused::NotAllowed),
+            ("API Error: 403 Forbidden", 403, RequestRefused::Unsaid),
+            ("API Error: 402", 402, RequestRefused::Spending),
+        ] {
+            let error = runtime_failure(&failed(said, Json::from(status)));
+            assert_eq!((error.kind, error.request_refused), (ErrorKind::Provider, Some(why)), "{said}");
+        }
+        for (said, status) in [("no", 401), ("API Error: 403 OAuth token revoked", 403)] {
+            let error = runtime_failure(&failed(said, Json::from(status)));
+            assert_eq!((error.kind, error.request_refused), (ErrorKind::Authentication, None), "{said}");
+        }
     }
 
     #[test]

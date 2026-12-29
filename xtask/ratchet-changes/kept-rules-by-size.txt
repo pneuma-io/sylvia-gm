@@ -1,0 +1,4 @@
+# The tool cache keeps where each version's rules say a character's state is, in the form the reader
+# already returns it (`campaign_library_selection::character_state_reference`): a list of saved
+# characters then reads each version's rules once.
+json-maps crates/sylvia-store +2

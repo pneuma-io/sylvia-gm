@@ -473,6 +473,7 @@ pub(super) fn measured_parameters(
         .collect();
     let context = sylvia_domain::authority::MechanicContext {
         campaign_id: campaign.campaign_id.clone(),
+        campaign_revision: campaign.revision,
         turn_id: String::new(),
         action_id: String::new(),
         state: campaign.state.clone(),
@@ -509,7 +510,10 @@ pub(super) fn check_player_action(
 
 /// The campaign's state and participants as a package check reads them: whole, or as the
 /// player's view, which sees only known geometry. Made once for every check of one read.
-fn seen_of(campaign: &sylvia_domain::authority::CampaignState, player_view: bool) -> Result<Seen, Failure> {
+pub(super) fn seen_of(
+    campaign: &sylvia_domain::authority::CampaignState,
+    player_view: bool,
+) -> Result<Seen, Failure> {
     let mut seen = Seen { state: campaign.state.clone(), participants: participants(campaign) };
     if player_view {
         let known = |value: JsonMap| -> Result<JsonMap, Failure> {

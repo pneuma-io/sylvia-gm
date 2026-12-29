@@ -93,6 +93,9 @@ pub struct ExecutionBudget {
     pub empty_names: RefCell<BTreeSet<String>>,
     /// Whether a tool that declares `failed_values: refuse` refused the run.
     pub refused_failed_value: Cell<bool>,
+    /// The running rule's parameters that hold an input of the action itself, passed on unchanged, and
+    /// that input's own name. A refusal names the input. Empty in the action's own rule.
+    pub input_names: RefCell<BTreeMap<String, String>>,
 }
 
 /// Whether `path` is `whole` or a part of it.
@@ -131,6 +134,7 @@ impl Default for ExecutionBudget {
             failures: Cell::new(0),
             empty_names: RefCell::default(),
             refused_failed_value: Cell::new(false),
+            input_names: RefCell::default(),
         }
     }
 }
@@ -172,11 +176,22 @@ impl ExecutionBudget {
         self.empty_names.borrow_mut().retain(|empty| !within(empty, name));
     }
 
-    /// What `run` gives, and the names it left empty. A called rule has its own names.
-    pub(crate) fn with_own_names<T>(&self, run: impl FnOnce() -> T) -> (T, BTreeSet<String>) {
-        let callers = self.empty_names.take();
+    /// What `run`, a called rule, gives, and the names it left empty. A called rule has its own names, and
+    /// parameters that hold the action's `inputs`.
+    pub(crate) fn with_own_names<T>(
+        &self,
+        inputs: BTreeMap<String, String>,
+        run: impl FnOnce() -> T,
+    ) -> (T, BTreeSet<String>) {
+        let callers = (self.empty_names.take(), self.input_names.replace(inputs));
         let given = run();
-        (given, self.empty_names.replace(callers))
+        self.input_names.replace(callers.1);
+        (given, self.empty_names.replace(callers.0))
+    }
+
+    /// What a refusal calls the running rule's `parameter`: the name of the action's own input it holds.
+    pub(crate) fn input_name(&self, parameter: &str) -> String {
+        self.input_names.borrow().get(parameter).cloned().unwrap_or_else(|| parameter.to_owned())
     }
 
     /// One level deeper, refused past `max_call_depth`.

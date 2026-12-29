@@ -18,6 +18,7 @@
 //!     choices: [...]
 //!     apply: <tool>
 //!   derive: [{set: {field, value}, condition}]   # computed state, after every apply
+//!   after_update: <tool>             # optional: run once for each character a rules update reaches
 //! ```
 //!
 //! A choice is `{id, label, label_from, pick, when, options, then, ...}`; `pick` is one of
@@ -190,6 +191,10 @@ pub struct CharacterBuilding {
     pub creation: Option<Flow>,
     pub advancement: Option<Advancement>,
     pub derive: Vec<Calculation>,
+    /// An internal tool with the apply tool's two parameters. A rules update runs it for each of a
+    /// campaign's characters, to move what earlier versions saved to where this one keeps it.
+    /// Running it on its own result changes nothing.
+    pub after_update: Option<String>,
 }
 
 impl CharacterBuilding {
@@ -785,7 +790,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
     let Some(map) = reader.object(section, "", "'character_building'") else {
         return Err(reader.findings);
     };
-    reader.known_keys(map, "", &["participant_kind", "creation", "advancement", "derive"]);
+    reader.known_keys(map, "", &["participant_kind", "creation", "advancement", "derive", "after_update"]);
     let participant_kind = reader.text(map, "participant_kind", "", true);
     let creation = match map.get("creation") {
         None | Some(Json::Null) => None,
@@ -809,12 +814,21 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
             Some(Advancement { flow: flow?, level: level?, maximum_level: maximum_level?, requires })
         }),
     };
-    if map.get("creation").is_none() && map.get("advancement").is_none() {
+    let after_update = reader.text(map, "after_update", "", false);
+    if let Some(tool) = after_update.as_ref().filter(|tool| !tools.contains(tool)) {
+        reader.report(
+            "character_building_apply_tool",
+            ".after_update",
+            format!("No tool '{tool}' is declared."),
+            "Name an internal tool of this Ruleset that takes character and character_state.",
+        );
+    }
+    if ["creation", "advancement", "after_update"].iter().all(|key| map.get(key).is_none()) {
         reader.report(
             "character_building_empty",
             "",
-            "Neither creation nor advancement is declared.",
-            "Declare 'creation', 'advancement' or both, or remove the section.",
+            "None of creation, advancement and after_update is declared.",
+            "Declare 'creation', 'advancement' or 'after_update', or remove the section.",
         );
     }
     let mut derive = Vec::new();
@@ -858,6 +872,7 @@ pub fn parse(section: &Json, tools: &[String]) -> Result<CharacterBuilding, Vec<
         creation,
         advancement,
         derive,
+        after_update,
     };
     for (flow, path) in [
         (building.creation.as_ref(), ".creation"),
@@ -1075,6 +1090,9 @@ pub fn check(ruleset: &sylvia_base::yaml::Data) -> Vec<Finding> {
         // Only the apply tool reads the picks; the facts tool runs before there are any.
         findings.extend(apply_tool_literal_ids(ruleset, &flow.apply));
     }
+    if let Some(tool) = &building.after_update {
+        findings.extend(tool_parameters(ruleset, tools, tool, ".after_update"));
+    }
     findings
 }
 
@@ -1262,6 +1280,35 @@ tools:
 
     fn codes(section: &Json) -> Vec<(&'static str, String)> {
         parse(section, &tools()).unwrap_err().into_iter().map(|f| (f.code, f.path)).collect()
+    }
+
+    /// The update's tool stands alone: a Ruleset with no choices to offer may still move what an
+    /// earlier version saved.
+    #[test]
+    fn the_tool_an_update_runs_is_declared_beside_the_flows_or_alone() {
+        let alone = json!({"participant_kind": "player", "after_update": "apply_level"});
+        assert_eq!(parse(&alone, &tools()).unwrap().after_update.as_deref(), Some("apply_level"));
+        let mut section = minimal();
+        section["after_update"] = json!("mend");
+        assert_eq!(
+            codes(&section),
+            [("character_building_apply_tool", "character_building.after_update".to_owned())]
+        );
+        section["after_update"] = json!(["apply_level"]);
+        assert_eq!(
+            codes(&section),
+            [("character_building_field", "character_building.after_update".to_owned())]
+        );
+        let yaml = "
+character_building: {participant_kind: player, after_update: mend}
+tools:
+  mend: {parameters: [{name: character, resolve: participant}], effects: []}
+";
+        let data = sylvia_base::yaml::safe_load(yaml).unwrap().to_data().unwrap().unwrap();
+        let findings = check(&data);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert_eq!(findings[0].path, "character_building.after_update");
+        assert!(findings[0].message.contains("character_state"), "{}", findings[0].message);
     }
 
     #[test]
