@@ -554,10 +554,10 @@ mod tests {
         for text in &texts {
             assert!(lock_parts(text, refuse).is_err(), "a failure is never kept");
             let read = |text: &str| Ok((Vec::new(), vec![text.to_owned()]));
-            assert_eq!(lock_parts(text, read).unwrap().1, [text.clone()]);
+            assert_eq!(lock_parts(text, read).unwrap().1, std::slice::from_ref(text));
         }
         for text in &texts {
-            assert_eq!(lock_parts(text, refuse).unwrap().1, [text.clone()]);
+            assert_eq!(lock_parts(text, refuse).unwrap().1, std::slice::from_ref(text));
         }
     }
 }
