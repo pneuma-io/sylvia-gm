@@ -202,7 +202,7 @@ pub fn modulo(left: &Value, right: &Value) -> Result<Value, EngineError> {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum PowError {
-    /// The platform `pow` overflowed; the evaluator words the message itself.
+    /// `pow` overflowed; the evaluator words the message itself.
     Overflow,
     /// Any other error.
     Raised(EngineError),
@@ -271,7 +271,7 @@ pub fn float_pow(iv: f64, iw: f64) -> Result<f64, PowError> {
     if base == 1.0 {
         return Ok(if negate { -1.0 } else { 1.0 });
     }
-    let result = base.powf(iw);
+    let result = crate::float_math::pow(base, iw);
     if result.is_infinite() {
         return Err(PowError::Overflow);
     }
@@ -335,6 +335,20 @@ mod tests {
         assert_eq!(mul(&Value::list(Vec::new()), &Value::Int(i64::MAX)), Ok(Value::list(Vec::new())));
         assert_eq!(mul(&one, &Value::Int(-3)), Ok(Value::list(Vec::new())));
         assert!(pow(&Value::Int(7), &Value::Int(i64::MAX)).is_err());
+    }
+
+    /// Windows' and Linux's own `pow` each get some last digits wrong, and not the same ones. The
+    /// numbers go through `black_box` so the compiler doesn't work out the powers itself.
+    #[test]
+    fn a_power_is_the_same_on_every_system() {
+        use std::hint::black_box;
+        let power = |x: f64, y: f64| float_pow(black_box(x), black_box(y));
+        for step in 1..=20_000_i32 {
+            let x = f64::from(step) * 0.250_123_456_789;
+            assert_eq!(power(x, 2.0), Ok(x * x));
+            assert_eq!(power(x, 0.5), Ok(x.sqrt()));
+            assert_eq!(power(x, -1.0), Ok(1.0 / x));
+        }
     }
 
     #[test]

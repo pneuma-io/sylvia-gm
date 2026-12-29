@@ -92,6 +92,11 @@ rustix = { version = "1", features = ["fs", "process", "thread"] }
 # browser (`config/_host_browser.py`).
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Security_Cryptography", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 getrandom = "0.2"
+# musl's `pow`, `sin`, `cos` and `atan2` in pure Rust, for the engine (`sylvia_engine::float_math`).
+# Each system's own maths library rounds their last digit its own way, so the same rules gave other
+# numbers on Windows, on Linux and on a web page. Pinned, and without the features that pick other
+# code by processor, so every build computes the same. MIT.
+libm = { version = "=0.2.16", default-features = false }
 # MT19937 for Sylvia's dice stream (`sylvia_engine::dice_stream`): seeded with the same key, it draws
 # the same numbers as 0.4.1, so pending choices and the dice vectors stay valid. No `rand_core`.
 rand_mt = { version = "6.1.0", default-features = false }
