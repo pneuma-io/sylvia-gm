@@ -62,7 +62,8 @@ const WREN = {
   starter_preview: { authored_profile: 'Wren grew up on the ferry roads.',
     participant: { name: 'Wren', level: 1, classes: [{ id: 'ranger', level: 1 }], abilities: { dexterity: 16 },
       saving_throw_proficiencies: ['dexterity'], skill_proficiencies: ['stealth'] },
-    entity_state: { max_hp: 11, armor_class: 14, speed: 35, inventory: ['longbow'], prepared_spells: [] } },
+    entity_state: { max_hp: 11, armor_class: 14, speed: 35, inventory: ['longbow'], prepared_spells: [] },
+    made_of: { max_hp: '10 + Con 1' } },
 };
 
 async function openHome(browser, viewport = { width: 1920, height: 1032 },
@@ -1098,7 +1099,7 @@ test('a character made in Builder from the party step comes back chosen and prev
       assert.ok(options.every((text) => !/Wren\s*[-·]\s*Wren/.test(text)));
       assert.equal(await visible(page, '#starter-character-preview'), true);
       assert.equal(await page.locator('#starter-character-heading').innerText(), 'Wren · Ranger · Level 1');
-      assert.equal(await page.locator('#starter-character-stats').innerText(), 'HP 11 · AC 14 · Speed 35 ft');
+      assert.equal(await page.locator('#starter-character-stats').innerText(), 'HP 11 (10 + Con 1) · AC 14 · Speed 35 ft');
       assert.equal(await visible(page, '#starter-edit-copy'), false, 'only the built-ins offer Edit a copy');
       assert.match(await page.locator('#construction-status').innerText(), /Wren is in your party/);
       // Kest Wren's companion form stays available; choose two companions.

@@ -77,6 +77,7 @@ fn reusable(fields: &Json) -> ReusableParticipant {
         source_migration: fields["source_migration"].as_object().cloned(),
         builtin_starter: fields["builtin_starter"].as_bool().unwrap(),
         starter_player_character_id: None,
+        rules_values: Vec::new(),
     }
 }
 

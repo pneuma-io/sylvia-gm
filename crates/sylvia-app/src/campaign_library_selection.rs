@@ -239,14 +239,15 @@ impl<O: LibraryOwner> CampaignLibrarySelection<'_, O> {
             row.insert("label".into(), Json::from(item.name.as_str()));
             // The player's own Player Characters show the same preview as the built-in starters.
             if item.builtin_starter || item.role == "player_character" {
-                row.insert(
-                    "starter_preview".into(),
-                    json!({
-                        "authored_profile": item.authored_profile,
-                        "participant": item.participant,
-                        "entity_state": item.entity_state,
-                    }),
-                );
+                let mut preview = object(json!({
+                    "authored_profile": item.authored_profile,
+                    "participant": item.participant,
+                    "entity_state": item.entity_state,
+                }));
+                if let Some(made_of) = item.made_of() {
+                    preview.insert("made_of".into(), made_of);
+                }
+                row.insert("starter_preview".into(), Json::Object(preview));
             }
             row
         };

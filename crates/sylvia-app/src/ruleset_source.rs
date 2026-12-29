@@ -6,6 +6,7 @@
 //! the source's object graph (`Py`, containers shared by reference), with a deep copy's memo,
 //! and converts to JSON only where JSON is encoded. The hashes depend on it.
 
+use crate::character_rules::REPLACES;
 use crate::package_materialization::{NormalizedPackageDraft, Payloads};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
@@ -21,11 +22,11 @@ use sylvia_domain::effects_file::{parse_effects_file, EFFECTS_PATH};
 use sylvia_domain::error::{DomainError, DomainResult, RulesetDiagnostic};
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::{
-    ENGINE_FEATURE_CHARACTER_BUILDING, ENGINE_FEATURE_CHARACTER_FEATURES, ENGINE_FEATURE_DRY_RUN,
-    ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES, ENGINE_FEATURE_SHOT_EFFECTS,
-    ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION, ENGINE_FEATURE_SPATIAL_PATH_AWAY,
-    ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY, ENGINE_FEATURE_SPATIAL_ROUTE_PRICING,
-    ENGINE_FEATURE_TACTICAL_GRID,
+    ENGINE_FEATURE_CHARACTER_BUILDING, ENGINE_FEATURE_CHARACTER_FEATURES, ENGINE_FEATURE_CHARACTER_REPLACES,
+    ENGINE_FEATURE_DRY_RUN, ENGINE_FEATURE_EFFECTS, ENGINE_FEATURE_PANEL_WORKSPACES,
+    ENGINE_FEATURE_SHOT_EFFECTS, ENGINE_FEATURE_SPATIAL_CLEARANCE, ENGINE_FEATURE_SPATIAL_MUTATION,
+    ENGINE_FEATURE_SPATIAL_PATH_AWAY, ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY,
+    ENGINE_FEATURE_SPATIAL_ROUTE_PRICING, ENGINE_FEATURE_TACTICAL_GRID,
 };
 use sylvia_domain::panel_layout::PANEL_LAYOUT_PATH;
 use sylvia_domain::player_changes::{check_player_changes, PLAYER_CHANGES_PATH};
@@ -1216,6 +1217,12 @@ pub fn compile_ruleset_source(source_bytes: &[u8]) -> DomainResult<CompiledRules
     }
     if source.contains("character_features") {
         required.insert(ENGINE_FEATURE_CHARACTER_FEATURES.into());
+    }
+    if let Some(artifacts) = source.get("participant_artifacts") {
+        let replaces = |item: &Py| item.get("initial_state_validation").is_some_and(|v| v.contains(REPLACES));
+        if any_member(&artifacts, replaces)? {
+            required.insert(ENGINE_FEATURE_CHARACTER_REPLACES.into());
+        }
     }
     if let Some(schemas) = source.get("state_schemas") {
         required.insert(STARTING_STATE_FEATURE.into());

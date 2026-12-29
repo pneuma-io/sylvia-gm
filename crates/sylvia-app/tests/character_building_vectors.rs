@@ -2007,6 +2007,48 @@ fn a_ready_made_character_has_the_printed_hit_points_at_every_level_to_5() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+/// A character made at level 1 has the printed rules' maximum Hit Points, whatever their maker wrote, and starts with
+/// all of them. One made above level 1 keeps what was written: how each level's Hit Points were taken is the maker's to say.
+#[test]
+fn a_character_made_at_level_1_has_the_printed_hit_points() {
+    let mut table = srd_lite();
+    let rows = table.starters.clone();
+    let mut made = |row: usize, changed: &J, written: &J| {
+        table.starters[row]["entity_state"]["max_hp"] = written.clone();
+        table.starter(rows[row]["id"].as_str().unwrap(), changed)
+    };
+    for (row, starter) in rows.as_array().unwrap().iter().enumerate() {
+        for species in ["Human", "Dwarf"] {
+            for constitution in [8, 14] {
+                let mut abilities = starter["participant"]["abilities"].clone();
+                abilities["constitution"] = json!(constitution);
+                let changed = json!({"species": species, "abilities": abilities});
+                for written in [&starter["entity_state"]["max_hp"], &json!(1), &json!(40)] {
+                    let new = made(row, &changed, written);
+                    let printed = json!(printed_hit_points(&new.data));
+                    let has = [&new.state["max_hp"], &new.state["hp"]];
+                    let who = format!("{species} {}, Constitution {constitution}, {written}", starter["id"]);
+                    assert_eq!(has, [&printed, &printed], "{who}");
+                }
+            }
+        }
+    }
+    let fighter = rows.as_array().unwrap().iter().position(|row| row["id"] == "fighter").unwrap();
+    let level_2 = json!({"level": 2, "classes": [{"id": "fighter", "level": 2}]});
+    assert_eq!(made(fighter, &level_2, &json!(17)).state["max_hp"], 17);
+}
+
+/// The creation check has copies of two lists the rules' own runtime reads.
+#[test]
+fn a_new_characters_hit_points_and_a_levels_come_from_the_same_lists() {
+    let runtime = runtime_of("rulesets/srd-lite/runtime/ruleset.yaml");
+    let creation = read_json("rulesets/srd-lite/content/character-creation-state.json");
+    for list in ["srd_advancement_hit_dice", "srd_hit_point_features"] {
+        assert!(!runtime["definitions"][list].is_null(), "{list}");
+        assert_eq!(creation["initial_state_validation"]["definitions"][list], runtime["definitions"][list]);
+    }
+}
+
 /// Levels in another class add nothing for Draconic Resilience, and add 1 for Dwarven Toughness. The card names what
 /// each level adds before it is taken.
 #[test]
