@@ -1,0 +1,3 @@
+# The test presses a button of its own ruleset. The app's own word for a panel, `surface_id`, is
+# counted because a bundled package uses it too.
+ruleset-names crates/sylvia-owner +1

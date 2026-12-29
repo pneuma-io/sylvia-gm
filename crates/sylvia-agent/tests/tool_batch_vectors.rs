@@ -403,6 +403,13 @@ fn narration_helpers_match_python() {
         let name = case["name"].as_str().unwrap();
         let arguments = case["arguments"].as_array().unwrap();
         let outcome = public_action_result(arguments[0].as_str(), &arguments[1]);
-        assert_eq!(ordered(&helper_outcome(outcome)), ordered(&case["expected"]), "{name}");
+        let mut expected = case["expected"].clone();
+        // docs/rust-port/differences/a-press-costs-what-a-call-costs.md: the Ruleset's working data stays
+        // in the saved action. A participant's published part is all its result has.
+        if !arguments[0].as_str().is_some_and(|action| action.starts_with("actor-action-")) {
+            let kept = expected["ok"].as_object_mut().expect("an ordinary result");
+            assert!(kept.shift_remove("context").is_some(), "{name}");
+        }
+        assert_eq!(ordered(&helper_outcome(outcome)), ordered(&expected), "{name}");
     }
 }

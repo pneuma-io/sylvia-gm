@@ -9,7 +9,6 @@
 
 use super::hand_back;
 use super::state::{ProviderTurnState, RefusedStep};
-use super::tool_batch::without_replay_evidence;
 use super::tool_checks::RULESET_REFUSAL;
 use super::{TurnEvents, TurnResult};
 use crate::json_map::object;
@@ -17,7 +16,7 @@ use crate::native_continuation::{attach_chat_metadata, requires_reasoning_with_t
 use crate::owner_port::AuthorityFailure;
 use crate::provider_session::campaign_file::current_referenced_entities;
 use crate::provider_session::context::ProviderSessionAdapter;
-use crate::provider_session::narration_facts::mechanics_narration_facts;
+use crate::provider_session::narration_facts::{mechanics_narration_facts, without_replay_evidence};
 use crate::provider_session::tagged::Tagged;
 use crate::provider_turn::round::current_combat_state;
 use crate::refusals::rejected;

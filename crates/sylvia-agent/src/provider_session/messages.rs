@@ -10,6 +10,7 @@ use super::context::{
     canonical_player_narration as canonical_player_narration_of, saved_action_sequence_results,
     ProviderSessionAdapter, SessionProviderInput,
 };
+use super::narration_facts::model_copy_of_result;
 use super::tagged::{Tagged, HOST_RECORD_KEY, LEDGER_KEY, STABLE_KEY};
 use super::texts::{
     campaign_opening_task_message, context_contract_update_message, dm_system_prompt,
@@ -277,6 +278,11 @@ impl ProviderSessionAdapter {
             let mut request = JsonMap::new();
             request.insert("player_action_ids".into(), Json::Array(action_ids));
             player_actions = reads.player_action_response_context(campaign_id, &request).await?;
+        }
+        for action in &mut player_actions {
+            if let Some(result) = action.get_mut("result") {
+                *result = model_copy_of_result(result);
+            }
         }
         if !player_actions.is_empty() {
             let actions = Json::Array(player_actions.iter().cloned().map(Json::Object).collect());

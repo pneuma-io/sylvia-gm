@@ -33,7 +33,7 @@ use crate::provider_session::context::{
 };
 use crate::provider_session::control_texts::preparation_keeps_intent_pending;
 use crate::provider_session::narration_facts::{
-    action_sequence_narration_facts, mechanics_narration_facts, PRESENTATION_KEYS,
+    action_sequence_narration_facts, mechanics_narration_facts, model_copy_of_result, without_replay_evidence,
 };
 use crate::provider_session::tagged::{Tagged, LEDGER_ENTRY_KEY};
 use crate::provider_session::tools::{
@@ -1046,16 +1046,6 @@ fn canonical_text(value: &Json) -> String {
     sylvia_base::json::dumps(value, sylvia_base::json::Dump::CANONICAL)
 }
 
-/// A mechanic result as the GM is given it: without `spatial_evidence`, the canonical query and
-/// replay evidence (hashes, snapshot ids, query echoes). Positions and distances reach the GM in
-/// the result card and the campaign state; the evidence stays in Full Audit and the saved action.
-pub(crate) fn without_replay_evidence(mut result: Json) -> Json {
-    if let (true, Some(fields)) = (crate::context_ledger::sends_once(), result.as_object_mut()) {
-        fields.shift_remove("spatial_evidence");
-    }
-    result
-}
-
 /// One `{"role": "tool", ...}` result message of the round.
 fn tool_message(assembly: &ToolCallAssembly, content: &Json) -> Tagged {
     Tagged::plain(object(vec![
@@ -1205,19 +1195,10 @@ pub async fn reconcile_tool_batch(
             state.locals.required_tool_failures.insert(assembly.call_id.clone());
         }
         // Narration facts use the full receipt; model history needs the outcome and card.
-        let model_result = match (&result_payload, committed) {
-            (Json::Object(result), true) => Json::Object(
-                result
-                    .iter()
-                    .filter(|(key, _)| {
-                        key.as_str() != "context" && !PRESENTATION_KEYS.contains(&key.as_str())
-                    })
-                    .map(|(k, v)| (k.clone(), v.clone()))
-                    .collect(),
-            ),
-            _ => result_payload.clone(),
+        let mut model_result = match committed {
+            true => model_copy_of_result(&result_payload),
+            false => without_replay_evidence(result_payload.clone()),
         };
-        let mut model_result = without_replay_evidence(model_result);
         // In a response shown in beats, the lines the Ruleset chose for the player are shown with
         // this result; the model is told they were shown in place of receiving them as guidance.
         let outcome_lines = if committed && state.locals.presented.is_some() {

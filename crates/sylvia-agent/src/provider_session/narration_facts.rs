@@ -227,8 +227,29 @@ pub fn mechanics_narration_facts(
 /// Result keys that only drive the page's effects; the GM is never sent them.
 pub const PRESENTATION_KEYS: [&str; 2] = ["effects", "shot_effects"];
 
-/// A participant's private engine receipt kept out of GM recovery context, and any result
-/// without its effect presentation.
+/// A mechanic's saved result as the GM is given it, for its own call, a player's button or queue, or a
+/// reply that goes on from it: its outcome, its card and its lines. The Ruleset's working data
+/// (`context`) and what only the page draws stay in the saved action.
+pub fn model_copy_of_result(result: &Json) -> Json {
+    let mut copy = result.clone();
+    if let Some(fields) = copy.as_object_mut() {
+        fields.retain(|key, _| key != "context" && !PRESENTATION_KEYS.contains(&key.as_str()));
+    }
+    without_replay_evidence(copy)
+}
+
+/// A mechanic result without `spatial_evidence`, the canonical query and replay evidence (hashes,
+/// snapshot ids, query echoes). Positions and distances reach the GM in the result card and the
+/// campaign state; the evidence stays in Full Audit and the saved action.
+pub(crate) fn without_replay_evidence(mut result: Json) -> Json {
+    if let (true, Some(fields)) = (crate::context_ledger::sends_once(), result.as_object_mut()) {
+        fields.shift_remove("spatial_evidence");
+    }
+    result
+}
+
+/// A saved result as a reply that goes on from it is given it: a participant's private engine
+/// receipt as its published part only, any other as [`model_copy_of_result`].
 pub fn public_action_result(action_id: Option<&str>, result: &Json) -> CodedResult<Json> {
     if action_id.is_some_and(|action_id| action_id.starts_with("actor-action-")) {
         let Some(Json::Object(public)) = result.as_object().and_then(|result| result.get("context")) else {
@@ -236,11 +257,25 @@ pub fn public_action_result(action_id: Option<&str>, result: &Json) -> CodedResu
         };
         return Ok(json!({"context": public}));
     }
-    let mut result = result.clone();
-    if let Some(fields) = result.as_object_mut() {
-        PRESENTATION_KEYS.iter().for_each(|key| {
-            fields.shift_remove(*key);
+    Ok(model_copy_of_result(result))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_result_keeps_its_outcome_card_and_lines_only() {
+        let kept = json!({
+            "status": "committed", "tool": "ring_bell", "narrative_hooks": {"success": "It rings."},
+            "narrative_directives": [], "logs": [{"type": "ring"}], "activity_label": "Rings the bell",
+            "result_card": {"title": "The bell"}
         });
+        let mut saved = kept.clone();
+        for key in ["context", "effects", "shot_effects", "spatial_evidence"] {
+            saved[key] = json!({"working": "data"});
+        }
+        assert_eq!(model_copy_of_result(&saved), kept);
+        assert_eq!(model_copy_of_result(&json!("no object")), json!("no object"));
     }
-    Ok(result)
 }

@@ -652,9 +652,12 @@ async fn play_turn(
     let store = context.store;
     // `receipt.get("action_id") if responding and receipt else None`, then `not player_action_id`.
     // `again` (Sylvia's own scenarios): the same saved action as a turn before this one, asked for late.
+    // A queue's receipt names the actions it saved; the last of them is answered, for all of them.
     let receipt = played.receipt.as_ref();
+    let last_of_queue = |receipt: &JsonMap| receipt.get("committed_action_ids")?.as_array()?.last().cloned();
     let saved = receipt
-        .and_then(|receipt| receipt.get("action_id"))
+        .and_then(|receipt| receipt.get("action_id").cloned().or_else(|| last_of_queue(receipt)))
+        .as_ref()
         .and_then(Json::as_str)
         .filter(|id| !id.is_empty())
         .map(str::to_owned);
