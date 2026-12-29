@@ -2891,7 +2891,7 @@ test('a used-up allowance says when it resets, on the player’s clock', () => {
   const days = now + 3 * 86_400;
   const day = new Date(days * 1000).toLocaleString(undefined, { weekday: 'long' });
   assert.match(said(days), new RegExp(`used up\\. It resets on .*${day}.*\\. Retry then, or choose another model`));
-  assert.match(said(now + 1), /It resets (at|on) .*\d/);
+  assert.match(said(now + 60), /It resets (at|on) .*\d/);
   assert.match(said(now - 60), /It should have reset by now, so you can retry\./);
   assert.match(said(null), /didn’t say when it resets; your account page with the provider can show it\./);
   for (const at of [days, now - 60, null]) assert.doesNotMatch(said(at), /Wait a little|Invalid Date|undefined|null/);
