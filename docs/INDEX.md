@@ -1,6 +1,6 @@
 # Sylvia GM documents
 
-The project's documents, by subject.
+Start with [What Sylvia is, and must be](../SYLVIA.md). The project's other documents are below, by subject.
 
 ## Product
 
