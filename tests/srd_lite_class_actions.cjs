@@ -430,8 +430,8 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
     await inspect(page, fighter);
     await shot(page, 'cart-5-fighter-turn');
 
-    // The fighter has no Bardic Inspiration: the map's choice is off and says so.
-    await choiceShows(page, 'bardic-inspiration', 'off', /no Bardic Inspiration use left/);
+    // The fighter has no Bardic Inspiration: the map doesn't offer it.
+    await page.locator('.ruleset-map-panel [data-tactical-action="bardic-inspiration"]').waitFor({ state: 'detached' });
 
     // No rest in a fight.
     await offWith(page, 'long-rest', /Not during a fight/);

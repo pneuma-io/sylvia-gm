@@ -134,6 +134,24 @@ test('a control the owner says the character has is shown and open, whatever the
   assert.equal(api.panelActionBlockedReason(sheet, action('vent'), 'hero'), '');
 });
 
+test('a control that spends a counted resource stays on that resource’s tile, once', () => {
+  const { api, sheet, answer } = setup();
+  const { hero } = sheet.data.entities;
+  hero.resources = { ...hero.resources, steam: 2 };
+  hero.resource_maxima = { ...hero.resource_maxima, steam: 3 };
+  answer([{ action: 'vent' }]);
+  const html = api.panelMarkup(sheet);
+  assert.match(
+    html,
+    /data-resource-tile="steam" data-panel-action-id="vent"[^>]*><span[^>]*>Vent the Boiler<\/span><b>2<\/b>/,
+  );
+  assert.equal(html.match(/data-panel-action-id="vent"/g)?.length, 1);
+  answer([]);
+  const without = api.panelMarkup(sheet);
+  assert.equal(has(without, 'vent'), false);
+  assert.match(without, /<span data-resource-tile="steam">/, 'the count alone');
+});
+
 test('a control the owner doesn’t list for the character is drawn nowhere', () => {
   const { api, sheet, map, answer } = setup();
   answer([{ action: 'row' }], { shared: [{ action: 'moor' }] });

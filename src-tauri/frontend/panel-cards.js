@@ -125,8 +125,8 @@
       (/** @type {JsonRecord} */ action) =>
         characterFeatureAction(action) &&
         action.cost.resource === key &&
-        hintsPlace(surface, action, actorId) &&
-        featureFits(surface, actorId, action),
+        controlOffered(surface, action, actorId) &&
+        (!hintsPlace(surface, action, actorId) || featureFits(surface, actorId, action)),
     );
     if (own) return { owner: surface, action: own };
     const map = (state.panelProjection?.surfaces || []).find((/** @type {JsonRecord} */ item) =>
@@ -134,7 +134,7 @@
     );
     const onMap = (map?.actions || []).find(
       (/** @type {JsonRecord} */ action) =>
-        action.cost?.resource === key && actionBindsActor(action) && hintsPlace(map, action, actorId),
+        action.cost?.resource === key && actionBindsActor(action) && controlOffered(map, action, actorId),
     );
     return onMap ? { owner: map, action: onMap } : null;
   }
@@ -251,7 +251,7 @@
   }
   /**
    * Class features without a counted resource (Cunning Action, Lay on Hands), items a character can
-   * use (a Healer's Kit) and the party's rests. What the owner says the character has is one group;
+   * use (a Healer's Kit) and the party's rests. What else the owner says the character has is one group;
    * the other groups hold what only the panel's hints place.
    * @param {JsonRecord} surface @param {string} actorId
    */
@@ -290,7 +290,11 @@
           named(action) + (Number.isFinite(uses) ? `<b>${escapeHtml(uses)}</b>` : ''),
         );
       });
-    // The character's own controls, then the map's that can also be asked for in words.
+    const held = new Set(heldResources(entity).map(([name]) => name));
+    const onTile = (/** @type {JsonRecord} */ action) =>
+      held.has(action.cost?.resource) && resourceFeature(surface, actorId, action.cost.resource)?.action === action;
+    // The character's own controls, then the map's that can also be asked for in words. One that a resource
+    // tile starts is drawn there, with its count.
     const placed = [
       ...(surface.actions || [])
         .filter(
@@ -302,7 +306,10 @@
         .filter((/** @type {JsonRecord} */ action) => typeof action.say === 'string' && actionBindsActor(action))
         .map((/** @type {JsonRecord} */ action) => ({ owner: map, action })),
     ]
-      .filter(({ owner, action }) => !partyAction(action) && ownerOption(owner, action, actorId).granted === true)
+      .filter(
+        ({ owner, action }) =>
+          !partyAction(action) && !onTile(action) && ownerOption(owner, action, actorId).granted === true,
+      )
       .map(({ owner, action }) => featureButtonMarkup(owner, action, actorId, named(action)));
     const rests = (surface.actions || [])
       .filter((/** @type {JsonRecord} */ action) => partyAction(action) && controlOffered(surface, action, actorId))

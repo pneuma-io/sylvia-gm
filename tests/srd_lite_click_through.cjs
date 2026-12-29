@@ -719,13 +719,9 @@ test('click-through basic play: a caster and a martial character each play a who
     );
 
     // With the melee set in hand and no switch queued, Ranged is off and says why; he has
-    // no Fly Speed, so Fly is off.
+    // no Fly Speed, so the map has no Fly.
     await choiceShows(page, 'attack-ranged-dexterity', 'off', /^The weapon in your hand isn't a ranged weapon\.$/);
-    const fly = mapPanel(page).locator('[data-tactical-action="move-fly"]');
-    await comes(() => fly.isDisabled(), (off) => off, 'Fly is off without a Fly Speed');
-    await comes(() => fly.getAttribute('aria-description'), /^No Fly Speed\.$/, 'Fly says why it is off');
-    await fly.click({ force: true });
-    assert.equal(await fly.getAttribute('aria-pressed'), 'false', 'clicking the off Fly choice changes nothing');
+    await mapPanel(page).locator('[data-tactical-action="move-fly"]').waitFor({ state: 'detached' });
 
     const melee = mapPanel(page).locator('[data-tactical-action="attack-melee-strength"]');
     await comes(() => melee.innerText(), /Greatsword/i, 'the bar names the weapon in full');

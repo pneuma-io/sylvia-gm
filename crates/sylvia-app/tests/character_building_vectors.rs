@@ -19,7 +19,8 @@ use sylvia_app::character_building::{Character, Offer, OfferedChoice, Rules, Sta
 use sylvia_app::initial_character_state::{
     initialize_campaign_character_state, materialize_initial_character_state,
 };
-use sylvia_domain::package_library::{manifest_from_record, ParticipantArtifactDeclaration};
+use sylvia_app::package_mechanic::{materialize_player_action_checker, ControlNames, PlayerActionChecker};
+use sylvia_domain::package_library::{manifest_from_record, ParticipantArtifactDeclaration, ToolDeclaration};
 
 fn repository(path: &str) -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(path)
@@ -2089,5 +2090,132 @@ fn a_second_class_adds_the_hit_points_its_level_gives() {
             character = next_level(&table, &character, &json!({"class": class, "hit_points": "fixed"})).1;
             assert_eq!(character.state["max_hp"], printed_hit_points(&character.data), "{}", character.data);
         }
+    }
+}
+
+/// Each button of the panels that only some characters have, with the class levels that give it. The
+/// Ranger's Roving and the Thief's Second-Story Work give a Climb Speed.
+const HAVE_IT: &[(&str, &[(&str, i64)])] = &[
+    ("move-fly", &[]),
+    ("move-climb", &[("ranger", 6), ("rogue", 3)]),
+    ("bardic-inspiration", &[("bard", 1)]),
+    ("second-wind", &[("fighter", 1)]),
+    ("action-surge", &[("fighter", 2)]),
+    ("indomitable", &[("fighter", 9)]),
+    ("rage", &[("barbarian", 1)]),
+    ("channel-divinity", &[("cleric", 2), ("paladin", 3)]),
+    ("arcane-recovery", &[("wizard", 1)]),
+    ("wild-shape", &[("druid", 2)]),
+    ("focus-point", &[("monk", 2)]),
+    ("wholeness-of-body", &[("monk", 6)]),
+    ("innate-sorcery", &[("sorcerer", 1)]),
+    ("sorcery-point", &[("sorcerer", 2)]),
+    ("lay-on-hands", &[("paladin", 1)]),
+    ("cunning-dash", &[("rogue", 2)]),
+    ("cunning-disengage", &[("rogue", 2)]),
+    ("cunning-hide", &[("rogue", 2)]),
+];
+/// The buttons that go by what a character carries or how they stand, not by their class.
+const BY_STATE: &[&str] = &["healers-kit", "stand-up", "drop-prone"];
+
+/// What the package's panels say of who has each button.
+fn who_has(record: &J) -> BTreeMap<&str, &str> {
+    let surfaces = record["ui_surfaces"].as_array().expect("the package has panels").iter();
+    let controls = surfaces.flat_map(|surface| surface["actions"].as_array().into_iter().flatten());
+    controls
+        .filter_map(|control| Some((control["id"].as_str()?, control["granted_when"].as_str()?)))
+        .collect()
+}
+
+/// A checker of the package's rules, to evaluate what its buttons declare.
+fn checker(record: &J) -> PlayerActionChecker {
+    let tools = record["tools"].as_array().expect("the package has tools");
+    let tool = tools.iter().find(|tool| tool["name"] == "resolve_combat_attack").expect("it has the attack");
+    let declaration = ToolDeclaration {
+        name: "resolve_combat_attack".into(),
+        capability: tool["capability"].as_str().expect("a capability").into(),
+        input_schema: tool["input_schema"].as_object().expect("a schema").clone(),
+        state_predicates: Vec::new(),
+        turn_statuses: vec!["open".into()],
+        writers: vec!["dm".into()],
+    };
+    let runtime = std::fs::read(repository(SRD_LITE)).expect("the runtime reads");
+    let package = record["id"].as_str().expect("a package id");
+    materialize_player_action_checker(package, &declaration, &runtime).expect("the rules load")
+}
+
+/// The buttons `character` has, by their own declaration; each has to answer yes or no.
+fn has(
+    checker: &PlayerActionChecker,
+    declared: &BTreeMap<&str, &str>,
+    character: &Character,
+) -> BTreeSet<String> {
+    let names = [("actor", json!({"data": character.data})), ("actor_state", character.state.clone())];
+    let names = ControlNames::from(names);
+    let granted = |(id, granted_when): (&&str, &&str)| match checker.evaluate(granted_when, &names) {
+        Some(J::Bool(granted)) => granted.then(|| (*id).to_owned()),
+        answer => panic!("{id} answers {answer:?} for {}", character.data["classes"]),
+    };
+    declared.iter().filter_map(granted).collect()
+}
+
+/// For each class at levels 1 to 7, the buttons that only some characters have are the ones it has:
+/// none it lacks is listed, and none it has is left out.
+#[test]
+fn every_class_has_its_own_buttons_and_no_others() {
+    let table = srd_lite();
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let (checker, declared) = (checker(&record), who_has(&record));
+    let known: BTreeSet<&str> = HAVE_IT.iter().map(|row| row.0).chain(BY_STATE.iter().copied()).collect();
+    assert_eq!(declared.keys().copied().collect::<BTreeSet<_>>(), known);
+    let classes: BTreeSet<String> =
+        listed("In a class the character has").into_iter().map(|row| row[0].clone()).collect();
+    assert_eq!(classes.len(), 12);
+    let mut wrong = Vec::new();
+    for class in &classes {
+        let mut character = starting(&table, class, &json!({}));
+        for level in 1..=7 {
+            if level > 1 {
+                character = recommended_level(&table, &character, class, level).0;
+            }
+            let theirs = |row: &&(&str, &[(&str, i64)])| {
+                row.1.iter().any(|(holder, from)| holder == class && level >= *from)
+            };
+            let expected: BTreeSet<String> =
+                HAVE_IT.iter().filter(theirs).map(|row| row.0.to_owned()).collect();
+            let mut found = has(&checker, &declared, &character);
+            found.retain(|id| !BY_STATE.contains(&id.as_str()));
+            if found != expected {
+                wrong.push(format!("{class} {level}: has {found:?}, should have {expected:?}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// A Fly or Climb Speed from a spell or a form, and a kit in the pack, bring their buttons; losing
+/// them takes the buttons away.
+#[test]
+fn a_speed_or_a_kit_the_character_gains_brings_its_button() {
+    let table = srd_lite();
+    let record = read_json("rulesets/srd-lite/package-record.json");
+    let (checker, declared) = (checker(&record), who_has(&record));
+    let fighter = starting(&table, "fighter", &json!({}));
+    for (button, changed, gained) in [
+        ("move-fly", json!({"spell_flying_speed": 60}), true),
+        ("move-fly", json!({"flying_speed": 30}), true),
+        ("move-fly", json!({"flying_speed": null, "spell_flying_speed": null}), false),
+        ("move-fly", json!({"flying_speed": null, "spell_flying_speed": 0}), false),
+        ("move-climb", json!({"spell_spider_climb": true}), true),
+        ("move-climb", json!({"feature_climbs": true}), true),
+        ("move-climb", json!({"climb_speed": 20}), true),
+        ("move-climb", json!({"climb_speed": null, "spell_spider_climb": false}), false),
+        ("healers-kit", json!({"inventory": ["healers_kit"]}), true),
+        ("healers-kit", json!({"inventory": []}), false),
+    ] {
+        let mut character = fighter.clone();
+        character.state.as_object_mut().expect("a record").extend(changed.as_object().unwrap().clone());
+        let found = has(&checker, &declared, &character);
+        assert_eq!(found.contains(button), gained, "{button} with {changed}");
     }
 }

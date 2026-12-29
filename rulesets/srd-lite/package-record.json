@@ -60611,6 +60611,7 @@
             "economy": "movement",
             "when": "own_turn"
           },
+          "granted_when": "(actor_state.flying_speed != null and actor_state.flying_speed > 0) or (actor_state.spell_flying_speed != null and actor_state.spell_flying_speed > 0)",
           "id": "move-fly",
           "intent": "move_srd_scene_creature",
           "label": "Fly",
@@ -60629,6 +60630,7 @@
             "economy": "movement",
             "when": "own_turn"
           },
+          "granted_when": "(actor_state.climb_speed != null and actor_state.climb_speed > 0) or actor_state.spell_spider_climb == true or actor_state.feature_climbs == true or lookup(actor.data.classes, 'id', 'ranger', 'level', 0) >= 6 or (lookup(actor.data.classes, 'id', 'rogue', 'level', 0) >= 3 and actor.data.subclasses.rogue == 'thief')",
           "id": "move-climb",
           "intent": "move_srd_scene_creature",
           "label": "Climb",
@@ -61026,6 +61028,7 @@
             "resource": "bardic_inspiration",
             "when": "any"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'bard', 'level', 0) >= 1",
           "id": "bardic-inspiration",
           "intent": "use_srd_bardic_inspiration",
           "label": "Bardic Inspiration",
@@ -61045,6 +61048,7 @@
             "item": "healers_kit",
             "when": "any"
           },
+          "granted_when": "'healers_kit' in actor_state.inventory",
           "id": "healers-kit",
           "intent": "use_srd_healers_kit",
           "label": "Healer's Kit",
@@ -61150,6 +61154,7 @@
             "resource": "second_wind",
             "when": "any"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'fighter', 'level', 0) >= 1",
           "id": "second-wind",
           "intent": "use_srd_second_wind",
           "label": "Second Wind",
@@ -61165,6 +61170,7 @@
             "resource": "action_surge",
             "when": "own_turn"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'fighter', 'level', 0) >= 2",
           "id": "action-surge",
           "intent": "use_srd_action_surge",
           "label": "Action Surge",
@@ -61215,6 +61221,7 @@
           "cost": {
             "resource": "rage"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'barbarian', 'level', 0) >= 1",
           "id": "rage",
           "label": "Rage",
           "say": "I use Rage."
@@ -61223,6 +61230,7 @@
           "cost": {
             "resource": "channel_divinity"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'cleric', 'level', 0) >= 2 or lookup(actor.data.classes, 'id', 'paladin', 'level', 0) >= 3",
           "id": "channel-divinity",
           "label": "Channel Divinity",
           "say": "I use Channel Divinity."
@@ -61232,6 +61240,7 @@
             "resource": "arcane_recovery",
             "when": "outside_combat"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'wizard', 'level', 0) >= 1",
           "id": "arcane-recovery",
           "label": "Arcane Recovery",
           "say": "I use Arcane Recovery."
@@ -61240,6 +61249,7 @@
           "cost": {
             "resource": "wild_shape"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'druid', 'level', 0) >= 2",
           "id": "wild-shape",
           "label": "Wild Shape",
           "say": "I use Wild Shape to become "
@@ -61248,6 +61258,7 @@
           "cost": {
             "resource": "focus_point"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'monk', 'level', 0) >= 2",
           "id": "focus-point",
           "label": "Focus Points",
           "say": "I spend a Focus Point to "
@@ -61256,6 +61267,7 @@
           "cost": {
             "resource": "sorcery_point"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'sorcerer', 'level', 0) >= 2",
           "id": "sorcery-point",
           "label": "Sorcery Points",
           "say": "I spend Sorcery Points to "
@@ -61264,6 +61276,7 @@
           "cost": {
             "resource": "indomitable"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'fighter', 'level', 0) >= 9",
           "id": "indomitable",
           "label": "Indomitable",
           "say": "I use Indomitable to reroll the saving throw."
@@ -61278,6 +61291,7 @@
             "resource": "wholeness_of_body",
             "when": "any"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'monk', 'level', 0) >= 6 and actor.data.subclasses.monk == 'warrior_of_the_open_hand'",
           "id": "wholeness-of-body",
           "intent": "use_monk_wholeness_of_body",
           "label": "Wholeness of Body",
@@ -61287,6 +61301,7 @@
           "cost": {
             "class": "paladin"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'paladin', 'level', 0) >= 1",
           "id": "lay-on-hands",
           "label": "Lay on Hands",
           "say": "I use Lay on Hands on "
@@ -61296,6 +61311,7 @@
             "class": "sorcerer",
             "economy": "bonus_action"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'sorcerer', 'level', 0) >= 1",
           "id": "innate-sorcery",
           "label": "Innate Sorcery",
           "say": "I use Innate Sorcery."
@@ -61310,6 +61326,7 @@
             "economy": "bonus_action",
             "when": "own_turn"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'rogue', 'level', 0) >= 2",
           "id": "cunning-dash",
           "intent": "spend_srd_bonus_action",
           "label": "Cunning Dash",
@@ -61327,6 +61344,7 @@
             "economy": "bonus_action",
             "when": "own_turn"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'rogue', 'level', 0) >= 2",
           "id": "cunning-disengage",
           "intent": "spend_srd_bonus_action",
           "label": "Cunning Disengage",
@@ -61340,6 +61358,7 @@
             "economy": "bonus_action",
             "when": "own_turn"
           },
+          "granted_when": "lookup(actor.data.classes, 'id', 'rogue', 'level', 0) >= 2",
           "id": "cunning-hide",
           "label": "Cunning Hide",
           "say": "I use Cunning Action to Hide."
