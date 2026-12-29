@@ -36,6 +36,7 @@ use sylvia_engine::dice::RolledDie;
 use sylvia_store::action_execution::ActionBasis;
 use sylvia_store::actions::{ChoiceCommit, ChoiceEnd, CommitAction};
 use sylvia_store::mechanics_choices::awaiting_receipt;
+use sylvia_store::narration::NarrationState;
 use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 /// What the Game Master reads of the action that was dropped.
@@ -112,9 +113,11 @@ async fn set_aside(
             "Command owner does not hold this application authority",
         ));
     }
-    let owned = command.clone();
-    let execution =
-        store.call(move |store| Ok(set_aside_on(store, &owned))).await?.map_err(|failure| match failure {
+    let (owned, handle) = (command.clone(), store.clone());
+    let execution = store
+        .call(move |store| Ok(set_aside_on(store, handle.narration(), &owned)))
+        .await?
+        .map_err(|failure| match failure {
             ExecuteFailure::Domain(error) => ActionError::from(error),
             ExecuteFailure::Store(error) => error.into(),
         })?;
@@ -146,6 +149,7 @@ fn checked(command: &SetMechanicsChoiceAsideCommand) -> Result<(), ActionError> 
 
 fn set_aside_on(
     store: &AuthorityStore,
+    narration: &NarrationState,
     command: &SetMechanicsChoiceAsideCommand,
 ) -> Result<ActionExecution, ExecuteFailure> {
     if let Some(hit) = store.action_hit(&command.campaign_id, &command.action_id)? {
@@ -170,7 +174,10 @@ fn set_aside_on(
         return Err(settled());
     }
     let basis = store.action_basis(&pending.campaign_id, &pending.turn_id)?;
-    let refusal = match declined(store, command, &pending, &basis)? {
+    let mut notes = RunNotes::default();
+    let declined = declined(store, command, &pending, &basis, &mut notes);
+    notes.keep_ran_out(narration, &pending.package_id, &pending.tool_name);
+    let refusal = match declined? {
         Declined::Done(execution) => return Ok(execution),
         Declined::NotAnOffer => None,
         Declined::Refused(reason) => Some(reason),
@@ -209,9 +216,10 @@ fn declined(
     command: &SetMechanicsChoiceAsideCommand,
     pending: &PendingMechanicsAction,
     basis: &ActionBasis,
+    notes: &mut RunNotes,
 ) -> Result<Declined, ExecuteFailure> {
     let Some(decline) = pending.choice.decline.clone() else { return Ok(Declined::NotAnOffer) };
-    let attempt = || -> Result<ActionExecution, ExecuteFailure> {
+    let mut attempt = || -> Result<ActionExecution, ExecuteFailure> {
         let package = locked_package(&pending.package_id, &basis.package_lock)?;
         if package.version() != pending.package_version
             || package.sha256() != pending.package_sha256
@@ -228,7 +236,6 @@ fn declined(
         admit(&synthetic, &basis.campaign, basis.turn_status)?;
         let (resolve, resolution) = with_option(command, pending, &decline);
         let record = Some(record(command, pending, "declined", None, None));
-        let notes = &mut RunNotes::default();
         let decided =
             resolve_on(store, pending, &resolve, &synthetic, basis, &package, resolution, record, notes)?;
         Ok(match decided {

@@ -97,6 +97,7 @@ impl QueryKind {
                 "max_steps",
             ],
             Self::CrossedZones => &["kind", "map_id", "path", "max_crossings"],
+            Self::CrossedTerrain => &["kind", "map_id", "start", "end"],
             Self::Area => &["kind", "map_id", "shape", "shapes", "circles", "include", "max_results"],
         }
     }
@@ -122,7 +123,7 @@ impl QueryKind {
             Self::Placement => &["containing_zone_id", "reference_face", "lattice"],
             Self::BodyProximity => &["points", "start", "moving_radius", "fixed_radius"],
             Self::Area => &["shape", "shapes", "circles"],
-            Self::Ray | Self::CrossedZones => &[],
+            Self::Ray | Self::CrossedZones | Self::CrossedTerrain => &[],
         }
     }
 }
@@ -843,6 +844,15 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
             let max_crossings = integer(&item["max_crossings"], 1, 4096, code, "$.max_crossings")?;
             put("path", json!(path));
             put("max_crossings", json!(max_crossings));
+        }
+        QueryKind::CrossedTerrain => {
+            for name in ["start", "end"] {
+                let point = coordinate(&item[name], 3, code, &format!("$.{name}"))?;
+                if !bounds.inside(&floats(&point)) {
+                    return reject("Terrain line is outside map bounds", OUT_OF_BOUNDS, format!("$.{name}"));
+                }
+                put(name, json!(point));
+            }
         }
         QueryKind::Area => {
             if item.contains_key("shape") && item.contains_key("shapes") {

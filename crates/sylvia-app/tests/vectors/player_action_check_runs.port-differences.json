@@ -1,5 +1,5 @@
 {
-  "purpose": "Port difference rows 112 and 263, and `docs/rust-port/differences/a-crowd-is-walked-through.md` and `jump-on-the-map.md`. Row 112, now in `jump-on-the-map.md`'s words: SRD Lite's refusal of a move that ends in another creature's space names nobody. Row 263: a control its tool's own fixed pre-condition words turn off gives those words instead of the general ones. The third: a move whose way round is longer than the movement left is refused in plain words. The fourth, `docs/rust-port/differences/one-distance-on-the-map.md`: a move that costs at most half a foot more than the movement left is allowed. The fifth, `docs/rust-port/differences/a-way-out-of-a-solid.md`: a move that something the player's map doesn't show stops says there is no way, and a place past the edge of the map says so. Each record here replaces 0.4.1's recorded one for its identity, on every platform.",
+  "purpose": "Port difference rows 112 and 263, and `docs/rust-port/differences/a-crowd-is-walked-through.md` and `jump-on-the-map.md`. Row 112, now in `jump-on-the-map.md`'s words: SRD Lite's refusal of a move that ends in another creature's space names nobody. Row 263: a control its tool's own fixed pre-condition words turn off gives those words instead of the general ones. The third: a move whose way round is longer than the movement left is refused in plain words. The fourth, `docs/rust-port/differences/one-distance-on-the-map.md`: a move that costs at most half a foot more than the movement left is allowed. The fifth, `docs/rust-port/differences/a-way-out-of-a-solid.md`: a move that something the player's map doesn't show stops says there is no way, and a place past the edge of the map says so. The sixth, `docs/rust-port/differences/the-maps-difficult-ground-costs-double.md`: the refusal of a move that costs more than the movement left ends \"Choose a nearer spot.\" Each record here replaces 0.4.1's recorded one for its identity, on every platform.",
   "rows": [
     112,
     263
@@ -141,6 +141,15 @@
     },
     "f02add0faf920db7c83aba10f3d7f2992705919d4875d1b8440a65eb9641166b": {
       "reason": "The rules can't find a way there. Choose a nearer spot."
+    },
+    "40c6c1f8f86e90b6794b5b159b1062920844ea2d7e7648c6577576e96cf957fd": {
+      "reason": "The creature does not have enough movement remaining. Choose a nearer spot."
+    },
+    "7dee0bf278e3602abec209b7380c161cbd2b04bd30cb78e684cb768aabfc9b8f": {
+      "reason": "The creature does not have enough movement remaining. Choose a nearer spot."
+    },
+    "3a1f21516294dac47725e8075d202f75d371da2f36e2f36ba7326dbb2a352ec5": {
+      "reason": "The creature does not have enough movement remaining. Choose a nearer spot."
     }
   }
 }
