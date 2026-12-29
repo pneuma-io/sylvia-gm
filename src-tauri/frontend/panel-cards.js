@@ -940,7 +940,7 @@
       (/** @type {JsonRecord} */ item) => item.actor_ref === actorId || item.id === actorId,
     );
     const choicesFor = (/** @type {JsonRecord} */ action) =>
-      mapCastableSpells(map, body).filter(
+      mapCastableSpells(body).filter(
         (/** @type {JsonRecord} */ item) => !item.targeting || item.targeting.action === action.id,
       );
     const castCards = (/** @type {JsonRecord} */ action) => {

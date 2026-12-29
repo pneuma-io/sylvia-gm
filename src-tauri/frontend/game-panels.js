@@ -1664,6 +1664,7 @@
     ]);
   }
   // A Character panel spell card's selection: the map's own, with the card's character, spell and slot.
+  // Null while there is something still to pick.
   /**
    * @param {JsonRecord} map @param {JsonRecord} action @param {string | null | undefined} bodyId
    * @param {{ spell?: string, slot?: string } | null} choice
@@ -1680,7 +1681,10 @@
     if (sources.includes('actor')) selection.actor = bodyId || null;
     if (choice?.spell && sources.includes('spell')) selection.spell = choice.spell;
     if (choice?.slot && sources.includes('slot')) selection.slot = choice.slot;
-    return selection;
+    // What the spell asks is picked after its card readies it, beside the button that casts it.
+    const picked = controlPicks(map, action, bodyId && tacticalActorId(map, bodyId), selection);
+    if (picked?.reason) return null;
+    return picked ? { ...selection, choices: picked.values } : selection;
   }
   /**
    * @param {JsonRecord} action @param {JsonRecord | null} selection

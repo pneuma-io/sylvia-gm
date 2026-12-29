@@ -3977,6 +3977,8 @@ struct NeriCast {
     walls: Vec<J>,
     /// Changes to the scene before the fight.
     stage: fn(&mut J),
+    /// Whether she knows the spell from another source as well.
+    known_twice: bool,
 }
 
 impl NeriCast {
@@ -3989,7 +3991,9 @@ impl NeriCast {
             "power_word_heal" => ("cleric", 17, "wisdom"),
             "zone_of_truth" => ("cleric", 3, "wisdom"),
             "arcane_eye" => ("wizard", 7, "intelligence"),
-            "guiding_bolt" => ("cleric", 1, "wisdom"),
+            "guiding_bolt" | "guidance" | "healing_word" => ("cleric", 1, "wisdom"),
+            "lesser_restoration" => ("cleric", 3, "wisdom"),
+            "protection_from_energy" => ("sorcerer", 5, "charisma"),
             "true_strike" | "false_life" => ("sorcerer", 1, "charisma"),
             "shillelagh" => ("druid", 1, "wisdom"),
             "find_steed" => ("paladin", 5, "charisma"),
@@ -4028,7 +4032,13 @@ impl NeriCast {
             members: vec![],
             walls: vec![],
             stage: |_| {},
+            known_twice: false,
         }
+    }
+
+    fn known_twice(mut self) -> Self {
+        self.known_twice = true;
+        self
     }
 
     fn wolf_at(mut self, x: f64) -> Self {
@@ -4094,12 +4104,14 @@ impl NeriCast {
         let (class, levels, ability) = self.class;
         bard["data"]["classes"].as_array_mut().unwrap().push(json!({"id": class, "level": levels}));
         bard["data"]["level"] = json!(1 + levels);
-        // One grant holds the spell: with two, a cast must say which.
         let grants = bard["data"]["spellcasting_grants"].as_array_mut().unwrap();
-        for grant in grants.iter_mut() {
-            grant["spells"].as_array_mut().unwrap().retain(|spell| spell != self.spell);
+        if !self.known_twice {
+            for grant in grants.iter_mut() {
+                grant["spells"].as_array_mut().unwrap().retain(|spell| spell != self.spell);
+            }
         }
-        grants.push(json!({"ability": ability, "source": class, "spells": [self.spell]}));
+        let known = json!({"ability": ability, "source": class, "spells": [self.spell]});
+        grants.insert(if self.known_twice { 0 } else { grants.len() }, known);
         if class == "wizard" {
             bard["data"]["wizard_spellbook"] = json!([self.spell]);
         }
@@ -4695,10 +4707,83 @@ fn map_eldritch_blast_hits_the_chosen_creature() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn map_hex_curses_the_chosen_creature() {
-    NeriCast::new("hex", "cast-spell", "spell_slot_1", json!({"target":"wolf-1"})).passes(
+    let aim = json!({"target":"wolf-1","choices":{"rider_ability":"wisdom"}});
+    NeriCast::new("hex", "cast-spell", "spell_slot_1", aim).passes(
         "map-cast-hex",
-        json!([marks_the_wolf("srd_cast:1"), card_row(5, "Cursed", json!("Strength checks"))]),
+        json!([marks_the_wolf("srd_cast:1"), card_row(5, "Cursed", json!("Wisdom checks"))]),
     );
+}
+
+/// A spell that asks for something is cast from the map with what the player picked: Chromatic Orb's damage
+/// type, Protection from Energy's, the skill Guidance helps with and the condition Lesser Restoration ends.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_map_casts_a_spell_with_what_the_player_picked_for_it() {
+    let on = |target: &str, input: &str, pick: &str| json!({"target":target,"choices":{(input):pick}});
+    NeriCast::new(
+        "chromatic_orb",
+        "cast-spell",
+        "spell_slot_1",
+        on("wolf-1", "selected_damage_type", "cold"),
+    )
+    .edit(|neri| carries_material(neri, "diamond", "chromatic_orb.1", 5000))
+    .dice([rolled(20, &[15]), rolled(8, &[2, 3, 5])].concat())
+    .passes("map-cast-chromatic-orb", json!([wolf_hp_is(1)]));
+    NeriCast::new(
+        "protection_from_energy",
+        "cast-spell",
+        "spell_slot_3",
+        on("bram", "selected_damage_type", "fire"),
+    )
+    .with_bram([5.0, 0.0, 0.0])
+    .passes(
+        "map-cast-protection-from-energy",
+        json!([entity_is("neri", &["concentration_selected_damage_type"], json!("fire"))]),
+    );
+    NeriCast::new("guidance", "cast-spell", "cantrip", on("bram", "selected_skill", "stealth"))
+        .with_bram([5.0, 0.0, 0.0])
+        .passes(
+            "map-cast-guidance",
+            json!([entity_is("neri", &["concentration_selected_skill"], json!("stealth"))]),
+        );
+    let mut restores = NeriCast::new(
+        "lesser_restoration",
+        "cast-spell",
+        "spell_slot_2",
+        on("bram", "selected_restoration_condition", "poisoned"),
+    )
+    .with_bram([5.0, 0.0, 0.0]);
+    restores.others[0].2["conditions"] = json!(["poisoned"]);
+    restores.passes("map-cast-lesser-restoration", json!([entity_is("bram", &["conditions"], json!([]))]));
+}
+
+/// The map asks first: without the damage type, or with one the orb doesn't have, nothing is cast.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn the_map_casts_nothing_until_the_spells_question_is_answered() {
+    for (name, choices) in [("unpicked", json!({})), ("other", json!({"selected_damage_type":"radiant"}))] {
+        NeriCast::new(
+            "chromatic_orb",
+            "cast-spell",
+            "spell_slot_1",
+            json!({"target":"wolf-1","choices":choices}),
+        )
+        .edit(|neri| carries_material(neri, "diamond", "chromatic_orb.1", 5000))
+        .is_refused_with(&format!("map-refuse-chromatic-orb-{name}"), "panel_action_invalid");
+    }
+}
+
+/// Neri knows Healing Word as a cleric (Wisdom 12) and from Magic Initiate (Charisma 17). The map casts it with
+/// the better of the two: 1 + 1 and 3 on Bram's 1 Hit Point.
+#[test]
+#[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
+fn a_spell_known_from_two_sources_is_cast_with_the_better_one() {
+    let mut cast = NeriCast::new("healing_word", "cast-spell", "spell_slot_1", json!({"target":"bram"}))
+        .known_twice()
+        .with_bram([5.0, 0.0, 0.0])
+        .dice(rolled(4, &[1, 1]));
+    cast.others[0].2["hp"] = json!(1);
+    cast.passes("map-cast-healing-word-known-twice", json!([bram_hp_is(6)]));
 }
 
 #[test]
@@ -5430,12 +5515,17 @@ fn an_attack_saved_half_way_by_0_4_2_keeps_the_marks_die() {
     assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
+/// True Strike at the wolf, with the damage the player picks for it.
+fn strikes_the_wolf(damage: &str) -> J {
+    json!({"target":"wolf-1","choices":{"true_strike_damage_choice":damage}})
+}
+
 /// With nothing recorded about her hands or materials, True Strike swings the dagger in her
 /// main hand, and the dagger is its material.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn map_true_strike_swings_the_dagger_in_her_hand() {
-    NeriCast::new("true_strike", "cast-spell", "cantrip", json!({"target":"wolf-1"}))
+    NeriCast::new("true_strike", "cast-spell", "cantrip", strikes_the_wolf("weapon"))
         .wolf_at(5.0)
         .dice([rolled(20, &[15]), rolled(4, &[3])].concat())
         .passes("map-cast-true-strike", json!([]));
@@ -5446,7 +5536,7 @@ fn map_true_strike_swings_the_dagger_in_her_hand() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn map_true_strike_follows_her_recorded_empty_hands() {
-    NeriCast::new("true_strike", "cast-spell", "cantrip", json!({"target":"wolf-1"}))
+    NeriCast::new("true_strike", "cast-spell", "cantrip", strikes_the_wolf("weapon"))
         .wolf_at(5.0)
         .edit(|neri| neri["held_items"] = json!([]))
         .is_refused_by_the_rules("map-refuse-true-strike-sheathed");
@@ -5456,7 +5546,7 @@ fn map_true_strike_follows_her_recorded_empty_hands() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn map_true_strike_refuses_a_weapon_she_is_not_proficient_with() {
-    NeriCast::new("true_strike", "cast-spell", "cantrip", json!({"target":"wolf-1"}))
+    NeriCast::new("true_strike", "cast-spell", "cantrip", strikes_the_wolf("weapon"))
         .wolf_at(5.0)
         .edit(holds_a_greataxe)
         .is_refused_by_the_rules("map-refuse-true-strike-greataxe");

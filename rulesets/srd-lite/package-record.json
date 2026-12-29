@@ -60802,6 +60802,35 @@
             "spell": "spell",
             "target": "target"
           },
+          "choices": {
+            "rider_ability": {
+              "from": "if(spell == 'hex', ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'], [])",
+              "label": "'Disadvantage on ' + definitions.srd_advancement_ability_names[value] + ' checks'",
+              "per": "spell"
+            },
+            "selected_damage_type": {
+              "from": "['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder']",
+              "label": "definitions.srd_damage_type_names[value]",
+              "per": "spell",
+              "where": "(definitions.spells[spell].damage_type_mode == 'selected' and definitions.spells[spell]['allows_' + value] == true) or (definitions.spells[spell].selection == 'damage_type' and definitions.spells[spell]['resists_' + value] == true)"
+            },
+            "selected_restoration_condition": {
+              "from": "['blinded', 'charmed', 'deafened', 'frightened', 'paralyzed', 'poisoned', 'stunned']",
+              "label": "definitions.srd_condition_names[value]",
+              "per": "spell",
+              "where": "definitions.spells[spell].condition_removal_mode == 'selected_one' and definitions.spells[spell]['ends_' + value] == true"
+            },
+            "selected_skill": {
+              "from": "if(definitions.spells[spell].selection == 'skill', ['acrobatics', 'animal_handling', 'arcana', 'athletics', 'deception', 'history', 'insight', 'intimidation', 'investigation', 'medicine', 'nature', 'perception', 'performance', 'persuasion', 'religion', 'sleight_of_hand', 'stealth', 'survival'], [])",
+              "label": "definitions.srd_advancement_skill_names[value]",
+              "per": "spell"
+            },
+            "true_strike_damage_choice": {
+              "from": "if(spell == 'true_strike', ['weapon', 'radiant'], [])",
+              "label": "if(value == 'radiant', 'Radiant damage', 'Weapon damage')",
+              "per": "spell"
+            }
+          },
           "id": "cast-spell",
           "intent": "cast_spell",
           "label": "Cast a spell",

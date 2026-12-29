@@ -29,7 +29,10 @@ function setup({ fight = true, castable = [] } = {}) {
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
   };
   // SRD Lite draws its Character panel as the fantasy look's character sheet, as in the app.
-  runFrontend(context, { scripts: ['panel-looks.js'], expose: { sheetQA: ['state', 'panelMarkup'] } });
+  runFrontend(context, {
+    scripts: ['panel-looks.js'],
+    expose: { sheetQA: ['state', 'panelMarkup', 'queueAsked', 'spellCardSelection'] },
+  });
   const api = context.window.sheetQA;
   const projection = JSON.parse(JSON.stringify(fixture));
   const map = projection.surfaces.find((/** @type {any} */ surface) => surface.renderer === 'coordinate_map');
@@ -107,44 +110,62 @@ test('in a fight, the map’s spells stay cards and only the others are asked of
   );
 });
 
-test('a spell whose offered cast lacks an input its cast requires is asked of the GM instead', () => {
-  const offered = (/** @type {string} */ action) => [
-    { spell: 'ice_knife', label: 'Ice Knife', slots: ['spell_slot_1'], targeting: { action } },
-    { spell: 'guidance', label: 'Guidance', slots: ['cantrip'], targeting: { action } },
-    { spell: 'magic_missile', label: 'Magic Missile', slots: ['spell_slot_1'], targeting: { action: 'cast' } },
-  ];
-  /** @param {string} html */
-  const cards = (html) => [...html.matchAll(/data-grimoire-spell="([^"]+)"/g)].map((match) => match[1]).sort();
-  const { api, sheet, hero, map } = setup({ castable: offered('cast') });
-  hero.prepared_spells = ['ice_knife', 'guidance', 'magic_missile'];
-  const html = api.panelMarkup(sheet);
-  assert.deepEqual(cards(html), ['magic_missile']);
-  assert.deepEqual(askedSpells(html), ['Ice Knife', 'Guidance']);
-  const mapped = api.panelMarkup(map);
-  assert.match(mapped, /data-cast-spell="magic_missile"/);
-  assert.doesNotMatch(mapped, /data-cast-spell="(ice_knife|guidance)"/);
-  // Offered on a cast that supplies what it needs, a spell is a card again: a target list for Ice
-  // Knife; Guidance still needs its skill.
-  const cast = map.actions.find((/** @type {any} */ action) => action.id === 'cast');
-  map.actions.push({
-    ...cast,
-    id: 'group',
-    bindings: { caster: 'actor', caster_state: 'actor', targets: 'targets', spell: 'spell', slot_resource: 'slot' },
+test('a spell that asks for something is a card like any other, with a target chosen or not', () => {
+  const asking = {
+    selected_flag: {
+      per: {
+        input: 'spell',
+        values: {
+          signal: {
+            values: [
+              { value: 'red', label: 'Red' },
+              { value: 'blue', label: 'Blue' },
+            ],
+          },
+        },
+      },
+    },
+  };
+  const { api, sheet, hero, map } = setup({
+    castable: [
+      { spell: 'signal', label: 'Signal', slots: ['cantrip'] },
+      { spell: 'spark', label: 'Spark', slots: ['cantrip'] },
+    ],
   });
-  map.data.entities.find((/** @type {any} */ entity) => entity.id === 'hero').castable_spells = offered('group');
-  const listed = api.panelMarkup(sheet);
-  assert.deepEqual(cards(listed), ['ice_knife', 'magic_missile']);
-  assert.deepEqual(askedSpells(listed), ['Guidance']);
-  // A Ruleset that gives the size of Ice Knife's burst finds the creatures in it: one target is enough.
-  const [knife, ...others] = offered('cast');
-  map.data.entities.find((/** @type {any} */ entity) => entity.id === 'hero').castable_spells = [
-    { ...knife, targeting: { action: 'cast', shape: 'sphere', size: 5 } },
-    ...others,
-  ];
-  assert.deepEqual(cards(api.panelMarkup(sheet)), ['ice_knife', 'magic_missile']);
-  map.actions.push({ ...cast, id: 'skilled', params: { ...cast.params, selected_skill: 'athletics' } });
-  map.data.entities.find((/** @type {any} */ entity) => entity.id === 'hero').castable_spells = offered('skilled');
-  assert.deepEqual(cards(api.panelMarkup(sheet)), ['guidance', 'magic_missile']);
+  hero.prepared_spells = ['signal', 'spark'];
+  const { campaign_id, revision } = api.state.panelProjection;
+  const option = {
+    surface: map.id,
+    action: 'cast',
+    granted: true,
+    asks_gm: false,
+    cost_declared: true,
+    available: true,
+    choices: asking,
+    casts: [],
+  };
+  api.state.panelOptions = {
+    campaign_id,
+    revision,
+    closed: null,
+    queue_asked: api.queueAsked(),
+    queue_counted: true,
+    characters: [{ id: 'hero', turn: [], options: [option] }],
+    shared: [],
+  };
+  // The owner would refuse the cast as long as the flag isn't picked, so the card isn't asked about.
+  const selection = (/** @type {string} */ spell) => {
+    api.state.tacticalSelections[map.id] = { map_revision: map.data.map_revision, actor: 'hero', target: 'guard' };
+    const action = map.actions.find((/** @type {any} */ item) => item.id === 'cast');
+    return api.spellCardSelection(map, action, 'hero', { spell, slot: 'cantrip' });
+  };
+  assert.equal(selection('signal'), null);
+  assert.equal(selection('spark').spell, 'spark');
+  for (const panel of [sheet, map]) {
+    const cards = [...api.panelMarkup(panel).matchAll(/data-(?:grimoire|cast)-?spell="([^"]+)"/g)];
+    assert.deepEqual(cards.map((match) => match[1]).sort(), ['signal', 'spark']);
+  }
+  assert.deepEqual(askedSpells(api.panelMarkup(sheet)), []);
 });
 
 test('a character with nothing the map can cast gets no empty spell heading', () => {

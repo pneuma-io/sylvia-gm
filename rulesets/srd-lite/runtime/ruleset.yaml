@@ -109731,6 +109731,12 @@ tools:
         field: _ritual_book_required
         value: false
     - set:
+        field: _grant_best_fits
+        value: false
+    - set:
+        field: _grant_best_score
+        value: 0
+    - set:
         field: _grant_book
         value: []
     - set:
@@ -109996,48 +110002,64 @@ tools:
             or _ritual_book_match == true
           on_true:
           - set:
-              field: _grant_matches
-              value: _grant_matches + 1
+              field: _grant_fits
+              value: if(cast_with == 'feature', _grant_policy.free_proficiency == true or _grant_policy.free_uses[_grant_level
+                - 1] > 0, _grant_policy.slots_allowed == true or cast_with == 'cantrip' or cast_with == 'ritual')
           - set:
-              field: _grant_ability
-              value: _grant.ability
-          - set:
-              field: _grant_class
-              value: if(_grant_policy.class_id == '', 'none', _grant_policy.class_id)
-          - set:
-              field: _grant_focus
-              value: _grant_policy.focus
-          - set:
-              field: _grant_slots_allowed
-              value: _grant_policy.slots_allowed
-          - set:
-              field: _grant_free_limit
-              value: _grant_policy.free_uses[_grant_level - 1]
-          - set:
-              field: _grant_free_limit
-              value: 2 + ((_grant_profile.level - 1) // 4)
-            condition: _grant_policy.free_proficiency == true
-          - set:
-              field: _grant_free_pool
-              value: _grant_policy.free_pool
-          - set:
-              field: _grant_free_pool
-              value: spell
-            condition: _grant_policy.free_per_spell == true
-          - call: initialize_srd_lite_constants_b9d79a40302e
-            export_context: '*'
-          - condition: _grant.source in _ancestry_pool_aliases
+              field: _grant_score
+              value: _grant_profile.abilities[_grant.ability]
+          - condition: _grant_matches == 0 or (_grant_fits == true and _grant_best_fits == false) or (_grant_fits
+              == _grant_best_fits and _grant_score > _grant_best_score)
             on_true:
             - set:
-                field: _ancestry_source_pool_aliases
-                value: _ancestry_pool_aliases[_grant.source]
+                field: _grant_best_fits
+                value: _grant_fits
+            - set:
+                field: _grant_best_score
+                value: _grant_score
+            - set:
+                field: _grant_matches
+                value: 1
+            - set:
+                field: _grant_ability
+                value: _grant.ability
+            - set:
+                field: _grant_class
+                value: if(_grant_policy.class_id == '', 'none', _grant_policy.class_id)
+            - set:
+                field: _grant_focus
+                value: _grant_policy.focus
+            - set:
+                field: _grant_slots_allowed
+                value: _grant_policy.slots_allowed
+            - set:
+                field: _grant_free_limit
+                value: _grant_policy.free_uses[_grant_level - 1]
+            - set:
+                field: _grant_free_limit
+                value: 2 + ((_grant_profile.level - 1) // 4)
+              condition: _grant_policy.free_proficiency == true
             - set:
                 field: _grant_free_pool
-                value: _ancestry_source_pool_aliases[spell]
-              condition: spell in _ancestry_source_pool_aliases
-          - set:
-              field: _grant_free_label
-              value: _grant_policy.free_label
+                value: _grant_policy.free_pool
+            - set:
+                field: _grant_free_pool
+                value: spell
+              condition: _grant_policy.free_per_spell == true
+            - call: initialize_srd_lite_constants_b9d79a40302e
+              export_context: '*'
+            - condition: _grant.source in _ancestry_pool_aliases
+              on_true:
+              - set:
+                  field: _ancestry_source_pool_aliases
+                  value: _ancestry_pool_aliases[_grant.source]
+              - set:
+                  field: _grant_free_pool
+                  value: _ancestry_source_pool_aliases[spell]
+                condition: spell in _ancestry_source_pool_aliases
+            - set:
+                field: _grant_free_label
+                value: _grant_policy.free_label
     - require:
         condition: _lineage_count <= 1 and _land_count <= 1 and _initiate_count <= _initiate_maximum
         error: Spell sources must respect the selected lineage, land and number of Magic Initiate feats.
@@ -110140,7 +110162,7 @@ tools:
                       or 2.
     - require:
         condition: spell == '' or _grant_matches == 1
-        error: Select one saved spellcasting grant for this spell; multiple sources require spell_grant.
+        error: None of the character's saved spellcasting sources grants this spell.
     metadata:
       category: internal
       visible_to_player: false
@@ -110160,6 +110182,11 @@ tools:
     - name: gained_class
       required: false
       default: ''
+    - name: cast_with
+      required: false
+      default: ''
+      description: The slot, cantrip or feature the spell is cast with. Of several sources that grant it, the
+        one that can be cast so with the highest ability is used.
   prepare_srd_spells:
     description: At an earned rest's completion, apply the player's chosen replacement spells for one
       saved source. Preserve its cantrip and leveled-spell counts. Source rules enforce replacement limits
@@ -112374,6 +112401,7 @@ tools:
           caster: '{_caster_id}'
           spell: '{_ms}'
           selected_source: '{spell_grant}'
+          cast_with: '{slot_resource}'
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
@@ -133337,6 +133365,7 @@ tools:
           caster: '{_caster_id}'
           spell: '{spell}'
           selected_source: '{spell_grant}'
+          cast_with: '{slot_resource}'
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
@@ -145819,6 +145848,7 @@ tools:
           caster: '{_caster_id}'
           spell: '{_ms}'
           selected_source: '{spell_grant}'
+          cast_with: '{slot_resource}'
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
@@ -221320,6 +221350,7 @@ tools:
           caster: '{_caster_id}'
           spell: '{spell}'
           selected_source: '{spell_grant}'
+          cast_with: '{slot_resource}'
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability
@@ -330900,6 +330931,7 @@ tools:
           caster: '{_caster_id}'
           spell: '{_ms}'
           selected_source: '{spell_grant}'
+          cast_with: '{slot_resource}'
           ritual: '{_ritual_cast}'
         export_context:
           _casting_ability: _grant_ability

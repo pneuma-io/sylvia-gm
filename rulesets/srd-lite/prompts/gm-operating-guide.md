@@ -43,8 +43,8 @@ The engine checks the granting class's own level, spell list, ability, cantrip a
 limits; total multiclass level does not unlock higher-level spells for a low-level class.
 Species grants use character level and the selected lineage. Magic Initiate grants require
 the recorded feat and cannot mix lists. Additional subclass/feature grants are separate from
-ordinary class preparation limits. If two sources grant the same spell, supply `spell_grant`
-to select which source's ability and focus permission apply.
+ordinary class preparation limits. If two sources grant the same spell, the one that
+casts it best is used; supply `spell_grant` only when the player wants another.
 
 When a completed rest permits the player's chosen spell replacements, call `prepare_srd_spells`
 before advancing time or continuing activity. Select an existing `source` and supply its complete

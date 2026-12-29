@@ -605,7 +605,8 @@ The panel asks beside the control's button, in any panel. An input with a single
 without asking, and a control whose inputs aren't all picked is off and says what is missing. The
 owner takes only picks the control declares and offers at that moment, and all of them, whoever
 sends them. In the
-queue a step is named with its picks ("Toll: The Alarm, 2 times").
+queue a step is named with its picks ("Toll: The Alarm, 2 times"). An input is called by its name in
+words, without a `selected_` in front: `selected_flag` asks for the flag.
 
 Before the player picks, a control is decided on what is already known: a precondition, check
 or payment that reads an input still to pick, or a measured fact, is left to the check on the

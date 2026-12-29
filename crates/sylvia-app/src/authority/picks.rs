@@ -186,6 +186,7 @@ pub(super) fn value_key(value: &Json) -> String {
 /// The page says the same beside the button (`control-picks.js`).
 fn missing(input: &str) -> Failure {
     let named = input.replace(['_', '-'], " ").to_lowercase();
+    let named = named.strip_prefix("selected ").unwrap_or(&named);
     rejected_with(format!("Choose the {named} first."), "panel_action_invalid")
 }
 

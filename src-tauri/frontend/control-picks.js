@@ -17,16 +17,18 @@
   const same = (/** @type {unknown} */ a, /** @type {unknown} */ b) => JSON.stringify(a) === JSON.stringify(b);
   // An input, or a value the rules give no name, reads as words; a written name stays as it is.
   const named = (/** @type {string} */ name) => panelIdentifierLabel(name);
+  // What an input asks for: `selected_flag` asks for the flag.
+  const asked = (/** @type {string} */ input) => named(input.replace(/^selected[_-]/, ''));
 
   /** @param {JsonRecord} offer @param {unknown} chosen @param {string} input @returns {Omit<Pick, 'input' | 'offer' | 'chosen'>} */
   function settled(offer, chosen, input) {
-    const wanted = `Choose the ${named(input).toLowerCase()} first.`;
+    const wanted = `Choose the ${asked(input).toLowerCase()} first.`;
     if (offer.text) {
       const words = typeof chosen === 'string' ? chosen.trim() : '';
       return {
         asks: true,
         value: words || undefined,
-        reason: words ? '' : `Write the ${named(input).toLowerCase()} first.`,
+        reason: words ? '' : `Write the ${asked(input).toLowerCase()} first.`,
       };
     }
     if (offer.range) {
@@ -105,7 +107,7 @@
       '<div class="control-picks">' +
       rows
         .map(
-          (pick) => `<label class="control-pick"><span>${escapeHtml(named(pick.input))}</span>${field(pick)}</label>`,
+          (pick) => `<label class="control-pick"><span>${escapeHtml(asked(pick.input))}</span>${field(pick)}</label>`,
         )
         .join('') +
       '</div>'
