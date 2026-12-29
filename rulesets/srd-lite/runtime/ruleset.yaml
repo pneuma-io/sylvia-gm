@@ -21358,7 +21358,7 @@ definitions:
       entries:
         "Lightning Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "line", "feet": 90, "wide": 5}}, "save": {"ability": "dexterity", "dc": 19}, "failure": {"damage": [{"dice": "10d10", "count": 10, "die": "10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 12, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 7, "damage_type": "slashing"}, {"dice": "d10", "count": 1, "die": "10", "modifier": 0, "damage_type": "lightning"}]}}
-        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 19}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 60}}}]}
+        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 19}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 60}}}], "not_built": []}
       not_built: ["Legendary Resistance", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)", "Thunderclap (Legendary Action)"]
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack", "Spellcasting"]
@@ -21465,7 +21465,7 @@ definitions:
       recharges: ["Whirlwind"]
       entries:
         "Thunderous Slam": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 8, "reach": 10}, "hit": {"damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 5, "damage_type": "thunder"}]}}
-        "Whirlwind": {"usable": true, "cost": "action", "recharge": 4, "effects": [{"only": {}, "targets": {"one": true, "area": {"shape": "own_space", "feet": 0}, "max_size_rank": 2}, "save": {"ability": "strength", "dc": 13}, "failure": {"damage": [{"dice": "4d10", "count": 4, "die": "10", "modifier": 2, "damage_type": "thunder"}], "conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 20}}, "half_on_success": true}]}
+        "Whirlwind": {"usable": true, "cost": "action", "recharge": 4, "effects": [{"only": {}, "targets": {"one": true, "area": {"shape": "own_space", "feet": 0}, "max_size_rank": 2}, "save": {"ability": "strength", "dc": 13}, "failure": {"damage": [{"dice": "4d10", "count": 4, "die": "10", "modifier": 2, "damage_type": "thunder"}], "conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 20}}, "half_on_success": true}], "not_built": []}
       not_built: ["Air Form"]
       no_rule_needed: []
       elsewhere: ["Multiattack"]
@@ -21542,7 +21542,7 @@ definitions:
       entries:
         "Lightning Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "line", "feet": 120, "wide": 10}}, "save": {"ability": "dexterity", "dc": 23}, "failure": {"damage": [{"dice": "15d10", "count": 15, "die": "10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 16, "reach": 15}, "hit": {"damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 9, "damage_type": "slashing"}, {"dice": "2d8", "count": 2, "die": "8", "modifier": 0, "damage_type": "lightning"}]}}
-        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 23}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 60}}}]}
+        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 23}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 60}}}], "not_built": []}
       not_built: ["Legendary Resistance", "Guiding Light (Legendary Action)", "Pounce (Legendary Action)", "Thunderclap (Legendary Action)"]
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack", "Spellcasting"]
@@ -22131,7 +22131,7 @@ definitions:
       entries:
         "Lightning Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "line", "feet": 40, "wide": 5}}, "save": {"ability": "dexterity", "dc": 12}, "failure": {"damage": [{"dice": "3d10", "count": 3, "die": "10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d10", "count": 1, "die": "10", "modifier": 3, "damage_type": "slashing"}]}}
-        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 12}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 30}}}]}
+        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 12}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 30}}}], "not_built": []}
       not_built: []
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack"]
@@ -22545,7 +22545,7 @@ definitions:
       entries:
         "Create Whirlwind": {"usable": false, "cost": "action", "not_built": ["The djinni conjures a whirlwind at a point it can see within 120 feet.", "The whirlwind fills a 20-foot-radius, 60-foot-high Cylinder centered on that point.", "The whirlwind lasts until the djinni\u2019s Concentration on it ends.", "The djinni can move the whirlwind up to 20 feet at the start of each of its turns.", "Whenever the whirlwind enters a creature\u2019s space or a creature enters the whirlwind, that creature is subjected to the following effect.", "Strength Saving Throw: DC 17 (a creature makes this save only once per turn, and the djinni is unaffected).", "Failure: While in the whirlwind, the target has the Restrained condition and moves with the whirlwind.", "At the start of each of its turns, the Restrained target takes 21 (6d6) Thunder damage.", "At the end of each of its turns, the target repeats the save, ending the effect on itself on a success."]}
         "Storm Blade": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 5}, "hit": {"damage": [{"dice": "2d6", "count": 2, "die": "6", "modifier": 5, "damage_type": "slashing"}, {"dice": "2d6", "count": 2, "die": "6", "modifier": 0, "damage_type": "lightning"}]}}
-        "Storm Bolt": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 9, "reach": 5, "range": 120, "long_range": 120}, "hit": {"damage": [{"dice": "3d8", "count": 3, "die": "8", "modifier": 0, "damage_type": "thunder"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "prone", "ends": {}}]}}]}
+        "Storm Bolt": {"usable": true, "cost": "action", "attack": {"mode": "ranged", "to_hit": 9, "reach": 5, "range": 120, "long_range": 120}, "hit": {"damage": [{"dice": "3d8", "count": 3, "die": "8", "modifier": 0, "damage_type": "thunder"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "prone", "ends": {}}]}}], "not_built": []}
       not_built: ["Magic Resistance", "Wishes", "Create Whirlwind"]
       no_rule_needed: ["Elemental Restoration"]
       elsewhere: ["Multiattack", "Spellcasting"]
@@ -22961,7 +22961,7 @@ definitions:
       at_death: []
       recharges: ["Boulder Toss"]
       entries:
-        "Boulder Toss": {"usable": true, "cost": "action", "recharge": 6, "effects": [{"only": {}, "targets": {"area": {"shape": "sphere", "feet": 5, "within": 90}}, "save": {"ability": "dexterity", "dc": 17}, "failure": {"damage": [{"dice": "7d6", "count": 7, "die": "6", "modifier": 0, "damage_type": "bludgeoning"}]}, "failure_also": [{"only": {"max_size_rank": 3}, "outcome": {"conditions": [{"condition": "prone", "ends": {}}]}}], "half_on_success": true}]}
+        "Boulder Toss": {"usable": true, "cost": "action", "recharge": 6, "effects": [{"only": {}, "targets": {"area": {"shape": "sphere", "feet": 5, "within": 90}}, "save": {"ability": "dexterity", "dc": 17}, "failure": {"damage": [{"dice": "7d6", "count": 7, "die": "6", "modifier": 0, "damage_type": "bludgeoning"}]}, "failure_also": [{"only": {"max_size_rank": 3}, "outcome": {"conditions": [{"condition": "prone", "ends": {}}]}}], "half_on_success": true}], "not_built": []}
         "Fist": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 9, "reach": 10}, "hit": {"damage": [{"dice": "3d10", "count": 3, "die": "10", "modifier": 6, "damage_type": "bludgeoning"}]}}
       not_built: ["Leap"]
       no_rule_needed: []
@@ -24247,7 +24247,7 @@ definitions:
       at_death: []
       recharges: []
       entries:
-        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5, "advantage_if": "held"}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 3, "damage_type": "piercing"}, {"dice": "d8", "count": 1, "die": "8", "modifier": 0, "damage_type": "acid"}], "held_damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 3, "damage_type": "piercing"}]}}
+        "Bite": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5, "advantage_if": "held"}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 3, "damage_type": "piercing"}, {"dice": "d8", "count": 1, "die": "8", "modifier": 0, "damage_type": "acid"}], "held_damage": [{"dice": "2d8", "count": 2, "die": "8", "modifier": 3, "damage_type": "piercing"}]}, "not_built": []}
         "Pseudopod": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 5, "reach": 5}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 3, "damage_type": "bludgeoning"}, {"dice": "d8", "count": 1, "die": "8", "modifier": 0, "damage_type": "acid"}]}, "effects": [{"only": {"max_size_rank": 3}, "always": {"conditions": [{"condition": "grappled", "ends": {"escape_dc": 13}}]}}], "not_built": ["Ability checks made to escape this grapple have Disadvantage."]}
       not_built: ["Adhesive", "Shape-Shift"]
       no_rule_needed: []
@@ -25434,7 +25434,7 @@ definitions:
       at_death: []
       recharges: []
       entries:
-        "Bites": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 4, "damage_type": "piercing"}, {"dice": "3d6", "count": 3, "die": "6", "modifier": 0, "damage_type": "poison"}], "bloodied_damage": [{"dice": "d4", "count": 1, "die": "4", "modifier": 4, "damage_type": "piercing"}]}}
+        "Bites": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 6, "reach": 5}, "hit": {"damage": [{"dice": "d8", "count": 1, "die": "8", "modifier": 4, "damage_type": "piercing"}, {"dice": "3d6", "count": 3, "die": "6", "modifier": 0, "damage_type": "poison"}], "bloodied_damage": [{"dice": "d4", "count": 1, "die": "4", "modifier": 4, "damage_type": "piercing"}]}, "not_built": []}
       not_built: ["Swarm"]
       no_rule_needed: []
       elsewhere: []
@@ -26046,7 +26046,7 @@ definitions:
       entries:
         "Lightning Breath": {"usable": true, "cost": "action", "recharge": 5, "effects": [{"only": {}, "targets": {"area": {"shape": "line", "feet": 60, "wide": 5}}, "save": {"ability": "dexterity", "dc": 15}, "failure": {"damage": [{"dice": "9d10", "count": 9, "die": "10", "modifier": 0, "damage_type": "lightning"}]}, "half_on_success": true}]}
         "Rend": {"usable": true, "cost": "action", "attack": {"mode": "melee", "to_hit": 8, "reach": 10}, "hit": {"damage": [{"dice": "2d10", "count": 2, "die": "10", "modifier": 5, "damage_type": "slashing"}]}}
-        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 15}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 40}}}]}
+        "Repulsion Breath": {"usable": true, "cost": "action", "effects": [{"only": {}, "targets": {"area": {"shape": "cone", "feet": 30}}, "save": {"ability": "strength", "dc": 15}, "failure": {"conditions": [{"condition": "prone", "ends": {}}], "moves": {"toward": false, "feet": 40}}}], "not_built": []}
       not_built: []
       no_rule_needed: ["Amphibious"]
       elsewhere: ["Multiattack"]
