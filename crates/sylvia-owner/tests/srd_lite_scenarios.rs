@@ -23108,7 +23108,8 @@ fn what_a_queued_step_gives_counts_for_the_steps_behind_it() {
         let dash = on_the_map("dash", json!({"actor": "bram"}));
         fight.queues_and_runs(&[walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 0.0, 50.0)]);
         // The Dash is what opens it, and it opens no more than it gives.
-        let short = Some("The creature does not have enough movement remaining.".to_owned());
+        let short =
+            Some("The creature does not have enough movement remaining. Choose a nearer spot.".to_owned());
         assert_eq!(fight.said(&[walk("bram", 0.0, 25.0), walk("bram", 0.0, 50.0)]), [None, short.clone()]);
         fight.queues_and_runs(&[walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 0.0, 55.0)]);
         let too_far = [walk("bram", 0.0, 25.0), dash.clone(), walk("bram", 40.0, 45.0)];
@@ -23117,7 +23118,10 @@ fn what_a_queued_step_gives_counts_for_the_steps_behind_it() {
         let back = fight.said(&[walk("bram", 0.0, 25.0), walk("bram", 0.0, 0.0)]);
         assert_eq!(
             back[1].as_deref(),
-            Some("The creature does not have enough movement remaining after the steps already queued.")
+            Some(
+                "After the steps already queued: The creature does not have enough movement remaining. \
+                 Choose a nearer spot."
+            )
         );
         let surge = on_the_sheet("action-surge", "bram");
         let dodge = on_the_map("dodge", json!({"actor": "bram"}));
@@ -24541,7 +24545,7 @@ fn the_last_foot_of_a_move_is_not_refused_where_a_foot_costs_two() {
         json!([
             committed(3),
             holds("neri", "movement_remaining", json!(0)),
-            refused(4, "The creature does not have enough movement remaining."),
+            refused(4, "The creature does not have enough movement remaining. Choose a nearer spot."),
             {"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"],
              "equals": [-15.2, 0.0, 0.0]}
         ]),

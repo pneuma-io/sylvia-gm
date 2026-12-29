@@ -396,7 +396,8 @@ async fn an_offer_whose_no_never_ends_leaves_a_record_too() {
     };
     assert_eq!(
         receipt.result["set_aside"]["decline_refused"],
-        "The rules can't find a way there. Choose a nearer spot."
+        "The rules can't find a way there. Choose a nearer spot",
+        "the card ends the sentence"
     );
     let kept = store.narration().mechanics_diagnostics();
     let [record] = &kept[..] else { panic!("one record, not {kept:?}") };
