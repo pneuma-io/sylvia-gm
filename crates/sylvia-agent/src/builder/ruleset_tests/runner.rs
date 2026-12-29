@@ -964,7 +964,7 @@ async fn play_action(
 ) -> Result<(), ScenarioError> {
     played.tool_results = Vec::new();
     let source = Json::Object(owned_payload(required(step, "source")?)?);
-    let expected_revision = snapshots::snapshot(store, CAMPAIGN_ID).await?.state.revision;
+    let expected_revision = snapshots::campaign_head(store, CAMPAIGN_ID).await?.state.revision;
     let selection = match step.get("selection") {
         Some(selection) => Json::Object(owned_payload(selection)?),
         None => Json::Null,
@@ -1121,7 +1121,7 @@ async fn play_sequence(
     played.tool_results = Vec::new();
     let owner = AuthoritySequences::new(store, OWNER_ID);
     let sequence_id = format!("scenario-sequence-{index}");
-    let expected_revision = snapshots::snapshot(store, CAMPAIGN_ID).await?.state.revision;
+    let expected_revision = snapshots::campaign_head(store, CAMPAIGN_ID).await?.state.revision;
     let composed = compose_action_sequence(
         &owner,
         &ComposeRequest {
@@ -1187,7 +1187,7 @@ async fn play_rules_update(
     let text = |key: &str| preview.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
     let (lock, confirmation) = (text("expected_lock_id"), text("confirmation"));
     let activation = format!("scenario-update-{index}");
-    let before = snapshots::snapshot(store, CAMPAIGN_ID).await?.state;
+    let before = snapshots::campaign_head(store, CAMPAIGN_ID).await?.state;
     let adopted = adopt_campaign_rules_update(
         store,
         &RulesUpdateAdoption {
@@ -1213,7 +1213,7 @@ async fn play_rules_update(
     let mut receipt = JsonMap::new();
     receipt.insert("preview".into(), Json::Object(preview));
     receipt.insert("adoption".into(), Json::Object(adoption));
-    let after = snapshots::snapshot(store, CAMPAIGN_ID).await?.state;
+    let after = snapshots::campaign_head(store, CAMPAIGN_ID).await?.state;
     receipt.insert(
         "state_kept".into(),
         (before.state == after.state && before.participants == after.participants).into(),
@@ -1267,7 +1267,7 @@ async fn play_step(
     };
     refused_as_expected(step, outcome, provider)?;
     let boundary = turn_reads::model_decision_boundary(store, CAMPAIGN_ID).await?;
-    let state = snapshots::snapshot(store, CAMPAIGN_ID).await?.state;
+    let state = snapshots::campaign_head(store, CAMPAIGN_ID).await?.state;
     let mut available_tools: Vec<String> =
         content_reads::catalog(store, CAMPAIGN_ID, false).await?.into_iter().map(|tool| tool.name).collect();
     available_tools.sort();

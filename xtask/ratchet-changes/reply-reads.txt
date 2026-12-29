@@ -1,0 +1,4 @@
+# Player actions are read one by one instead of from the whole history, and each is still the record the Game Master was given before: one read returns a list of them, one function builds one.
+json-maps crates/sylvia-app +2
+# A test queues a panel control, and the queue's saved form names the panel a control is on `surface_id`.
+ruleset-names crates/sylvia-owner +1

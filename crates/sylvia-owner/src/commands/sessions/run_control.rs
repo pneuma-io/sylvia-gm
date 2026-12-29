@@ -1,7 +1,7 @@
 //! Running a session: submitting input, starting the DM, steering, stopping and retrying a turn,
 //! and the narration stream commands.
 
-use super::common::{config_json, take_next_reply_leftover, MAX_USER_TEXT_CHARS};
+use super::common::{config_json, session_only, take_next_reply_leftover, MAX_USER_TEXT_CHARS};
 use super::model_settings::{selection_from_reference, switch_session_model};
 use crate::commands::params::{field, params, protocol, store_error, Later, Param};
 use crate::dispatch_types::DispatchContext;
@@ -244,7 +244,12 @@ pub(crate) async fn handle_submit_session_input(
     }
     let session_id: String = field(params, "session_id")?;
     let question_answers = params.get("builder_question_answers").filter(|value| !value.is_null());
-    let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
+    // A reply loads a Game Master's chat once, when it takes the campaign's work.
+    let session = session_only(ctx, &session_id).await?;
+    let mut context = None;
+    if question_answers.is_some() || session.role() == WriterRole::Builder {
+        context = Some(ctx.store.session_context(&session_id).await.map_err(store_error)?);
+    }
     let redirect_given = redirect_requested(params.get("redirect_interruption_id"));
     if let Some(answers) = question_answers {
         if builder_start
@@ -255,9 +260,11 @@ pub(crate) async fn handle_submit_session_input(
         {
             return Err(protocol("Question answers cannot be combined with other input").into());
         }
-        sylvia_agent::builder::question_answers::builder_question_answer_content(
-            &context, answers, &user_text,
-        )?;
+        if let Some(context) = &context {
+            sylvia_agent::builder::question_answers::builder_question_answer_content(
+                context, answers, &user_text,
+            )?;
+        }
     }
     let model_command = if ooc_text.is_none() {
         crate::commands::sessions::model_settings::model_slash_command(&user_text)?
@@ -285,7 +292,7 @@ pub(crate) async fn handle_submit_session_input(
         )
         .await?);
     }
-    let role = context.session.role();
+    let role = session.role();
     if ending.is_some()
         && (role != WriterRole::Dm
             || builder_start
@@ -302,7 +309,7 @@ pub(crate) async fn handle_submit_session_input(
     if role == WriterRole::Builder && ooc_text.is_some() {
         return Err(protocol("ooc_text is available only to DM sessions").into());
     }
-    let turn_id = match context.session.campaign_id() {
+    let turn_id = match session.campaign_id() {
         Some(_) => field(params, "turn_id")?,
         None => field::<Option<String>>(params, "turn_id")?
             .unwrap_or_else(|| format!("builder-chat-{session_id}")),
@@ -323,7 +330,7 @@ pub(crate) async fn handle_submit_session_input(
     }
     let path = crate::commands::provider_config::config_path(ctx);
     let session_key = Data::Str(session_id.clone());
-    let next_reply = take_next_reply_leftover(ctx, context.session.fields(), true).await?;
+    let next_reply = take_next_reply_leftover(ctx, session.fields(), true).await?;
     let effective_fields = next_reply.fields;
     let effective_session = sylvia_domain::session::SessionRecord::new(effective_fields.clone())
         .map_err(|error| sylvia_app::authority::actions::ActionError::Domain(error).into_coded())?;
@@ -362,7 +369,7 @@ pub(crate) async fn handle_submit_session_input(
         Arc::new(sylvia_provider::context_fit::context_fitted_provider(Arc::new(bound)));
     if sylvia_base::text::strip(&user_text) == "/compact" && ooc_text.is_none() {
         if role == WriterRole::Builder {
-            if let Some(campaign_id) = context.session.campaign_id() {
+            if let Some(campaign_id) = session.campaign_id() {
                 let basis =
                     sylvia_app::authority::guided::campaign_construction_basis(&ctx.store, campaign_id)
                         .await
@@ -405,6 +412,10 @@ pub(crate) async fn handle_submit_session_input(
     }
     if role == WriterRole::Builder {
         // The rest of the Builder branch.
+        let context = match context {
+            Some(context) => context,
+            None => ctx.store.session_context(&session_id).await.map_err(store_error)?,
+        };
         let owner: Arc<dyn sylvia_agent::builder::turn::BuilderOwner> =
             Arc::new(crate::builder_owner::DispatchBuilderOwner::new(ctx));
         let answers = question_answers.map(|answers| {
@@ -446,7 +457,7 @@ pub(crate) async fn handle_submit_session_input(
     if field::<bool>(params, "allow_public_web")? {
         return Err(protocol("allow_public_web is available only to Builder sessions").into());
     }
-    let Some(campaign_id) = context.session.campaign_id() else {
+    let Some(campaign_id) = session.campaign_id() else {
         return Err(protocol("DM sessions require campaign authority").into());
     };
     let (plan_text, plan) = admitted_dm_campaign_plan(ctx, campaign_id, &session_id).await?;
@@ -489,9 +500,9 @@ pub(crate) async fn handle_submit_session_input(
     request.automatic_response = automatic_response;
     request.redirect_interruption_id = field(params, "redirect_interruption_id")?;
     request.discard_interruption = field(params, "discard_interruption")?;
-    let result = ctx.campaign_loop.run(request, adapter.for_turn(&turn_id)).await;
-    if result.is_ok() {
-        compact_between_turns(ctx, &session_id, turn_provider);
+    let mut result = ctx.campaign_loop.run(request, adapter.for_turn(&turn_id)).await;
+    if let Ok(reply) = &mut result {
+        compact_between_turns(ctx, &session_id, turn_provider, reply.chat.take());
     }
     session_run_reply(result)
 }
@@ -529,6 +540,7 @@ fn compact_between_turns(
     ctx: &DispatchContext,
     session_id: &str,
     provider: Arc<dyn sylvia_provider::provider::Provider>,
+    chat: Option<Arc<sylvia_domain::session::SessionContext>>,
 ) {
     let messages = dm_compact_messages(ctx, &provider);
     let compact = sylvia_agent::working_context::compact_ahead_provider(provider, messages);
@@ -537,7 +549,7 @@ fn compact_between_turns(
     let session_id = session_id.to_owned();
     let attempt_id = format!("compact-ahead-{}", sylvia_agent::working_context::uuid4_hex());
     tokio::spawn(async move {
-        if let Err(failure) = campaign_loop.run_maintenance(&session_id, &attempt_id, compact).await {
+        if let Err(failure) = campaign_loop.run_maintenance(&session_id, &attempt_id, compact, chat).await {
             let reason = match failure {
                 sylvia_agent::session_loop::SessionFailure::Turn(
                     sylvia_agent::provider_turn::TurnFailure::Provider(error),
@@ -749,10 +761,10 @@ params! {
 pub(crate) async fn handle_stop_agent_session(ctx: &DispatchContext, p: SessionId) -> CodedResult<Json> {
     use sylvia_domain::authority::WriterRole;
     let session_id = p.session_id;
-    let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
+    let session = session_only(ctx, &session_id).await?;
     let stopped = ctx.campaign_loop.stop_agent_session(&session_id).await?;
-    if context.session.role() == WriterRole::Dm {
-        let Some(campaign_id) = context.session.campaign_id() else {
+    if session.role() == WriterRole::Dm {
+        let Some(campaign_id) = session.campaign_id() else {
             return Err(protocol("DM sessions require campaign authority"));
         };
         let open_turn = sylvia_app::authority::turns::current_open_turn(&ctx.store, campaign_id)

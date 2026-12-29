@@ -11,12 +11,13 @@
 //! it depends only on the session loop's failure type.
 
 use crate::session_loop::SessionFailure;
+use std::collections::HashMap;
 use std::sync::Arc;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
     ActionReceipt, CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignHead, CampaignSnapshot,
-    CanonicalEvent, CanonicalReplay, ManualRetryResult, ModelDecisionBoundary, ModelToolBehavior,
-    NarrationInterruption, PendingMechanicsAction, ProseChannel,
+    CanonicalEvent, CanonicalEventType, CanonicalReplay, ManualRetryResult, ModelDecisionBoundary,
+    ModelToolBehavior, NarrationInterruption, PendingMechanicsAction, ProseChannel,
 };
 use sylvia_domain::error::{DomainError, MechanicsDetails};
 use sylvia_domain::package_library::PackageLockRecord;
@@ -24,9 +25,28 @@ use sylvia_domain::provider_records::ProviderPrivateRecord;
 use sylvia_domain::session::{SessionContext, SessionMessage, SessionMessageKind, SessionRecord};
 use sylvia_provider::BoxFuture;
 
+/// The private continuations a request's earlier exchanges refer to, by response, or why one can't be
+/// read. A response without one is left out.
+pub type SavedReplies = HashMap<String, CodedResult<Arc<Json>>>;
+
 /// The reads the request assembly makes.
 pub trait OpeningReads: Send + Sync {
     fn session_context<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionContext>>;
+
+    /// The session without its messages. By default [`Self::session_context`]'s; an owner with a
+    /// read of just the session overrides it, as a long campaign's chat is slow to load.
+    fn session_record<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionRecord>> {
+        Box::pin(async move { Ok(self.session_context(session_id).await?.session) })
+    }
+
+    /// [`Self::session_context`] now, given the same chat read `earlier`. By default it is read
+    /// again; an owner that can read just the messages saved since overrides it.
+    fn session_context_since<'a>(
+        &'a self,
+        earlier: SessionContext,
+    ) -> BoxFuture<'a, CodedResult<SessionContext>> {
+        Box::pin(async move { self.session_context(&earlier.session.fields().session_id).await })
+    }
 
     /// The session's evidence messages whose content `kind` is one of `content_kinds`, in order.
     /// By default those of [`Self::session_context`]'s messages; an owner with a read of just
@@ -127,6 +147,76 @@ pub trait OpeningReads: Send + Sync {
         })
     }
 
+    /// Every TALK event in sequence order: the words the player was shown. By default those of
+    /// [`Self::canonical_replay`]. An owner overrides this and each read below of one part of the
+    /// history: a long campaign's whole history must not be loaded for each step of a reply.
+    fn campaign_talk<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Vec<CanonicalEvent>>> {
+        Box::pin(async move {
+            let mut events = self.canonical_replay(campaign_id, 0).await?.canonical;
+            events.retain(|event| event.event_type == CanonicalEventType::Talk);
+            Ok(events)
+        })
+    }
+
+    /// The campaign head and every TALK event, read together.
+    fn campaign_head_and_talk<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<(CampaignHead, Vec<CanonicalEvent>)>> {
+        Box::pin(async move {
+            let snapshot = self.snapshot(campaign_id).await?;
+            let talk = |event: &&CanonicalEvent| event.event_type == CanonicalEventType::Talk;
+            let talk = snapshot.events.iter().filter(talk).cloned().collect();
+            Ok((CampaignHead::from(snapshot), talk))
+        })
+    }
+
+    /// The canonical events of these actions, in sequence order.
+    fn events_of_actions<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        action_ids: &'a [&'a str],
+    ) -> BoxFuture<'a, CodedResult<Vec<CanonicalEvent>>> {
+        Box::pin(async move {
+            let mut events = self.snapshot(campaign_id).await?.events;
+            events.retain(|event| event.action_id.as_deref().is_some_and(|id| action_ids.contains(&id)));
+            Ok(events)
+        })
+    }
+
+    /// The tool results, in sequence order, of the actions committed after `sequence`.
+    fn results_committed_after<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        sequence: i64,
+    ) -> BoxFuture<'a, CodedResult<Vec<CanonicalEvent>>> {
+        Box::pin(async move {
+            let mut events = self.snapshot(campaign_id).await?.events;
+            let committed: Vec<Option<String>> = events
+                .iter()
+                .filter(|event| event.event_type == CanonicalEventType::ActionCommitted)
+                .filter(|event| event.sequence > sequence)
+                .map(|event| event.action_id.clone())
+                .collect();
+            events.retain(|event| {
+                event.event_type == CanonicalEventType::ToolResult && committed.contains(&event.action_id)
+            });
+            Ok(events)
+        })
+    }
+
+    /// The id of every committed action, in the order they were committed.
+    fn committed_action_ids<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Vec<String>>> {
+        Box::pin(async move {
+            let events = self.snapshot(campaign_id).await?.events;
+            Ok(events
+                .into_iter()
+                .filter(|event| event.event_type == CanonicalEventType::ActionCommitted)
+                .filter_map(|event| event.action_id)
+                .collect())
+        })
+    }
+
     fn campaign_construction_basis<'a>(
         &'a self,
         campaign_id: &'a str,
@@ -197,6 +287,18 @@ pub trait TurnOwner: OpeningReads {
         provider_id: &'a str,
         model_id: &'a str,
     ) -> BoxFuture<'a, CodedResult<Option<Json>>>;
+
+    /// The private continuations of the given responses, as [`Self::provider_continuation`] reads
+    /// each, in one read. By default `None`: they are read one at a time.
+    fn provider_continuations<'a>(
+        &'a self,
+        _session_id: &'a str,
+        _response_ids: &'a [String],
+        _provider_id: &'a str,
+        _model_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<SavedReplies>>> {
+        Box::pin(async { Ok(None) })
+    }
 
     fn package_record<'a>(
         &'a self,
@@ -386,6 +488,16 @@ pub trait TurnOwner: OpeningReads {
         &'a self,
         session_id: &'a str,
     ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>>;
+
+    /// [`Self::agent_session_work`], given the chat read `earlier`. By default it is read again; an
+    /// owner that can read just the messages saved since overrides it.
+    fn agent_session_work_since<'a>(
+        &'a self,
+        session_id: &'a str,
+        _earlier: Option<SessionContext>,
+    ) -> BoxFuture<'a, Result<HeldWork, AuthorityFailure>> {
+        self.agent_session_work(session_id)
+    }
 
     /// A Builder session's context under its held work.
     fn builder_session_work<'a>(

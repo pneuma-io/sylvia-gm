@@ -76,6 +76,29 @@ impl StoreHandle {
     pub async fn session_context(&self, session_id: &str) -> StoreResult<SessionContext> {
         let _operation = self.operation()?;
         let context = self.raw_context(session_id).await?;
+        self.with_interview(context).await
+    }
+
+    /// [`StoreHandle::session_context`] now, given the same chat read earlier: only the messages
+    /// saved since are read.
+    pub async fn session_context_since(&self, earlier: SessionContext) -> StoreResult<SessionContext> {
+        let _operation = self.operation()?;
+        let context = self.context_since(earlier).await?;
+        self.with_interview(context).await
+    }
+
+    async fn context_since(&self, earlier: SessionContext) -> StoreResult<SessionContext> {
+        let SessionContext { session, mut messages } = earlier;
+        let session_id = session.fields().session_id.clone();
+        let read_to = messages.last().map_or(-1, SessionMessage::sequence);
+        let (session, added) =
+            self.call(move |store| store.session_messages_after(&session_id, read_to)).await?;
+        messages.extend(added);
+        Ok(SessionContext { session, messages })
+    }
+
+    /// The context with its latest Creation Subflow link enriched.
+    async fn with_interview(&self, context: SessionContext) -> StoreResult<SessionContext> {
         if context.session.campaign_id().is_none() {
             return Ok(context);
         }
@@ -197,6 +220,13 @@ pub struct HeldSession {
     _operation: crate::owner_lifecycle::OperationGuard,
 }
 
+impl HeldSession {
+    /// The context by itself, and what keeps the work held until it drops.
+    pub fn split(self) -> (SessionContext, impl Send) {
+        (self.context, (self._work, self._operation))
+    }
+}
+
 impl StoreHandle {
     /// The campaign's work, refused as campaign work admission refuses it.
     async fn campaign_work(&self, campaign_id: &str) -> StoreResult<CampaignWorkGuard> {
@@ -213,13 +243,26 @@ impl StoreHandle {
     /// A DM session's operation under its campaign's work, while the session is active and still
     /// its campaign's writer.
     pub async fn agent_session_work(&self, session_id: &str) -> StoreResult<HeldSession> {
+        self.agent_session_work_since(session_id, None).await
+    }
+
+    /// [`StoreHandle::agent_session_work`], given the session's chat read `earlier`: only the
+    /// messages saved since are read.
+    pub async fn agent_session_work_since(
+        &self,
+        session_id: &str,
+        earlier: Option<SessionContext>,
+    ) -> StoreResult<HeldSession> {
         let operation = self.operation()?;
         let initial = self.session_record(session_id).await?;
         let Some(campaign_id) = initial.campaign_id().map(str::to_owned) else {
             return Err(command_rejected("DM sessions require campaign authority"));
         };
         let work = self.campaign_work(&campaign_id).await?;
-        let context = self.raw_context(session_id).await?;
+        let context = match earlier.filter(|earlier| earlier.session.fields().session_id == session_id) {
+            Some(earlier) => self.context_since(earlier).await?,
+            None => self.raw_context(session_id).await?,
+        };
         if context.session.campaign_id() != Some(campaign_id.as_str()) {
             return Err(command_rejected("Agent session campaign identity changed"));
         }

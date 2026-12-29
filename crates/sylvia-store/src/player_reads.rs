@@ -13,7 +13,7 @@ use sylvia_base::{Json, JsonMap};
 use sylvia_domain::session::{SessionContext, RECORDS_SAVED_ID, RECORDS_UNSAVED_ID};
 
 /// A list of strings as JSON text in the default form (`", "` separators, ASCII escapes).
-fn json_list(values: &[&str]) -> String {
+pub(crate) fn json_list(values: &[&str]) -> String {
     json::dumps(&Json::Array(values.iter().map(|value| Json::from(*value)).collect()), Dump::DEFAULT)
 }
 

@@ -46,9 +46,7 @@ use crate::session_loop::{ProviderEvent, SessionProviderInput};
 use serde_json::json;
 use std::collections::BTreeSet;
 use sylvia_base::Json;
-use sylvia_domain::authority::{
-    response_blocks_text, CampaignSnapshot, CampaignState, CanonicalEvent, CanonicalEventType,
-};
+use sylvia_domain::authority::{response_blocks_text, CampaignState, CanonicalEvent};
 use sylvia_domain::session::{
     ContentKind, SessionMessage, SessionMessageKind, RECORDS_SAVED_ID, RECORDS_UNSAVED_ID,
 };
@@ -96,8 +94,12 @@ pub async fn begin(
         return Ok(());
     }
     let campaign_id = state.locals.campaign_id.clone();
-    let snapshot = adapter.turn_owner()?.snapshot(&campaign_id).await?;
-    let unsettled = unsettled_beats(messages, &interrupted, &snapshot);
+    let owner = adapter.turn_owner()?;
+    let (head, talk) = match interrupted.is_empty() {
+        true => (owner.campaign_head(&campaign_id).await?, Vec::new()),
+        false => owner.campaign_head_and_talk(&campaign_id).await?,
+    };
+    let unsettled = unsettled_beats(messages, &interrupted, &talk);
     if !unsettled.is_empty() {
         let content = format!("{}{}", gm_text("unsettled_beats_control"), unsettled.join("\n\n"));
         state
@@ -111,8 +113,7 @@ pub async fn begin(
     // The owner starts holding the response back here: its first presentation shows nothing new.
     events.emit(ProviderEvent::Present).await?;
     // A fight already under way has been shown, so the activity line can name its actor.
-    state.locals.presented =
-        Some(point_of(&snapshot.state, snapshot.events.last().map_or(0, |event| event.sequence)));
+    state.locals.presented = Some(point_of(&head.state, head.last_event_sequence));
     Ok(())
 }
 
@@ -179,28 +180,19 @@ fn disposed_attempts(messages: &[SessionMessage]) -> BTreeSet<&str> {
 /// last words of a response whose disposition succeeded (section 7 of the design): each such
 /// attempt's TALK, oldest first. A disposition records the lasting truth of everything shown
 /// before its close; a response without one (a Retry that only narrates) records nothing.
+/// `talk` is the campaign's every TALK event.
 fn unsettled_beats(
     messages: &[SessionMessage],
     interrupted: &BTreeSet<&str>,
-    snapshot: &CampaignSnapshot,
+    talk: &[CanonicalEvent],
 ) -> Vec<String> {
     let disposed = disposed_attempts(messages);
-    let talk = |event: &&CanonicalEvent| event.event_type == CanonicalEventType::Talk;
     let of = |event: &CanonicalEvent, attempts: &BTreeSet<&str>| {
         event.attempt_id.as_deref().is_some_and(|attempt| attempts.contains(attempt))
     };
-    let settled = snapshot
-        .events
-        .iter()
-        .filter(talk)
-        .filter(|event| of(event, &disposed))
-        .map(|event| event.sequence)
-        .max()
-        .unwrap_or(0);
-    snapshot
-        .events
-        .iter()
-        .filter(talk)
+    let settled =
+        talk.iter().filter(|event| of(event, &disposed)).map(|event| event.sequence).max().unwrap_or(0);
+    talk.iter()
         .filter(|event| event.sequence > settled && of(event, interrupted))
         .filter_map(|event| event.safe_payload.get("text").and_then(Json::as_str))
         .filter(|text| !text.trim().is_empty())

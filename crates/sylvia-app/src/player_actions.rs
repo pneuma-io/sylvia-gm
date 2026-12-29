@@ -482,34 +482,25 @@ pub fn player_action_origins(
     origins
 }
 
-/// Every action with a saved origin, in snapshot order, as its saved outcome (its result without
-/// `spatial_evidence`).
-pub fn player_action_records(snapshot: &sylvia_domain::authority::CampaignSnapshot) -> Vec<JsonMap> {
-    let origins = player_action_origins(snapshot);
-    snapshot
-        .actions
+/// A player's action as its saved outcome: its origin, and its result without `spatial_evidence`.
+pub fn player_action_record(action: &sylvia_domain::authority::ActionRecord, origin: &JsonMap) -> JsonMap {
+    let mut record = JsonMap::new();
+    record.insert("action_id".into(), action.action_id.as_str().into());
+    record.insert("turn_id".into(), action.turn_id.as_str().into());
+    record.insert("revision".into(), action.resulting_revision.into());
+    record.insert("status".into(), action.status.as_str().into());
+    record.insert("origin".into(), Json::Object(origin.clone()));
+    record.insert("package_id".into(), action.package_id.as_str().into());
+    record.insert("tool_name".into(), action.tool_name.as_str().into());
+    record.insert("parameters".into(), Json::Object(action.parameters.clone()));
+    let result: JsonMap = action
+        .result
         .iter()
-        .filter_map(|action| {
-            let (_, origin) = origins.iter().find(|(action_id, _)| *action_id == action.action_id)?;
-            let mut record = JsonMap::new();
-            record.insert("action_id".into(), action.action_id.as_str().into());
-            record.insert("turn_id".into(), action.turn_id.as_str().into());
-            record.insert("revision".into(), action.resulting_revision.into());
-            record.insert("status".into(), action.status.as_str().into());
-            record.insert("origin".into(), Json::Object(origin.clone()));
-            record.insert("package_id".into(), action.package_id.as_str().into());
-            record.insert("tool_name".into(), action.tool_name.as_str().into());
-            record.insert("parameters".into(), Json::Object(action.parameters.clone()));
-            let result: JsonMap = action
-                .result
-                .iter()
-                .filter(|(key, _)| *key != "spatial_evidence")
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect();
-            record.insert("result".into(), Json::Object(result));
-            Some(record)
-        })
-        .collect()
+        .filter(|(key, _)| *key != "spatial_evidence")
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
+    record.insert("result".into(), Json::Object(result));
+    record
 }
 
 /// Every requested item equals the stored origin's, compared by value (`1 == 1.0 == true`); a

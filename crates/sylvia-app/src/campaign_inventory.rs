@@ -7,7 +7,7 @@
 use crate::common::rejected;
 use std::collections::BTreeSet;
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::authority::{owned_payload, CampaignContinuityView, CampaignSnapshot, CampaignState};
+use sylvia_domain::authority::{owned_payload, CampaignContinuityView, CampaignHead, CampaignState};
 use sylvia_domain::inventory::{transfer_holding, validate_holdings, HoldingTransfer};
 use sylvia_domain::inventory::{INVENTORY_ENTITY_KIND, INVENTORY_RECORD_ID};
 use sylvia_domain::json_read::python_text;
@@ -187,7 +187,7 @@ fn key_error(key: &str) -> DomainError {
 /// pending_entities=...)`: the original prepared result again on a replay, or a new
 /// revision-fenced holding update validated against the ledger, with the revision it names.
 pub fn prepare_inventory_payload(
-    snapshot: &CampaignSnapshot,
+    snapshot: &CampaignHead,
     updates: &[&JsonMap],
     operation_id: &str,
     request_hash: &str,
@@ -258,7 +258,7 @@ pub fn prepare_inventory_payload(
 /// the current ledger.
 fn prepare(
     update: &JsonMap,
-    snapshot: &CampaignSnapshot,
+    snapshot: &CampaignHead,
     entity_ids: &BTreeSet<String>,
 ) -> DomainResult<Vec<JsonMap>> {
     // `{str(item["holding_id"]): item ...}`: insertion order, a later holding replacing in place.

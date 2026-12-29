@@ -106,23 +106,32 @@ pub(crate) async fn start_attempt(
     ] {
         validate_authority_identity(value, label, false)?;
     }
-    let snapshot = {
-        let campaign_id = start.campaign_id.clone();
-        store.call(move |store| store.snapshot(&campaign_id)).await?
+    let (known_turn, existing) = {
+        let (campaign_id, turn_id, attempt_id) =
+            (start.campaign_id.clone(), start.turn_id.clone(), start.attempt_id.clone());
+        store
+            .call(move |store| {
+                Ok((
+                    store.has_turn(&campaign_id, &turn_id)?,
+                    store.attempt_events(&campaign_id, &attempt_id)?,
+                ))
+            })
+            .await?
     };
-    if !snapshot.turns.iter().any(|(turn_id, _)| *turn_id == start.turn_id) {
+    if !known_turn {
         return Err(rejected("TURN is unavailable"));
     }
     if let Some(last_action_id) = &start.last_action_id {
-        let receipt = {
+        let action = {
             let (campaign_id, action_id) = (start.campaign_id.clone(), last_action_id.clone());
-            store.call(move |store| store.action_receipt(&campaign_id, &action_id)).await?
-        };
-        let action = snapshot
-            .actions
-            .iter()
-            .find(|item| item.action_id == receipt.action_id)
-            .ok_or_else(|| ActionError::Store(sylvia_store::StoreError::Other("StopIteration".into())))?;
+            store
+                .call(move |store| {
+                    let receipt = store.action_receipt(&campaign_id, &action_id)?;
+                    store.campaign_action(&campaign_id, &receipt.action_id)
+                })
+                .await?
+        }
+        .ok_or_else(|| ActionError::Store(sylvia_store::StoreError::Other("StopIteration".into())))?;
         if action.turn_id != start.turn_id {
             return Err(rejected("Stored action result belongs to another TURN"));
         }
@@ -139,13 +148,7 @@ pub(crate) async fn start_attempt(
         if inner.attempts.iter().any(|(_, item)| item.campaign_id == start.campaign_id && !item.terminal) {
             return Err(rejected("Campaign already has live narration"));
         }
-        let existing: Vec<Option<i64>> = snapshot
-            .events
-            .iter()
-            .filter(|event| event.attempt_id.as_deref() == Some(start.attempt_id.as_str()))
-            .map(|event| event.attempt_ordinal)
-            .collect();
-        if existing.iter().enumerate().any(|(index, ordinal)| *ordinal != Some(index as i64)) {
+        if existing.iter().enumerate().any(|(index, event)| event.attempt_ordinal != Some(index as i64)) {
             return Err(rejected("Stored narration attempt chronology is invalid"));
         }
         if start.interruption_id.is_none() && !existing.is_empty() {
@@ -499,16 +502,7 @@ async fn complete_attempt(
     // The attempt becomes terminal, then its campaign work finishes as its guard drops.
     drop(attempt(narration, &key, NarrationAttempt::end)?);
     let (campaign, attempt_id) = (campaign_id.to_owned(), attempt_id.to_owned());
-    Ok(store
-        .call(move |store| {
-            Ok(store
-                .snapshot(&campaign)?
-                .events
-                .into_iter()
-                .filter(|event| event.attempt_id.as_deref() == Some(attempt_id.as_str()))
-                .collect())
-        })
-        .await?)
+    Ok(store.call(move |store| store.attempt_events(&campaign, &attempt_id)).await?)
 }
 
 /// The event that ends an unfinished turn for the attempt `retry` that carried it on, when the
@@ -522,22 +516,19 @@ fn last_saved_of(
     retry: &str,
     last_action_id: Option<String>,
 ) -> StoreResult<i64> {
-    let events = store.snapshot(campaign_id)?.events;
     let rejected = |message: &str| StoreError::from(DomainError::command_rejected(message));
     let by_action = match &last_action_id {
         None => None,
         Some(action) => Some(
-            events
-                .iter()
-                .rev()
-                .find(|event| event.action_id.as_deref() == Some(action.as_str()))
+            store
+                .events_of_actions(campaign_id, &[action])?
+                .pop()
                 .ok_or_else(|| rejected("Retry action result is unavailable"))?,
         ),
     };
-    let words = events
-        .iter()
-        .rev()
-        .find(|event| event.attempt_id.as_deref() == Some(retry))
+    let words = store
+        .attempt_events(campaign_id, retry)?
+        .pop()
         .filter(|event| event.event_type == CanonicalEventType::Talk);
     let stopped_after = store.interruption(campaign_id, interruption_id)?.last_action_id;
     let last =
@@ -930,7 +921,7 @@ where
         store.call(move |store| store.reserve_retry(&campaign, &interruption, &retry)).await?
     };
     let campaign = campaign_id.clone();
-    let snapshot = store.call(move |store| store.snapshot(&campaign)).await?;
+    let now = store.call(move |store| store.campaign_now(&campaign)).await?;
     let action_receipt = match &reserved.last_action_id {
         None => None,
         Some(action_id) => {
@@ -943,16 +934,12 @@ where
         interruption_id: interruption_id.clone(),
         retry_id: retry_id.clone(),
         failed_attempt_id: reserved.failed_attempt_id.clone(),
-        canonical_high_water: snapshot.events.last().map_or(0, |event| event.sequence),
+        canonical_high_water: now.last_event_sequence,
         turn_id: reserved.turn_id.clone(),
         action_receipt,
     };
     if !reserved.retryable {
-        let canonical = snapshot
-            .events
-            .into_iter()
-            .filter(|event| event.attempt_id.as_deref() == Some(retry_id.as_str()))
-            .collect();
+        let canonical = store.call(move |store| store.attempt_events(&campaign_id, &retry_id)).await?;
         return Ok(ManualRetryResult { input, canonical, replayed: true });
     }
     let failure_interruption_id = (reserved.failed_attempt_id == retry_id).then(|| interruption_id.clone());

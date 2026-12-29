@@ -115,6 +115,7 @@ impl AuthorityStore {
 
     /// A read-write operation connection with the store's connection settings, whose committed
     /// changes tell the player's page whether to read again (`crate::display_changes`).
+    #[cfg_attr(feature = "read-meter", track_caller)]
     pub fn connect(&self) -> StoreResult<crate::display_changes::WatchedConnection> {
         if self.closed {
             return Err(StoreError::Other("SQLite authority store is closed".into()));
@@ -128,10 +129,17 @@ impl AuthorityStore {
         connection.busy_timeout(BUSY_TIMEOUT)?;
         connection.execute_batch("PRAGMA foreign_keys = ON")?;
         connection.execute_batch("PRAGMA synchronous = FULL")?;
+        #[cfg(feature = "read-meter")]
+        let connection = {
+            let mut connection = connection;
+            crate::read_meter::watch(&mut connection, std::panic::Location::caller())?;
+            connection
+        };
         Ok(crate::display_changes::watch(connection)?)
     }
 
     /// Existing bytes, no persistent settings or side effects.
+    #[cfg_attr(feature = "read-meter", track_caller)]
     pub fn connect_read_only(&self) -> StoreResult<Connection> {
         if self.closed {
             return Err(StoreError::Other("SQLite authority store is closed".into()));
@@ -143,6 +151,12 @@ impl AuthorityStore {
         connection.busy_timeout(BUSY_TIMEOUT)?;
         connection.execute_batch("PRAGMA foreign_keys = ON")?;
         connection.execute_batch("PRAGMA query_only = ON")?;
+        #[cfg(feature = "read-meter")]
+        let connection = {
+            let mut connection = connection;
+            crate::read_meter::watch(&mut connection, std::panic::Location::caller())?;
+            connection
+        };
         Ok(connection)
     }
 

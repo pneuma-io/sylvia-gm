@@ -23,23 +23,56 @@ use std::collections::BTreeSet;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{
-    owned_payload, validate_authority_identity, ActionCommand, ActionReceipt, CampaignSnapshot,
-    CampaignState, WriterRole,
+    owned_payload, validate_authority_identity, ActionCommand, ActionReceipt, CampaignContinuityView,
+    CampaignSnapshot, CampaignState, WriterRole,
 };
 use sylvia_domain::json_read::same_value;
 use sylvia_domain::package_library::canonical_json_bytes;
 use sylvia_domain::package_library::Renderer;
-use sylvia_domain::player_actions::{control_kind, ControlKind};
+use sylvia_domain::player_actions::{control_kind, ControlKind, PLAYER_ACTION_ORIGIN};
 use sylvia_domain::DomainError;
 use sylvia_engine::exec::spending::{Cost, TurnCount};
 use sylvia_engine::ruleset::character_building::ACTION_PARAMETERS;
 use sylvia_engine::spatial::player_known;
 use sylvia_store::mechanics_choices::awaiting_receipt;
-use sylvia_store::{AuthorityStore, StoreError, StoreHandle};
+use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 /// A player action's arguments and answer, and a resolved control, are shared with
 /// `action_sequences`, whose owner calls use them too.
 pub use crate::action_sequences::{PlayerActionAnswer, PlayerActionRequest, ResolvedControl};
+
+/// What the control resolvers read of a campaign: its state and, for a saved result card's button,
+/// the action whose card it is. The rest of the history is left empty.
+pub(super) fn control_snapshot(
+    store: &AuthorityStore,
+    state: CampaignState,
+    source: &Json,
+) -> StoreResult<CampaignSnapshot> {
+    let card = match control_kind(source) {
+        Some(ControlKind::Panel | ControlKind::LevelUp) => None,
+        _ => source.get("action_id").and_then(Json::as_str),
+    };
+    let card = card.map(|action_id| store.campaign_action(&state.campaign_id, action_id)).transpose()?;
+    Ok(CampaignSnapshot {
+        state,
+        actions: card.flatten().into_iter().collect(),
+        events: Vec::new(),
+        mutations: Vec::new(),
+        consequences: Vec::new(),
+        turns: Vec::new(),
+        continuity: CampaignContinuityView::default(),
+    })
+}
+
+/// The origin a player action was saved with.
+pub(super) fn saved_origin(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    action_id: &str,
+) -> StoreResult<Option<JsonMap>> {
+    let markers = store.player_action_markers(campaign_id, &[action_id], PLAYER_ACTION_ORIGIN)?;
+    Ok(markers.first().and_then(|marker| marker.get("origin")).and_then(Json::as_object).cloned())
+}
 
 /// The direct-action work, then the action.
 pub async fn player_action(
@@ -160,20 +193,19 @@ fn prepare(
     origin: &JsonMap,
 ) -> Result<Prepared, Failure> {
     let campaign_id = request.campaign_id.as_str();
-    let snapshot = store.snapshot(campaign_id)?;
-    if snapshot.state.writer != WriterRole::Dm {
+    let state = store.campaign_now(campaign_id)?.state;
+    if state.writer != WriterRole::Dm {
         return Err(rejected("Player actions require GM campaign authority"));
     }
     if let Some(session_id) = &request.session_id {
-        let context = super::content_reads::active_dm_context(store, session_id)?;
-        if context.session.campaign_id() != Some(campaign_id) {
+        let session = super::content_reads::active_dm_session(store, session_id)?;
+        if session.campaign_id() != Some(campaign_id) {
             return Err(rejected("Player action belongs to another campaign"));
         }
     }
     if let Some(existing) = store.action_hit(campaign_id, &request.operation_id)? {
-        let origins = crate::player_actions::player_action_origins(&snapshot);
-        let stored = origins.iter().find(|(id, _)| *id == request.operation_id).map(|(_, origin)| origin);
-        if !crate::player_actions::player_action_request_matches(stored, origin) {
+        let stored = saved_origin(store, campaign_id, &request.operation_id)?;
+        if !crate::player_actions::player_action_request_matches(stored.as_ref(), origin) {
             return Err(DomainError::authority(
                 "IdempotencyConflict",
                 "Player action identity payload does not match",
@@ -202,7 +234,7 @@ fn prepare(
         }
         return Ok(Prepared::Answer(PlayerActionAnswer::AwaitingChoice(awaiting_receipt(pending))));
     }
-    if snapshot.state.revision != request.expected_revision {
+    if state.revision != request.expected_revision {
         return Err(DomainError::authority(
             "StaleRevision",
             "Panel action expected an obsolete campaign revision",
@@ -212,6 +244,7 @@ fn prepare(
     if pending.is_some() {
         return Err(rejected("Resolve the pending mechanics choice first"));
     }
+    let snapshot = control_snapshot(store, state, &request.source)?;
     let kind = control_kind(&request.source);
     let panel = kind == Some(ControlKind::Panel);
     let level_up = kind == Some(ControlKind::LevelUp);
@@ -1007,19 +1040,7 @@ pub(super) async fn append_references(
         (session_id.to_owned(), receipt.campaign_id.clone(), receipt.action_id.clone());
     store
         .call(move |store| {
-            let snapshot = store.snapshot(&campaign_id)?;
-            let events: Vec<_> = snapshot
-                .events
-                .into_iter()
-                .filter(|event| {
-                    event.action_id.as_deref() == Some(action_id.as_str())
-                        && matches!(
-                            event.event_type,
-                            sylvia_domain::authority::CanonicalEventType::ToolCall
-                                | sylvia_domain::authority::CanonicalEventType::ToolResult
-                        )
-                })
-                .collect();
+            let events = store.action_call_events(&campaign_id, &action_id)?;
             store.append_canonical_references(&session_id, &events).map(drop)
         })
         .await?;
@@ -1067,20 +1088,18 @@ fn receipt_on(
     origin: &JsonMap,
 ) -> Result<Option<PlayerActionAnswer>, Failure> {
     let campaign_id = request.campaign_id.as_str();
-    let snapshot = store.snapshot(campaign_id)?;
+    // Refused for a campaign that is missing, before the session is checked.
+    store.campaign_now(campaign_id)?;
     if let Some(session_id) = &request.session_id {
-        if super::content_reads::active_dm_context(store, session_id)?.session.campaign_id()
-            != Some(campaign_id)
-        {
+        if super::content_reads::active_dm_session(store, session_id)?.campaign_id() != Some(campaign_id) {
             return Err(rejected("Player action belongs to another campaign"));
         }
     }
     let conflict =
         || DomainError::authority("IdempotencyConflict", "Player action identity payload does not match");
     if let Some(existing) = store.action_hit(campaign_id, &request.operation_id)? {
-        let origins = crate::player_actions::player_action_origins(&snapshot);
-        let stored = origins.iter().find(|(id, _)| *id == request.operation_id).map(|(_, origin)| origin);
-        if !crate::player_actions::player_action_request_matches(stored, origin) {
+        let stored = saved_origin(store, campaign_id, &request.operation_id)?;
+        if !crate::player_actions::player_action_request_matches(stored.as_ref(), origin) {
             return Err(conflict().into());
         }
         return Ok(Some(PlayerActionAnswer::Receipt(existing.receipt)));

@@ -4,7 +4,8 @@
 //! the ordered trace of every owner operation the sequence made. A scripted [`SequenceOwner`]
 //! answers each call from the trace in order, checking the call's name and exact arguments and
 //! each guard's nesting (its enter and exit around the body); the run's result or error must be
-//! the recorded one, and the whole trace must be consumed.
+//! the recorded one, and the whole trace must be consumed. The runs recorded reads of the whole
+//! session and campaign; a read of one message, action or event is answered from the latest of them.
 
 mod intended;
 
@@ -19,7 +20,7 @@ use sylvia_app::action_sequences::{
 };
 use sylvia_app::authority::actions::ActionError;
 use sylvia_app::authority::content_reads::CatalogTool;
-use sylvia_app::player_actions::{Confirmation, PlayerControls, ResponsePolicy};
+use sylvia_app::player_actions::{player_action_origins, Confirmation, PlayerControls, ResponsePolicy};
 use sylvia_base::testing::json_difference;
 use sylvia_base::JsonMap;
 use sylvia_domain::authority::{
@@ -29,10 +30,12 @@ use sylvia_domain::authority::{
 };
 use sylvia_domain::package_library::ToolDeclaration;
 use sylvia_domain::session::{
-    SessionContext, SessionMessage, SessionMessageKind, SessionRecord, SessionRecordFields, SessionStatus,
+    ContentKind, SessionContext, SessionMessage, SessionMessageKind, SessionRecord, SessionRecordFields,
+    SessionStatus,
 };
 use sylvia_domain::DomainError;
 use sylvia_store::actions::IdempotencyHit;
+use sylvia_store::snapshots::CampaignNow;
 
 const RUNS: &str = include_str!("vectors/action_sequence_runs.json");
 
@@ -306,16 +309,25 @@ fn tool(base: &CatalogTool, record: &Json) -> CatalogTool {
     tool
 }
 
-fn snapshot_args(snapshot: &CampaignSnapshot) -> Json {
-    json!({"campaign_id": snapshot.state.campaign_id, "revision": snapshot.state.revision})
+fn now_args(now: &CampaignNow) -> Json {
+    json!({"campaign_id": now.state.campaign_id, "revision": now.state.revision})
 }
 
 fn tool_args(tool: &CatalogTool) -> Json {
     json!({"name": tool.name, "package_sha256": tool.package_sha256})
 }
 
+/// The latest whole reads of the trace, which the owner's reads of one action, event or message are
+/// answered from: the recorded runs read everything.
+#[derive(Default)]
+struct WholeReads {
+    session: Option<SessionContext>,
+    campaign: Option<CampaignSnapshot>,
+}
+
 /// The owner that answers from one run's trace.
 struct Scripted {
+    read: Mutex<WholeReads>,
     events: Mutex<VecDeque<Json>>,
     failure: Mutex<Option<String>>,
     base: CatalogTool,
@@ -368,6 +380,20 @@ impl Scripted {
             return Err(raised(error));
         }
         Ok(event.get("return").cloned().unwrap_or(Json::Null))
+    }
+
+    /// The recorded read of a whole session, kept for the smaller reads that follow it.
+    fn whole_session(&self, name: &str, session_id: &str) -> SequenceResult<SessionContext> {
+        let context = session(&self.call(name, json!([session_id]))?);
+        self.read.lock().unwrap().session = Some(context.clone());
+        Ok(context)
+    }
+
+    /// The recorded read of the whole campaign, kept for the smaller reads that follow it.
+    fn whole_campaign(&self, campaign_id: &str) -> SequenceResult<CampaignSnapshot> {
+        let whole = snapshot(&self.call("snapshot", json!([campaign_id]))?);
+        self.read.lock().unwrap().campaign = Some(whole.clone());
+        Ok(whole)
     }
 
     fn enter(&self, guard: &str, args: Json) -> SequenceResult<()> {
@@ -437,12 +463,51 @@ impl SequenceOwner for Scripted {
         Box::pin(async move { self.guarded("narration", json!([]), body).await })
     }
 
-    fn active_dm_context<'a>(&'a self, session_id: &'a str) -> SequenceFuture<'a, SessionContext> {
-        Box::pin(async move { Ok(session(&self.call("active_dm_context", json!([session_id]))?)) })
+    fn active_dm_session<'a>(&'a self, session_id: &'a str) -> SequenceFuture<'a, SessionRecord> {
+        Box::pin(async move { Ok(self.whole_session("active_dm_context", session_id)?.session) })
     }
 
-    fn session_context<'a>(&'a self, session_id: &'a str) -> SequenceFuture<'a, SessionContext> {
-        Box::pin(async move { Ok(session(&self.call("session_context", json!([session_id]))?)) })
+    fn session_record<'a>(&'a self, session_id: &'a str) -> SequenceFuture<'a, SessionRecord> {
+        Box::pin(async move { Ok(self.whole_session("session_context", session_id)?.session) })
+    }
+
+    fn latest_action_sequence<'a>(
+        &'a self,
+        session_id: &'a str,
+        sequence_id: Option<&'a str>,
+    ) -> SequenceFuture<'a, (SessionRecord, Option<SessionMessage>)> {
+        Box::pin(async move {
+            let context = self.whole_session("session_context", session_id)?;
+            let saved = |message: &&SessionMessage| {
+                message.kind() == SessionMessageKind::Evidence
+                    && message.content_kind() == Some(ContentKind::ActionSequence)
+                    && sequence_id
+                        .is_none_or(|id| message.content().get("sequence_id") == Some(&Json::from(id)))
+            };
+            let queue = context.messages.iter().rev().find(saved).cloned();
+            Ok((context.session, queue))
+        })
+    }
+
+    fn narration_basis<'a>(
+        &'a self,
+        _session_id: &'a str,
+        attempt_id: &'a str,
+    ) -> SequenceFuture<'a, Option<String>> {
+        Box::pin(async move {
+            let read = self.read.lock().unwrap();
+            let messages = &read.session.as_ref().expect("a session was read").messages;
+            let input = |message: &&SessionMessage| {
+                message.content().get("attempt_id") == Some(&Json::from(attempt_id))
+                    && (message.kind() == SessionMessageKind::User
+                        || (message.kind() == SessionMessageKind::Evidence
+                            && matches!(
+                                message.content_kind(),
+                                Some(ContentKind::CampaignStart | ContentKind::PlayerActionResponse)
+                            )))
+            };
+            Ok(messages.iter().rev().find(input).map(|message| message.message_id().to_owned()))
+        })
     }
 
     fn append_session_message<'a>(
@@ -458,8 +523,53 @@ impl SequenceOwner for Scripted {
         })
     }
 
-    fn snapshot<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, CampaignSnapshot> {
-        Box::pin(async move { Ok(snapshot(&self.call("snapshot", json!([campaign_id]))?)) })
+    fn campaign_now<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, CampaignNow> {
+        Box::pin(async move {
+            let whole = self.whole_campaign(campaign_id)?;
+            let last_event_sequence = whole.events.iter().map(|event| event.sequence).max().unwrap_or(0);
+            Ok(CampaignNow { state: whole.state, last_event_sequence })
+        })
+    }
+
+    fn player_action_origin<'a>(
+        &'a self,
+        _campaign_id: &'a str,
+        action_id: &'a str,
+    ) -> SequenceFuture<'a, Option<JsonMap>> {
+        Box::pin(async move {
+            let read = self.read.lock().unwrap();
+            let origins = player_action_origins(read.campaign.as_ref().expect("the campaign was read"));
+            Ok(origins.into_iter().find(|(id, _)| id == action_id).map(|(_, origin)| origin))
+        })
+    }
+
+    fn action_commit_sequence<'a>(
+        &'a self,
+        _campaign_id: &'a str,
+        action_id: &'a str,
+    ) -> SequenceFuture<'a, i64> {
+        Box::pin(async move {
+            let read = self.read.lock().unwrap();
+            let events = &read.campaign.as_ref().expect("the campaign was read").events;
+            let commits = events.iter().filter(|event| {
+                event.action_id.as_deref() == Some(action_id)
+                    && event.event_type == CanonicalEventType::ActionCommitted
+            });
+            Ok(commits.map(|event| event.sequence).max().unwrap_or(0))
+        })
+    }
+
+    fn latest_action<'a>(
+        &'a self,
+        _campaign_id: &'a str,
+        action_ids: &'a [String],
+    ) -> SequenceFuture<'a, Option<String>> {
+        Box::pin(async move {
+            let read = self.read.lock().unwrap();
+            let actions = &read.campaign.as_ref().expect("the campaign was read").actions;
+            let found = actions.iter().rev().find(|action| action_ids.contains(&action.action_id));
+            Ok(found.map(|action| action.action_id.clone()))
+        })
     }
 
     fn action_hit<'a>(
@@ -498,6 +608,8 @@ impl SequenceOwner for Scripted {
         campaign_id: &'a str,
     ) -> SequenceFuture<'a, Vec<SessionContext>> {
         Box::pin(async move {
+            // The recorded runs read the whole campaign before its sessions.
+            self.whole_campaign(campaign_id)?;
             let contexts = self.call("campaign_session_contexts", json!([campaign_id]))?;
             Ok(contexts.as_array().unwrap().iter().map(session).collect())
         })
@@ -515,42 +627,39 @@ impl SequenceOwner for Scripted {
         })
     }
 
-    fn player_control_scope<'a>(
-        &'a self,
-        snapshot: &'a CampaignSnapshot,
-    ) -> SequenceFuture<'a, Option<JsonMap>> {
+    fn player_control_scope<'a>(&'a self, now: &'a CampaignNow) -> SequenceFuture<'a, Option<JsonMap>> {
         Box::pin(async move {
-            Ok(self.call("player_control_scope", json!([snapshot_args(snapshot)]))?.as_object().cloned())
+            Ok(self.call("player_control_scope", json!([now_args(now)]))?.as_object().cloned())
         })
     }
 
     fn resolve_panel_control<'a>(
         &'a self,
-        snapshot: &'a CampaignSnapshot,
+        now: &'a CampaignNow,
         source: &'a Json,
         selection: &'a Json,
         _behind: bool,
     ) -> SequenceFuture<'a, ResolvedControl> {
-        Box::pin(async move { self.control("resolve_panel_control", snapshot, source, selection) })
+        Box::pin(async move { self.control("resolve_panel_control", now, source, selection) })
     }
 
     fn resolve_card_control<'a>(
         &'a self,
-        snapshot: &'a CampaignSnapshot,
+        now: &'a CampaignNow,
         source: &'a Json,
         selection: &'a Json,
     ) -> SequenceFuture<'a, ResolvedControl> {
-        Box::pin(async move { self.control("resolve_card_control", snapshot, source, selection) })
+        Box::pin(async move { self.control("resolve_card_control", now, source, selection) })
     }
 
     fn check_player_action<'a>(
         &'a self,
         tool: &'a CatalogTool,
         parameters: &'a JsonMap,
-        snapshot: &'a CampaignSnapshot,
+        now: &'a CampaignNow,
     ) -> SequenceFuture<'a, ()> {
         Box::pin(async move {
-            let args = json!([tool_args(tool), parameters, snapshot_args(snapshot)]);
+            let args = json!([tool_args(tool), parameters, now_args(now)]);
             self.call("check_player_action", args).map(|_| ())
         })
     }
@@ -559,18 +668,26 @@ impl SequenceOwner for Scripted {
         &'a self,
         tool: &'a CatalogTool,
         parameters: &'a JsonMap,
-        snapshot: &'a CampaignSnapshot,
+        now: &'a CampaignNow,
         source: &'a Json,
         selection: &'a Json,
     ) -> SequenceFuture<'a, Option<JsonMap>> {
         Box::pin(async move {
-            let args = json!([tool_args(tool), parameters, snapshot_args(snapshot), source, selection]);
+            let args = json!([tool_args(tool), parameters, now_args(now), source, selection]);
             Ok(self.call("player_action_preview", args)?.as_object().cloned())
         })
     }
 
-    fn campaign_panels<'a>(&'a self, campaign_id: &'a str) -> SequenceFuture<'a, JsonMap> {
-        Box::pin(async move { Ok(object(&self.call("campaign_panels", json!([campaign_id]))?)) })
+    fn declared_panel<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        panel: &'a Json,
+    ) -> SequenceFuture<'a, Option<JsonMap>> {
+        Box::pin(async move {
+            let panels = self.call("campaign_panels", json!([campaign_id]))?;
+            let surfaces = panels["surfaces"].as_array().unwrap();
+            Ok(surfaces.iter().find(|surface| surface["id"] == *panel).map(object))
+        })
     }
 
     fn player_action_in_owned_work<'a>(
@@ -643,11 +760,11 @@ impl Scripted {
     fn control(
         &self,
         name: &str,
-        snapshot: &CampaignSnapshot,
+        now: &CampaignNow,
         source: &Json,
         selection: &Json,
     ) -> SequenceResult<ResolvedControl> {
-        let record = self.call(name, json!([snapshot_args(snapshot), source, selection]))?;
+        let record = self.call(name, json!([now_args(now), source, selection]))?;
         Ok(ResolvedControl {
             tool: tool(&self.base, &record["tool"]),
             parameters: object(&record["parameters"]),
@@ -729,7 +846,12 @@ fn action_sequence_runs_replay_as_python() {
     for run in runs {
         let run = &expand(run, &vectors["shared"]);
         let events: VecDeque<Json> = run["trace"].as_array().unwrap().iter().cloned().collect();
-        let owner = Scripted { events: Mutex::new(events), failure: Mutex::new(None), base: base.clone() };
+        let owner = Scripted {
+            events: Mutex::new(events),
+            failure: Mutex::new(None),
+            read: Mutex::default(),
+            base: base.clone(),
+        };
         let actual = runtime.block_on(replay(run, &owner));
         let label = run["label"].as_str().unwrap();
         // A run whose outcome changed on purpose leaves the recorded trace where Rust's behaviour starts

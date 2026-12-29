@@ -37,5 +37,10 @@ serde_json.workspace = true
 flate2.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 
+[features]
+# Test tooling only: `read_meter`, which counts SQLite's work by store call. Only test builds enable
+# it, through `[dev-dependencies]`; no product build may (`cargo xtask owner-features`).
+read-meter = []
+
 [lints]
 workspace = true

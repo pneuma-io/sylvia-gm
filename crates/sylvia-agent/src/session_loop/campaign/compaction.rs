@@ -44,7 +44,7 @@ impl CampaignSessionLoop {
         let mut started = false;
         // The role is read inside the released block, so a failed read frees the reservation.
         let outcome = async {
-            let role = owner.session_context(session_id).await.map_err(failure)?.session.role();
+            let role = owner.session_record(session_id).await.map_err(failure)?.role();
             let held = if role == WriterRole::Builder {
                 owner.builder_session_work(session_id).await
             } else {
@@ -140,12 +140,14 @@ impl CampaignSessionLoop {
     /// shows nothing to the player, and gives way at once to any new work for the session:
     /// [`Self::reserve_session`] cancels it, and the provider's request is dropped mid-flight.
     /// `Ok(true)` when it ran to its end; `Ok(false)` when the session was busy, the supervisor
-    /// refused new work, or it was cancelled.
+    /// refused new work, or it was cancelled. `chat` is the one the turn before it was built from
+    /// ([`SessionRunResult::chat`]), so a long one isn't loaded again.
     pub async fn run_maintenance(
         &self,
         session_id: &str,
         attempt_id: &str,
         provider: Arc<dyn SessionProvider>,
+        chat: Option<Arc<SessionContext>>,
     ) -> Result<bool, SessionFailure> {
         let control = Arc::new(ProviderControl::new());
         let (finished, receiver) = tokio::sync::watch::channel(false);
@@ -166,10 +168,11 @@ impl CampaignSessionLoop {
         // Declared before the session work, so the session is let go before new work is told.
         let _guard = MaintenanceGuard { state: &self.state, session_id: session_id.to_owned(), finished };
         let owner = self.owner.as_ref();
+        let chat = chat.map(Arc::unwrap_or_clone);
         let held = tokio::select! {
             biased;
             _ = control.wait_cancelled(None) => return Ok(false),
-            held = owner.agent_session_work(session_id) => held.map_err(owner_failure)?,
+            held = owner.agent_session_work_since(session_id, chat) => held.map_err(owner_failure)?,
         };
         let cancel_control = Arc::clone(&control);
         let cancel: Arc<dyn Fn() + Send + Sync> = Arc::new(move || {
@@ -180,12 +183,9 @@ impl CampaignSessionLoop {
                 return Ok(false);
             }
         }
-        let input = SessionProviderInput::new(
-            held.context.session.clone(),
-            held.context.clone(),
-            Vec::new(),
-            Arc::clone(&control),
-        );
+        let HeldWork { context, work } = held;
+        let input =
+            SessionProviderInput::new(context.session.clone(), context, Vec::new(), Arc::clone(&control));
         let mut events = CompactionEvents { owner, session_id, control: &control };
         let ran = tokio::select! {
             biased;
@@ -195,7 +195,7 @@ impl CampaignSessionLoop {
         if let Some(finished) = &self.hooks.on_provider_work_finished {
             finished(session_id, attempt_id);
         }
-        drop(held);
+        drop(work);
         match ran {
             None => Ok(false),
             Some(Ok(())) => Ok(true),

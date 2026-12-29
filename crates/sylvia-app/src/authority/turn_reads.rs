@@ -6,6 +6,7 @@ use super::content_reads::{
     campaign_secret_catalog, catalog_on, optional_dm_session_plan, retained_preparation,
 };
 use crate::common::rejected;
+use std::collections::HashMap;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::ModelDecisionBoundary;
 use sylvia_domain::campaign_ending::{ending_progress_id, intended_endings};
@@ -50,6 +51,22 @@ pub async fn provider_continuation(
         (session_id.to_owned(), response_id.to_owned(), provider_id.to_owned(), model_id.to_owned());
     store
         .call(move |store| store.provider_continuation(&session_id, &response_id, &provider_id, &model_id))
+        .await
+}
+
+/// [`provider_continuation`] of each given response that has one, in one read.
+pub async fn provider_continuations(
+    store: &StoreHandle,
+    session_id: &str,
+    response_ids: &[String],
+    provider_id: &str,
+    model_id: &str,
+) -> StoreResult<HashMap<String, StoreResult<Json>>> {
+    let _operation = store.operation()?;
+    let (session_id, response_ids, provider_id, model_id) =
+        (session_id.to_owned(), response_ids.to_owned(), provider_id.to_owned(), model_id.to_owned());
+    store
+        .call(move |store| store.provider_continuations(&session_id, &response_ids, &provider_id, &model_id))
         .await
 }
 

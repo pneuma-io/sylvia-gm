@@ -136,7 +136,8 @@ pub type NarrativeWriter = Arc<
 #[derive(Clone)]
 pub struct SessionProviderInput {
     pub session: SessionRecord,
-    pub history: SessionContext,
+    /// Shared: a long campaign's chat is large, and the reply hands it on when it ends.
+    pub history: Arc<SessionContext>,
     pub catalog: Vec<ModelMechanicsTool>,
     pub control: Arc<ProviderControl>,
     pub catalog_supplier: Option<CatalogSupplier>,
@@ -176,13 +177,13 @@ impl std::fmt::Debug for SessionProviderInput {
 impl SessionProviderInput {
     pub fn new(
         session: SessionRecord,
-        history: SessionContext,
+        history: impl Into<Arc<SessionContext>>,
         catalog: Vec<ModelMechanicsTool>,
         control: Arc<ProviderControl>,
     ) -> Self {
         Self {
             session,
-            history,
+            history: history.into(),
             catalog,
             control,
             catalog_supplier: None,
@@ -212,6 +213,9 @@ pub struct SessionRunResult {
     pub canonical: Vec<CanonicalEvent>,
     pub receipts: Vec<MechanicsExecutionReceipt>,
     pub interruption: Option<NarrationInterruption>,
+    /// The chat a completed reply was built from, for [`campaign::CampaignSessionLoop::run_maintenance`]
+    /// after it.
+    pub chat: Option<Arc<SessionContext>>,
 }
 
 /// A stopped session: its interruption and how many cancellations took effect.

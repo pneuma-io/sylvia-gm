@@ -2,18 +2,20 @@
 //! (with private tool inputs projected and the owner's provisional state), the player action
 //! context, the response context and the action sequence response results.
 //!
-//! The store reads are `sylvia_store`'s `snapshot`, `campaign_session_contexts`,
-//! `response_window_actions` and `player_action_markers`; the saved-outcome readers are
-//! [`crate::player_actions`] and [`crate::action_sequences`].
+//! A reply makes these reads one after another, so none loads the whole history: each asks the
+//! store for its own part (`sylvia_store`'s `campaign_events_after`, `campaign_session_contexts`,
+//! `response_window_actions`, `player_action_markers` and `actions_of`) as it is saved then. The
+//! saved-outcome readers are [`crate::player_actions`] and [`crate::action_sequences`].
 
 use super::narration::NarrationState;
 use super::snapshots::engine_private_keys;
 use crate::action_sequences;
-use crate::player_actions::player_action_records;
+use crate::player_actions::player_action_record;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::authority::{CampaignSnapshot, CanonicalEventType, CanonicalReplay};
+use sylvia_domain::authority::{CampaignSnapshot, CanonicalReplay};
+use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
 use sylvia_domain::session::ContentKind;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
@@ -70,17 +72,20 @@ pub(super) async fn canonical_replay_in_operation(
         return Err(sylvia_store::error::value_error("Acknowledged canonical sequence cannot be negative"));
     }
     let id = campaign_id.to_owned();
-    let snapshot = store.call(move |store| project_private_tool_inputs(store, store.snapshot(&id)?)).await?;
-    let high_water = snapshot.events.last().map_or(0, |event| event.sequence);
+    let (head, events) = store
+        .call(move |store| {
+            let (head, mut events) = store.campaign_events_after(&id, acknowledged_sequence)?;
+            project_private_records(store, &head.state.package_lock, &mut [], &mut events)?;
+            Ok((head, events))
+        })
+        .await?;
     Ok(CanonicalReplay {
-        canonical: snapshot
-            .events
+        canonical: events
             .into_iter()
-            .filter(|event| event.sequence > acknowledged_sequence)
             .filter(|event| presented.is_none_or(|point| event.sequence <= point))
             .collect(),
         provisional: narration.provisional_projection(campaign_id),
-        high_water,
+        high_water: head.last_event_sequence,
     })
 }
 
@@ -161,6 +166,23 @@ pub(super) fn player_response_reservations(
     Ok((reserved, attempts))
 }
 
+/// The saved outcomes of those of `action_ids` the player started, in the order they were saved.
+fn player_action_records(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    action_ids: &[&str],
+) -> StoreResult<Vec<JsonMap>> {
+    let actions = store.actions_of(campaign_id, action_ids)?;
+    let markers = store.player_action_markers(campaign_id, action_ids, PLAYER_ACTION_ORIGIN)?;
+    let origin_of = |action_id: &str| {
+        markers.iter().find(|marker| marker["action_id"].as_str() == Some(action_id))?["origin"].as_object()
+    };
+    Ok(actions
+        .iter()
+        .filter_map(|action| Some(player_action_record(action, origin_of(&action.action_id)?)))
+        .collect())
+}
+
 /// The saved outcomes since the last ordinary GM narration that no saved response has answered yet.
 pub async fn player_action_context(store: &StoreHandle, campaign_id: &str) -> StoreResult<Vec<JsonMap>> {
     let _operation = store.operation()?;
@@ -168,40 +190,22 @@ pub async fn player_action_context(store: &StoreHandle, campaign_id: &str) -> St
     store.call(move |store| player_action_context_on(store, &id)).await
 }
 
+/// The actions since the last ordinary GM narration: a saved response's own words don't count.
+fn unanswered_window(
+    store: &AuthorityStore,
+    campaign_id: &str,
+    response_attempts: BTreeSet<String>,
+) -> StoreResult<Vec<String>> {
+    store.response_window_actions(campaign_id, &response_attempts.into_iter().collect::<Vec<_>>(), None)
+}
+
 /// `player_action_context(campaign_id)` on the store thread.
 fn player_action_context_on(store: &AuthorityStore, id: &str) -> StoreResult<Vec<JsonMap>> {
-    {
-        {
-            let snapshot = store.snapshot(id)?;
-            let (reserved, response_attempts) = player_response_reservations(store, id)?;
-            let last_response = snapshot
-                .events
-                .iter()
-                .filter(|event| {
-                    event.event_type == CanonicalEventType::Talk
-                        && !event
-                            .attempt_id
-                            .as_ref()
-                            .is_some_and(|attempt| response_attempts.contains(attempt))
-                })
-                .map(|event| event.sequence)
-                .max()
-                .unwrap_or(0);
-            let recent: BTreeSet<&str> = snapshot
-                .events
-                .iter()
-                .filter(|event| event.sequence > last_response)
-                .filter_map(|event| event.action_id.as_deref())
-                .collect();
-            Ok(player_action_records(&snapshot)
-                .into_iter()
-                .filter(|record| {
-                    let action_id = record["action_id"].as_str().unwrap_or_default();
-                    recent.contains(action_id) && !reserved.contains(action_id)
-                })
-                .collect())
-        }
-    }
+    let (reserved, response_attempts) = player_response_reservations(store, id)?;
+    let recent = unanswered_window(store, id, response_attempts)?;
+    let pending: Vec<&str> =
+        recent.iter().map(String::as_str).filter(|action_id| !reserved.contains(*action_id)).collect();
+    player_action_records(store, id, &pending)
 }
 
 /// The saved player action a response request in its own GM session answers. Refused when the
@@ -217,12 +221,9 @@ pub async fn player_action_response_basis(
     let (session_id, action_id) = (session_id.to_owned(), action_id.to_owned());
     store
         .call(move |store| {
-            let context = super::content_reads::active_dm_context(store, &session_id)?;
-            let campaign_id = context.session.campaign_id().unwrap_or_default().to_owned();
-            let snapshot = store.snapshot(&campaign_id)?;
-            let record = player_action_records(&snapshot)
-                .into_iter()
-                .find(|item| item.get("action_id") == Some(&Json::from(action_id.as_str())));
+            let session = super::content_reads::active_dm_session(store, &session_id)?;
+            let campaign_id = session.campaign_id().unwrap_or_default().to_owned();
+            let record = player_action_records(store, &campaign_id, &[&action_id])?.pop();
             let rejected = |message: &str, code: &str| -> sylvia_store::StoreError {
                 sylvia_domain::DomainError::command_rejected_with(message, code, Vec::new()).into()
             };
@@ -241,15 +242,14 @@ pub async fn player_action_response_basis(
             if automatic && response != Some(&Json::from("automatic")) {
                 return Err(rejected("The Ruleset did not request an automatic response", "command_rejected"));
             }
-            let (reserved, _) = player_response_reservations(store, &campaign_id)?;
+            let (reserved, response_attempts) = player_response_reservations(store, &campaign_id)?;
             if reserved.contains(&action_id) {
                 return Err(rejected(
                     "A response was already requested for this action; use Retry response if it was interrupted",
                     "player_action_response_started",
                 ));
             }
-            let pending = player_action_context_on(store, &campaign_id)?;
-            if !pending.iter().any(|item| item.get("action_id") == Some(&Json::from(action_id.as_str()))) {
+            if !unanswered_window(store, &campaign_id, response_attempts)?.contains(&action_id) {
                 return Err(rejected("Sylvia has already responded to this action", "command_rejected"));
             }
             Ok(record.clone())
@@ -267,14 +267,8 @@ pub async fn player_action_response_context(
     let (id, basis) = (campaign_id.to_owned(), Arc::new(basis.clone()));
     store
         .call(move |store| {
-            let snapshot = store.snapshot(&id)?;
             let identities = response_action_ids(store, &id, &basis)?;
-            Ok(player_action_records(&snapshot)
-                .into_iter()
-                .filter(|record| {
-                    identities.iter().any(|identity| Some(identity.as_str()) == record["action_id"].as_str())
-                })
-                .collect())
+            player_action_records(store, &id, &identities.iter().map(String::as_str).collect::<Vec<_>>())
         })
         .await
 }
