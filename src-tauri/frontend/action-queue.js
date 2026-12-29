@@ -17,6 +17,7 @@
     ACTION_QUEUE_PANEL_ID,
     existingPanelHost,
     gamePanels,
+    mapGap,
     mapSpan,
     panelActionAvailable,
     panelActionSelection,
@@ -420,7 +421,7 @@
     const spellName = (/** @type {string} */ actor, /** @type {string} */ spell) =>
       bodyOf(actor)?.castable_spells?.find((/** @type {JsonRecord} */ choice) => choice.spell === spell)?.label ||
       spell.replace(/[_-]/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
-    /** @type {Map<string, { title: string, reach: string }>} */
+    /** @type {Map<string, { title: string, reach: string, counted: boolean }>} */
     const words = new Map();
     for (const step of steps) {
       const selection = step.selection || {};
@@ -429,8 +430,10 @@
       const point = Array.isArray(selection.aim_point) ? selection.aim_point : null;
       const from = places.get(actor);
       const moving = /^move(?:-|$)/.test(step.source?.action_id || '');
-      const span =
-        step.status !== 'committed' && point && from ? `${mapSpan(bodyOf(actor), from, point, moving)}${unit}` : '';
+      const pending = step.status !== 'committed';
+      const span = pending && point && from ? `${mapSpan(bodyOf(actor), from, point, moving)}${unit}` : '';
+      const target = selection.target && selection.target !== actor ? bodyOf(selection.target) : undefined;
+      const gap = pending && from && target ? mapGap({ ...bodyOf(actor), position: from }, target) : null;
       if (moving && point && step.status !== 'committed') places.set(actor, point);
       words.set(step.step_id, {
         title:
@@ -439,13 +442,20 @@
             : moving && span
               ? `${step.label} ${span}`
               : step.label,
-        reach: span
-          ? moving || selection.target
-            ? ''
-            : `Aimed ${span} away`
-          : point
-            ? `Map point: ${JSON.stringify(point)}`
-            : '',
+        // The app measured the step where the character stands now; this counts the moves queued before it.
+        counted: Boolean(span) || gap !== null,
+        reach:
+          gap !== null
+            ? gap
+              ? `${gap}${unit} away`
+              : 'Beside it'
+            : span
+              ? moving || selection.target
+                ? ''
+                : `Aimed ${span} away`
+              : point
+                ? `Map point: ${JSON.stringify(point)}`
+                : '',
       });
     }
     // Pending steps can trade places with a pending neighbour; what has run stays where it ran.
@@ -485,7 +495,9 @@
             : '',
           words.get(step.step_id)?.reach || '',
           ...(step.preview?.summary || [])
-            .filter((/** @type {{ label?: string, value?: unknown }} */ row) => /cost|distance/i.test(row.label || ''))
+            .filter((/** @type {{ label?: string, value?: unknown }} */ row) =>
+              words.get(step.step_id)?.counted ? /cost/i.test(row.label || '') : /cost|distance/i.test(row.label || ''),
+            )
             .map((/** @type {{ label?: string, value?: unknown }} */ row) => `${row.label}: ${row.value}`),
         ]
           .filter(Boolean)

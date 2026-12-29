@@ -15,6 +15,7 @@
     currentPanelRenderContext,
     entityTone,
     gamePanels,
+    mapSaidDistance,
     mapActionGroup,
     mapLegendMarkup,
     mapStatusMarkup,
@@ -589,11 +590,11 @@
     if (contacts.length) lines.push(`Firing line meets: ${names(contacts)}.`);
     return lines.map((line) => `<div>${escapeHtml(line)}</div>`).join('');
   }
-  // A route's length as the player reads it: whole feet on a map measured in feet, else its cost.
+  // A route's length as the player reads it: to a tenth on a map measured in feet, else its cost.
   /** @param {number} cost @param {JsonRecord} data */
   function tacticalRouteText(cost, data) {
     const unit = typeof data?.map?.grid?.unit === 'string' ? data.map.grid.unit : '';
-    return unit === 'ft' ? `Route ${Math.round(cost)} ft` : `Route cost ${Number(cost.toFixed(2))}`;
+    return unit === 'ft' ? `Route ${Math.round(cost * 10) / 10} ft` : `Route cost ${Number(cost.toFixed(2))}`;
   }
   /** @param {JsonRecord} surface @param {JsonRecord} view */
   function tacticalPreviewMarkup(surface, view) {
@@ -652,9 +653,19 @@
     }
     if (Array.isArray(preview.crossed_zones) && preview.crossed_zones.length)
       parts.push(`Crosses ${preview.crossed_zones.length} ${preview.crossed_zones.length === 1 ? 'zone' : 'zones'}`);
-    const card = rulesetCardMarkup(selected.check.preview, '');
+    // The commit strip's line gives the distance already, so a row with that same one is left out.
+    const said = Number.parseFloat(mapSaidDistance(surface, selected.action) ?? '');
+    const { summary = [], details = [] } = selected.check.preview || {};
+    const rows = summary.filter(
+      (/** @type {JsonRecord} */ row) =>
+        row.label !== 'Distance' || Math.round(Number.parseFloat(row.value) * 10) / 10 !== said,
+    );
+    const repeats = rows.length < summary.length && !rows.length && !details.length;
+    const card = repeats
+      ? ''
+      : rulesetCardMarkup(selected.check.preview && { ...selected.check.preview, summary: rows }, '');
     // The preview area holds two lines, so the drawing is announced only when nothing else is said.
-    const facts = parts.map(escapeHtml).join(' · ') || (card ? '' : 'Map preview available.');
+    const facts = parts.map(escapeHtml).join(' · ') || (card || repeats ? '' : 'Map preview available.');
     return (
       unavailable +
       (card || '') +

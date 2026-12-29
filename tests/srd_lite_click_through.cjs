@@ -602,7 +602,10 @@ test('click-through basic play: a caster and a martial character each play a who
     await page.locator('[data-grimoire-spell="vicious_mockery"]').first().click();
     await token(page, WOLF).click();
     await comes(() => stripReady(page), /Vicious Mockery/, 'the commit strip names the spell');
-    await mapSays(page, /Distance\s+20 ft/);
+    // 20 ft between their middles is 15 between their circles, and the map says it once.
+    await mapSays(page, /Target: Grey Wolf, 15 ft from Neri Vale/);
+    await mapSays(page, /Preview only\./);
+    assert.doesNotMatch(await mapPanel(page).innerText(), /Distance/, 'one distance to one target');
     await shot(page, 'caster-distance');
     const castRow = await commit(page);
     if (castRow) {
@@ -639,16 +642,16 @@ test('click-through basic play: a caster and a martial character each play a who
     if (moveRow) {
       assert.match(
         moveRow,
-        /Move \d+ ft/,
-        `the queued move reads in whole feet; the map has ${await mapBodies(page, caster.campaign)}`,
+        /Move \d+(\.\d)? ft/,
+        `the queued move reads to a tenth; the map has ${await mapBodies(page, caster.campaign)}`,
       );
       assert.doesNotMatch(moveRow, /\[/, 'no raw coordinates');
     }
     await moveTo(page, caster, [-14.6, 8.9]);
     await comes(
       () => mapPanel(page).innerText(),
-      (text) => !/remaining \d+\.\d/.test(text),
-      'movement left is shown in whole feet',
+      (text) => !/remaining \d+\.\d\d|\d\.\d\d+ ft/.test(text),
+      'no feet on the map read finer than a tenth',
     );
     await shot(page, 'caster-moved');
     await endTurn(page, caster);

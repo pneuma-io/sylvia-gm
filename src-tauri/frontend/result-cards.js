@@ -1308,7 +1308,7 @@
       : text;
   }
   /**
-   * A row's value with its unit. Distances in feet read in whole feet; what is left never reads as
+   * A row's value with its unit. Feet read to a tenth, as on the Combat map; what is left never reads as
    * more than there is.
    * @param {JsonRecord} row
    */
@@ -1317,8 +1317,8 @@
     const rounded = (/** @type {unknown} */ value) =>
       unit === 'ft' && typeof value === 'number' && Number.isFinite(value)
         ? /remaining|left/i.test(String(row.label))
-          ? Math.floor(value + 1e-9)
-          : Math.round(value)
+          ? Math.floor(value * 10 + 1e-6) / 10
+          : Math.round(value * 10) / 10
         : value;
     const value = Array.isArray(row.value)
       ? row.value.map((item) => cardValueText(rounded(item))).join(', ')
@@ -1332,10 +1332,10 @@
    */
   function cardLabelUnit(label) {
     if (typeof label !== 'string') return { label, unit: '' };
-    const match = /^(.*\S)\s*\((feet|foot|metres|meters|miles)\)$/i.exec(label);
+    const match = /^(.*\S)\s*\((feet|foot|ft|metres|meters|miles)\)$/i.exec(label);
     if (!match) return { label, unit: '' };
     /** @type {Record<string, string>} */
-    const units = { feet: 'ft', foot: 'ft', metres: 'm', meters: 'm', miles: 'mi' };
+    const units = { feet: 'ft', foot: 'ft', ft: 'ft', metres: 'm', meters: 'm', miles: 'mi' };
     return { label: match[1], unit: units[match[2].toLowerCase()] };
   }
   /** @param {number} value */
