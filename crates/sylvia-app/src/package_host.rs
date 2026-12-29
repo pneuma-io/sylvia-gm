@@ -3,7 +3,7 @@
 //! building of characters both run on it.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, Weak};
 use sylvia_base::yaml::Data;
 use sylvia_engine::exec::bridge::{mutable_json, nested_get};
 use sylvia_engine::exec::context::deep_copy;
@@ -73,26 +73,44 @@ impl PackageHost {
         }
     }
 
-    /// One host per parsed runtime, for the 16 most recently used runtimes. The host is
-    /// immutable, so sharing it cannot change a result.
+    /// One host per parsed runtime, kept while anything keeps the runtime. The host is immutable, so
+    /// sharing it cannot change a result.
     pub(crate) fn shared(runtime: &Arc<RuntimeTables>) -> Arc<Self> {
-        type Entries = Vec<(Arc<RuntimeTables>, Arc<PackageHost>)>;
-        static HOSTS: OnceLock<Mutex<Entries>> = OnceLock::new();
-        let hosts = HOSTS.get_or_init(|| Mutex::new(Vec::new()));
-        let mut entries = hosts.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(index) = entries.iter().position(|(known, _)| Arc::ptr_eq(known, runtime)) {
-            let entry = entries.remove(index);
-            let host = entry.1.clone();
-            entries.push(entry);
-            return host;
+        let mut entries = prepared_hosts();
+        // A dead runtime's address isn't used again while its `Weak` is here, so no other matches it.
+        if let Some((_, host)) = entries.iter().find(|(known, _)| known.as_ptr() == Arc::as_ptr(runtime)) {
+            return host.clone();
         }
+        let gone = without_runtime(&mut entries);
         let host = Arc::new(Self::new(runtime));
-        entries.push((runtime.clone(), host.clone()));
-        while entries.len() > 16 {
-            entries.remove(0);
-        }
+        entries.push((Arc::downgrade(runtime), host.clone()));
+        drop(entries);
+        drop(gone);
         host
     }
+
+    /// Let go of the hosts whose runtime nothing keeps any more.
+    pub(crate) fn let_go_of_unused() {
+        let gone = without_runtime(&mut prepared_hosts());
+        drop(gone);
+    }
+
+    /// How many hosts are kept (for tests).
+    pub(crate) fn kept() -> usize {
+        prepared_hosts().len()
+    }
+}
+
+type PreparedHosts = Vec<(Weak<RuntimeTables>, Arc<PackageHost>)>;
+
+fn prepared_hosts() -> std::sync::MutexGuard<'static, PreparedHosts> {
+    static HOSTS: Mutex<PreparedHosts> = Mutex::new(Vec::new());
+    HOSTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Take the hosts out whose runtime is gone; the caller frees them once the lock is let go.
+fn without_runtime(entries: &mut PreparedHosts) -> PreparedHosts {
+    entries.extract_if(.., |(runtime, _)| runtime.strong_count() == 0).collect()
 }
 
 impl ToolHost for PackageHost {
