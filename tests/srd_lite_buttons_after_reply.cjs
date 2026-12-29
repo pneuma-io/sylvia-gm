@@ -122,14 +122,21 @@ async function press(page) {
   return name;
 }
 
-/** How often the chat has been shortened. @param {import('playwright').Page} page @param {string} sessionId */
-async function shortenings(page, sessionId) {
-  const history = await command(page, 'session_history_page', {
-    session_id: sessionId,
-    before_sequence: null,
-    limit: 80,
-  });
-  return history.messages.filter((message) => message.content?.kind === 'working_context_checkpoint').length;
+/** Where in the chat its newest shortening is, 0 while there is none. Not how many there are: a long chat comes in pages.
+ * @param {import('playwright').Page} page @param {string} sessionId @returns {Promise<number>} */
+async function newestShortening(page, sessionId) {
+  for (let before = null; ; ) {
+    const { messages } = await command(page, 'session_history_page', {
+      session_id: sessionId,
+      before_sequence: before,
+      limit: 80,
+    });
+    const found = messages.filter((message) => message.content?.kind === 'working_context_checkpoint');
+    if (found.length) return found.at(-1).sequence;
+    // The cursor must be positive, and the chat's first message is no shortening.
+    before = messages[0]?.sequence || 0;
+    if (before <= 1) return 0;
+  }
 }
 
 test('the panel buttons are on and work as soon as a reply has ended, also while the chat is shortened', async () => {
@@ -194,7 +201,7 @@ test('the panel buttons are on and work as soon as a reply has ended, also while
         // One look can fall while the panels are drawn again.
         off = before.every((button) => on.has(button)) ? 0 : off + 1;
         assert.ok(off < 2, `after reply ${reply} a button went off again while Sylvia worked on the chat`);
-        done = await shortenings(page, sessionId);
+        done = await newestShortening(page, sessionId);
         if (!done) await page.waitForTimeout(500);
       }
     }
@@ -203,7 +210,7 @@ test('the panel buttons are on and work as soon as a reply has ended, also while
 
     /** @type {string[]} */
     const pressed = [];
-    for (let reply = REPLIES + 1; reply <= 2 * REPLIES && (await shortenings(page, sessionId)) === done; reply += 1) {
+    for (let reply = REPLIES + 1; reply <= 2 * REPLIES && (await newestShortening(page, sessionId)) === done; reply += 1) {
       await page.waitForFunction(() => !document.getElementById('player-input').disabled);
       await page.locator('#player-input').fill(`Day ${reply}. ${STORY.repeat(140)}`);
       const answered = answerTo(page, ['submit_session_input'], `Day ${reply}. `);
@@ -213,13 +220,13 @@ test('the panel buttons are on and work as soon as a reply has ended, also while
     }
     console.log(`pressed as each reply ended: ${pressed.join('; ')}`);
     assert.ok(pressed.length > 0, 'a button was pressed');
-    assert.ok((await shortenings(page, sessionId)) > done, 'the presses did not keep the chat from being shortened');
+    assert.ok((await newestShortening(page, sessionId)) > done, 'the presses did not keep the chat from being shortened');
 
     // Every reply now ends at a question. The roll is kept each time, so the next check asks again.
     const player = await playersId(page);
-    const shortened = await shortenings(page, sessionId);
+    const shortened = await newestShortening(page, sessionId);
     let answers = 0;
-    for (let reply = 1; reply <= REPLIES && (await shortenings(page, sessionId)) === shortened; reply += 1) {
+    for (let reply = 1; reply <= REPLIES && (await newestShortening(page, sessionId)) === shortened; reply += 1) {
       await page.waitForFunction(() => !document.getElementById('player-input').disabled);
       const asks = `${reply === 1 ? sleeps(player) : ''} ${failsACheck(player)}`;
       await page.locator('#player-input').fill(`Night ${reply}. ${STORY.repeat(140)} ${asks}`);
@@ -238,7 +245,7 @@ test('the panel buttons are on and work as soon as a reply has ended, also while
       await page.locator('#stop-btn').waitFor({ state: 'hidden', timeout: 120000 });
     }
     console.log(`questions answered as their reply ended, each gone on from: ${answers}`);
-    assert.ok((await shortenings(page, sessionId)) > shortened, 'the chat was past its line while questions were answered');
+    assert.ok((await newestShortening(page, sessionId)) > shortened, 'the chat was past its line while questions were answered');
     assert.deepEqual(errors, []);
   } catch (error) {
     if (shown && shots) {
