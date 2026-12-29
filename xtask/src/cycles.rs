@@ -161,7 +161,8 @@ struct CrateGraph {
     edges: BTreeMap<String, BTreeSet<String>>,
 }
 
-fn crate_graphs(root: &Path) -> Result<Vec<CrateGraph>, String> {
+/// Each crate's `src` folder.
+fn crate_sources(root: &Path) -> Result<Vec<PathBuf>, String> {
     let mut sources: Vec<PathBuf> = Vec::new();
     let crates = root.join("crates");
     let mut names: Vec<PathBuf> = fs::read_dir(&crates)
@@ -172,12 +173,30 @@ fn crate_graphs(root: &Path) -> Result<Vec<CrateGraph>, String> {
     sources.extend(names.into_iter().map(|path| path.join("src")));
     sources.push(root.join("src-tauri/src"));
     sources.push(root.join("xtask/src"));
+    Ok(sources)
+}
+
+fn crate_graphs(root: &Path) -> Result<Vec<CrateGraph>, String> {
+    let sources = crate_sources(root)?;
     let patterns = Patterns::new();
     let mut graphs = Vec::new();
     for src in sources.into_iter().filter(|src| src.is_dir()) {
         graphs.push(scan_crate(root, &src, &patterns)?);
     }
     Ok(graphs)
+}
+
+/// Every crate's source files, by repository path, without comments, literals and test code.
+pub(crate) fn source_without_tests(root: &Path) -> Result<Vec<(String, String)>, String> {
+    let patterns = Patterns::new();
+    let mut sources = Vec::new();
+    for src in crate_sources(root)?.into_iter().filter(|src| src.is_dir()) {
+        let (_, infos) = read_crate(root, &src, &patterns)?;
+        let test_files = test_files(&infos);
+        let shipped = infos.into_iter().filter(|info| !below_any(&info.module, &test_files));
+        sources.extend(shipped.map(|info| (info.path, info.text)));
+    }
+    Ok(sources)
 }
 
 struct Patterns {
@@ -217,11 +236,13 @@ struct FileInfo {
 /// A path resolved to an absolute module path inside this crate (other crates are ignored).
 type Bindings = BTreeMap<String, Module>;
 
-fn scan_crate(root: &Path, src: &Path, patterns: &Patterns) -> Result<CrateGraph, String> {
+/// A crate's modules by path, and its files without comments, literals and test items.
+type CrateFiles = (BTreeMap<Module, String>, Vec<FileInfo>);
+
+fn read_crate(root: &Path, src: &Path, patterns: &Patterns) -> Result<CrateFiles, String> {
     let mut files = Vec::new();
     collect_rs(src, &mut files)?;
     files.sort();
-    let ident = crate_ident(src);
     let mut modules: BTreeMap<Module, String> = BTreeMap::new();
     let mut infos: Vec<FileInfo> = Vec::new();
     for file in files {
@@ -253,17 +274,31 @@ fn scan_crate(root: &Path, src: &Path, patterns: &Patterns) -> Result<CrateGraph
         modules.insert(module.clone(), path.clone());
         infos.push(FileInfo { path, module, text, test_modules });
     }
+    Ok((modules, infos))
+}
 
-    // Test-only files: `#[cfg(test)] mod x;` and everything below it.
+/// Test-only files: `#[cfg(test)] mod x;` and everything below it.
+fn test_files(infos: &[FileInfo]) -> BTreeSet<Module> {
     let mut test_files: BTreeSet<Module> = BTreeSet::new();
-    for info in &infos {
+    for info in infos {
         for name in &info.test_modules {
             let mut child = info.module.clone();
             child.push(name.clone());
             test_files.insert(child);
         }
     }
-    let is_test = |module: &Module| test_files.iter().any(|test| module.starts_with(test.as_slice()));
+    test_files
+}
+
+fn below_any(module: &Module, parents: &BTreeSet<Module>) -> bool {
+    parents.iter().any(|parent| module.starts_with(parent.as_slice()))
+}
+
+fn scan_crate(root: &Path, src: &Path, patterns: &Patterns) -> Result<CrateGraph, String> {
+    let ident = crate_ident(src);
+    let (modules, infos) = read_crate(root, src, patterns)?;
+    let test_files = test_files(&infos);
+    let is_test = |module: &Module| below_any(module, &test_files);
 
     // Definitions, re-exports and glob re-exports per file.
     let mut definitions: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();

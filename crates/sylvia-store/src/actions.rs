@@ -126,6 +126,8 @@ fn one_row(
             (0..width).map(|index| row.get::<_, Value>(index)).collect::<Result<Vec<_>, _>>()
         })
         .optional()?;
+    #[cfg(feature = "read-meter")]
+    crate::read_meter::decoded(query, row.as_slice());
     Ok(row)
 }
 

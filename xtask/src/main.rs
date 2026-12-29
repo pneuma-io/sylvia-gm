@@ -30,6 +30,7 @@ mod stage;
 mod state_draft;
 mod update_key;
 mod util;
+mod whole_reads;
 
 const HELP: &str = "Sylvia GM maintainer tooling (see xtask/README.md for the release flow)
 
@@ -84,6 +85,8 @@ Checks
                               xtask/ratchet-changes/, a harness limit is missing from
                               docs/architecture/harness-limits.md, or a difference isn't a file of
                               its own in docs/rust-port/differences/
+  whole-reads                 fail when a place that loads a whole campaign or chat isn't in
+                              xtask/whole-reads.txt, or a line there matches no place
   owner-features              fail when the shipped owner enables test-only features or crates
   deps                        fail when the dependencies between workspace crates differ from
                               xtask/crate-deps.txt
@@ -123,6 +126,7 @@ fn main() {
         "audit" => audit::main(&root, rest),
         "cycles" => cycles::main(&root, rest),
         "ratchet" => ratchet::main(&root, rest),
+        "whole-reads" => whole_reads::main(&root, rest),
         "owner-features" => owner_features::main(&root, rest),
         "deps" => deps::main(&root, rest),
         "browser-check" => browser_check::main(&root, rest),

@@ -63,6 +63,8 @@ pub(crate) fn named_rows(
     let rows = statement
         .query_map(values, |row: &Row<'_>| (0..width).map(|index| row.get::<_, Value>(index)).collect())?;
     let rows = rows.collect::<Result<Vec<Vec<Value>>, _>>()?;
+    #[cfg(feature = "read-meter")]
+    crate::read_meter::decoded(query, &rows);
     Ok((columns, rows))
 }
 

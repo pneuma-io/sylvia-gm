@@ -16,7 +16,8 @@
 #
 # The parts:
 #   lint                 rustfmt and clippy on every crate and on the desktop host (src-tauri),
-#                        the import-cycle guard (`cargo xtask cycles`), the ratchet (`cargo xtask
+#                        the import-cycle guard (`cargo xtask cycles`), the loads of a whole
+#                        campaign or chat (`cargo xtask whole-reads`), the ratchet (`cargo xtask
 #                        ratchet`), the shipped owner's feature gates (`cargo xtask
 #                        owner-features`), the allowed dependencies between workspace crates
 #                        (`cargo xtask deps`), the crates a browser page runs compiled for it
@@ -173,6 +174,8 @@ part_lint() {
   # No new import cycle of more than three files (xtask/cycles-allowlist.txt names the knots
   # still waiting to be broken).
   cargo xtask cycles || return 1
+  # Nothing new loads a whole campaign or chat (xtask/whole-reads.txt names what still does).
+  cargo xtask whole-reads || return 1
   # Counts that may only fall, and every harness limit registered (xtask/src/ratchet.rs).
   cargo xtask ratchet || return 1
   # The shipped owner carries no test-only features or crates (xtask/src/owner_features.rs).

@@ -1,0 +1,94 @@
+# Every place that loads a whole campaign or a whole chat (`cargo xtask whole-reads`).
+#
+# A line is `<file> <function> <read> <times>`, under why it is there. The list only shrinks: a new
+# place reads the campaign as it stands, the chat's own record, or what is new since a known point.
+
+[the reads themselves, and what an owner's port answers with where it has no read of its own (test owners)]
+crates/sylvia-agent/src/owner_port.rs campaign_action_events snapshot 1
+crates/sylvia-agent/src/owner_port.rs campaign_head snapshot 1
+crates/sylvia-agent/src/owner_port.rs campaign_head_and_talk snapshot 1
+crates/sylvia-agent/src/owner_port.rs campaign_talk canonical_replay 1
+crates/sylvia-agent/src/owner_port.rs committed_action_ids snapshot 1
+crates/sylvia-agent/src/owner_port.rs events_of_actions snapshot 1
+crates/sylvia-agent/src/owner_port.rs results_committed_after snapshot 1
+crates/sylvia-agent/src/owner_port.rs session_context_since session_context 1
+crates/sylvia-agent/src/owner_port.rs session_evidence session_context 1
+crates/sylvia-agent/src/owner_port.rs session_record session_context 1
+crates/sylvia-app/src/authority/content_reads.rs active_dm_context session_context 1
+crates/sylvia-app/src/authority/sequence_owner.rs campaign_session_contexts campaign_session_contexts 1
+crates/sylvia-app/src/authority/snapshots.rs snapshot snapshot 1
+crates/sylvia-app/src/builder_session_migration.rs session_context session_context 1
+crates/sylvia-owner/src/owner_reads.rs canonical_replay canonical_replay 1
+crates/sylvia-owner/src/owner_reads.rs session_context session_context 1
+crates/sylvia-owner/src/owner_reads.rs snapshot snapshot 1
+crates/sylvia-store/src/owner_sessions.rs raw_context session_context 1
+crates/sylvia-store/src/owner_sessions.rs session_context raw_context 1
+
+[the player waits for it on a press, a reply, Stop, Retry or the page: each goes]
+crates/sylvia-agent/src/provider_session/ledger_route.rs ledger_hooks session_context 1
+crates/sylvia-agent/src/provider_session/messages.rs messages_with session_context 1
+crates/sylvia-agent/src/provider_session/request.rs stream_round session_context 1
+crates/sylvia-agent/src/session_loop/campaign/retry.rs retry_failed session_context 1
+crates/sylvia-agent/src/session_loop/campaign/run.rs canonical_since canonical_replay 1
+crates/sylvia-agent/src/session_loop/campaign/run.rs record_interrupted_terminal session_context 1
+crates/sylvia-app/src/action_sequences.rs last_attempt_commit campaign_session_contexts 1
+crates/sylvia-app/src/action_sequences.rs last_attempt_commit_in_store campaign_session_contexts 1
+crates/sylvia-app/src/authority/advancement.rs level_up_choice_text session_context 1
+crates/sylvia-app/src/authority/narration_attempts.rs campaign_ending_choice_text session_context 1
+crates/sylvia-app/src/authority/narration_attempts.rs redirect_narration session_context 1
+crates/sylvia-app/src/authority/player_projection.rs interruption_saved_changes campaign_session_contexts 1
+crates/sylvia-app/src/authority/player_projection.rs player_projection snapshot 1
+crates/sylvia-app/src/authority/player_projection.rs project campaign_session_contexts 1
+crates/sylvia-app/src/authority/player_projection.rs project snapshot 1
+crates/sylvia-app/src/authority/player_reads.rs player_response_reservations campaign_session_contexts 1
+crates/sylvia-owner/src/chat_start.rs session_exists session_context 1
+crates/sylvia-owner/src/commands/sessions/run_control.rs handle_manual_retry_session session_context 1
+crates/sylvia-store/src/owner_sessions.rs agent_session_work_since raw_context 1
+
+[works on the whole campaign or chat, once, when the player asks for just that]
+crates/sylvia-app/src/authority/campaign_rules_update.rs review campaign_session_contexts 1
+crates/sylvia-app/src/authority/campaign_rules_update.rs review snapshot 1
+crates/sylvia-app/src/authority/campaign_sequels.rs campaign_sequel_context snapshot 1
+crates/sylvia-app/src/authority/campaign_sequels.rs preview snapshot 1
+crates/sylvia-app/src/authority/snapshots.rs desktop_snapshot snapshot 1
+crates/sylvia-app/src/builder_session_migration.rs migrate_legacy_builder_chats session_context 1
+crates/sylvia-app/src/import_repair_sessions.rs start_import_repair_chat session_context 1
+crates/sylvia-owner/src/commands/sessions/reads.rs handle_session_context session_context 1
+
+[a new campaign, before there is any play in it]
+crates/sylvia-app/src/authority/guided.rs bind_guided_campaign_basis session_context 1
+crates/sylvia-app/src/authority/guided.rs finalize_campaign_construction session_context 1
+crates/sylvia-app/src/authority/guided.rs guided_answer_value session_context 1
+crates/sylvia-app/src/authority/guided.rs start_guided_creation_subflow session_context 1
+crates/sylvia-app/src/authority/guided.rs start_interview_builder_chat session_context 1
+crates/sylvia-app/src/authority/package_candidates.rs publish_builder_package_candidate session_context 1
+crates/sylvia-app/src/authority/package_candidates.rs publish_builder_package_candidate snapshot 1
+crates/sylvia-app/src/ready_campaigns.rs start_held snapshot 1
+crates/sylvia-lab/src/host.rs begin session_context 1
+crates/sylvia-owner/src/commands/campaigns/guided.rs handle_start_guided_creation_subflow session_context 4
+crates/sylvia-owner/src/commands/campaigns/guided.rs profile_target_available session_context 1
+crates/sylvia-owner/src/commands/campaigns/library.rs handle_save_reusable_campaign_plan session_context 1
+crates/sylvia-owner/src/commands/campaigns/one_prompt.rs handle_one_prompt_build_status session_context 1
+crates/sylvia-owner/src/commands/campaigns/one_prompt.rs plan_chat snapshot 1
+crates/sylvia-owner/src/commands/sessions/opening_size.rs handle_opening_size session_context 1
+crates/sylvia-owner/src/commands/sessions/run_control.rs handle_start_dm_session session_context 1
+crates/sylvia-owner/src/preflight.rs preflight_guided_start session_context 1
+crates/sylvia-store/src/owner_sessions.rs with_interview raw_context 1
+crates/sylvia-store/src/plan_handoff.rs record_builder_evidence session_context 1
+
+[a Builder chat, which loads itself for each message]
+crates/sylvia-agent/src/builder/submit.rs participant_selections session_context 1
+crates/sylvia-agent/src/builder/submit.rs publish_ruleset_candidate session_context 1
+crates/sylvia-agent/src/session_loop/campaign/builder.rs run_builder_with_session_work session_context 1
+crates/sylvia-owner/src/commands/sessions/run_control.rs handle_submit_session_input session_context 2
+crates/sylvia-store/src/owner_sessions.rs builder_session_work raw_context 2
+
+[a Ruleset's own tests, on a campaign of a few steps]
+crates/sylvia-agent/src/builder/ruleset_tests/runner.rs play_resume session_context 1
+crates/sylvia-agent/src/builder/ruleset_tests/runner.rs play_retry session_context 1
+crates/sylvia-agent/src/builder/ruleset_tests/runner.rs play_rules_update session_context 1
+crates/sylvia-agent/src/builder/ruleset_tests/runner.rs play_turn session_context 1
+crates/sylvia-agent/src/builder/ruleset_tests/runner.rs values_not_worked_out snapshot 1
+
+[another thing with the same name]
+crates/sylvia-app/src/package_mechanic.rs spatial_snapshot snapshot 1

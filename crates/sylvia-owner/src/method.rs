@@ -10,6 +10,9 @@ macro_rules! methods {
         }
 
         impl Method {
+            /// Every method, in the order they are declared.
+            pub const ALL: &[Self] = &[$(Self::$variant,)+];
+
             pub fn parse(name: &str) -> Option<Self> {
                 match name {
                     $($name => Some(Self::$variant),)+
