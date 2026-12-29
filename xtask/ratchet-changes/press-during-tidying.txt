@@ -1,0 +1,3 @@
+# The test of a press while the chat is tidied away plays Riichi Mahjong, which is quick to start: six lines name the
+# ruleset, its table, the call that starts a game and the call a press becomes.
+ruleset-names crates/sylvia-owner +6

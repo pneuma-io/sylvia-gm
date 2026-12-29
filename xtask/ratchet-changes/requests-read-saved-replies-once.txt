@@ -1,0 +1,3 @@
+# Reading a request's saved replies in one read asks twice whether a value `is_object`. That is a question to a JSON
+# value; a ruleset happens to declare the same word.
+ruleset-names crates/sylvia-agent +2
