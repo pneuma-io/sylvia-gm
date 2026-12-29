@@ -13,6 +13,8 @@ pub(super) const MAX_TOTAL_CELLS: i64 = 4_000_000;
 pub(super) const MAX_GEOMETRY: usize = 20_000;
 pub(super) const MAX_ENTITIES: usize = 5_000;
 const MAX_ZONES: usize = 5_000;
+/// The most grid cells one cell-set zone may list (the effect step's limit too).
+pub(super) const MAX_ZONE_CELLS: usize = 1_024;
 const MAX_TERRAIN: usize = 100_000;
 const MAX_JSON_DEPTH: usize = 24;
 const MAX_JSON_NODES: usize = 100_000;
@@ -346,6 +348,55 @@ pub(super) fn volume_box(value: &Json, bounds: &Bounds, code: &'static str, path
     Ok(json!({"kind": "box", "min": lower, "max": upper}))
 }
 
+/// A zone made of grid cells: each `[x, y]` inside the map and listed once, kept in
+/// terrain order (by y, then x), running from `elevation` up `height`.
+fn cells_shape(
+    value: &Json,
+    bounds: &Bounds,
+    axis_cells: [i64; 2],
+    code: &'static str,
+    path: &str,
+) -> Admit<Json> {
+    let item = object(value, &["kind", "cells", "elevation", "height"], code, path)?;
+    let listed = array(&item["cells"], 1, MAX_ZONE_CELLS, code, &format!("{path}.cells"))?;
+    let mut cells = Vec::with_capacity(listed.len());
+    let mut seen = std::collections::HashSet::new();
+    for (index, raw) in listed.iter().enumerate() {
+        let cell_path = format!("{path}.cells[{index}]");
+        let [x, y] = cell(raw, code, &cell_path)?;
+        if x >= axis_cells[0] || y >= axis_cells[1] {
+            return reject("Zone cell is outside map bounds", OUT_OF_BOUNDS, cell_path);
+        }
+        if !seen.insert((x, y)) {
+            return reject("Zone cells must be unique", DUPLICATE_ID, cell_path);
+        }
+        cells.push([x, y]);
+    }
+    cells.sort_by_key(|[x, y]| (*y, *x));
+    let elevation = number(&item["elevation"], None, code, &format!("{path}.elevation"))?;
+    let height = number(&item["height"], Some(POSITIVE), code, &format!("{path}.height"))?;
+    let bottom = float(&elevation);
+    if bottom < bounds.lower[2] || bottom + float(&height) > bounds.upper[2] {
+        return reject("Cell zone is outside map bounds", OUT_OF_BOUNDS, path);
+    }
+    Ok(json!({"kind": "cells", "cells": cells, "elevation": elevation, "height": height}))
+}
+
+/// A zone's shape: a box, an upright cylinder, or a set of grid cells. Queries take only the
+/// first two ([`shape`]).
+fn zone_shape(
+    value: &Json,
+    bounds: &Bounds,
+    axis_cells: [i64; 2],
+    code: &'static str,
+    path: &str,
+) -> Admit<Json> {
+    if value.get("kind") == Some(&json!("cells")) {
+        return cells_shape(value, bounds, axis_cells, code, path);
+    }
+    shape(value, bounds, code, path)
+}
+
 /// A box or an upright cylinder.
 pub(super) fn shape(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> Admit<Json> {
     let Json::Object(map) = value else { return reject("Spatial shape must be an object", code, path) };
@@ -556,9 +607,9 @@ fn validate_scene(payload: &JsonMap) -> Result<JsonMap, SpatialError> {
         let item = object(raw, ZONE_KEYS, code, &path)?;
         let item_id = unique_identity(item, &mut seen_ids, &path)?;
         same_map(item, &map_id, &path)?;
-        let zone_shape = shape(&item["shape"], &bounds, code, &format!("{path}.shape"))?;
+        let admitted_shape = zone_shape(&item["shape"], &bounds, axis_cells, code, &format!("{path}.shape"))?;
         let meta = metadata(&item["metadata"], code, &format!("{path}.metadata"))?;
-        zones.push(json!({"id": item_id, "map_id": map_id, "shape": zone_shape, "metadata": meta}));
+        zones.push(json!({"id": item_id, "map_id": map_id, "shape": admitted_shape, "metadata": meta}));
     }
     sort_by_id(&mut zones);
 
