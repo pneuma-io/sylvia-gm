@@ -123,10 +123,12 @@ fn the_last_builds_saves_take_these_rules() {
     }
 }
 
-/// The rules without one field of one creature, which a campaign may have saved.
+/// The rules without one field of one creature, which a campaign may have saved. No schema of the rules asks
+/// for this one, so without it they are still rules.
 fn without_the_wolfs_rating(yaml: &str) -> String {
-    let field = "      challenge_rating_eighths: 2\n";
-    let wolf = yaml.find("\n    wolf:\n").expect("the wolf's stat block");
+    let field = "      challenge_rating: ";
+    let wolf = yaml.find("\n    \"Wolf\":\n").expect("the wolf's entry");
     let at = wolf + yaml[wolf..].find(field).expect("its rating");
-    format!("{}{}", &yaml[..at], &yaml[at + field.len()..])
+    let end = at + yaml[at..].find('\n').expect("the line's end") + 1;
+    format!("{}{}", &yaml[..at], &yaml[end..])
 }
