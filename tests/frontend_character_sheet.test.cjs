@@ -135,6 +135,13 @@ test('a spell whose offered cast lacks an input its cast requires is asked of th
   const listed = api.panelMarkup(sheet);
   assert.deepEqual(cards(listed), ['ice_knife', 'magic_missile']);
   assert.deepEqual(askedSpells(listed), ['Guidance']);
+  // A Ruleset that gives the size of Ice Knife's burst finds the creatures in it: one target is enough.
+  const [knife, ...others] = offered('cast');
+  map.data.entities.find((/** @type {any} */ entity) => entity.id === 'hero').castable_spells = [
+    { ...knife, targeting: { action: 'cast', shape: 'sphere', size: 5 } },
+    ...others,
+  ];
+  assert.deepEqual(cards(api.panelMarkup(sheet)), ['ice_knife', 'magic_missile']);
   map.actions.push({ ...cast, id: 'skilled', params: { ...cast.params, selected_skill: 'athletics' } });
   map.data.entities.find((/** @type {any} */ entity) => entity.id === 'hero').castable_spells = offered('skilled');
   assert.deepEqual(cards(api.panelMarkup(sheet)), ['guidance', 'magic_missile']);

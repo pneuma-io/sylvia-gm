@@ -23,11 +23,12 @@ pub async fn action_sequence_narration_facts(
     if action_ids.is_empty() {
         return Ok(None);
     }
-    let snapshot = owner.snapshot(campaign_id).await?;
+    let ids: Vec<&str> = action_ids.iter().filter_map(Json::as_str).collect();
+    let events = owner.events_of_actions(campaign_id, &ids).await?;
     let mut committed = Vec::with_capacity(action_ids.len());
     for action_id in action_ids {
         let found = |kind: CanonicalEventType| {
-            snapshot.events.iter().find(|event| {
+            events.iter().find(|event| {
                 // `event.action_id == action_id`: a JSON null equals a missing identity.
                 event.event_type == kind
                     && match &action_id {

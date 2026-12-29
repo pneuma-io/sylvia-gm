@@ -6,6 +6,7 @@ use super::content_reads::{
     campaign_secret_catalog, catalog_on, optional_dm_session_plan, retained_preparation,
 };
 use crate::common::rejected;
+use std::collections::HashMap;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::ModelDecisionBoundary;
 use sylvia_domain::campaign_ending::{ending_progress_id, intended_endings};
@@ -53,6 +54,22 @@ pub async fn provider_continuation(
         .await
 }
 
+/// [`provider_continuation`] of each given response that has one, in one read.
+pub async fn provider_continuations(
+    store: &StoreHandle,
+    session_id: &str,
+    response_ids: &[String],
+    provider_id: &str,
+    model_id: &str,
+) -> StoreResult<HashMap<String, StoreResult<Json>>> {
+    let _operation = store.operation()?;
+    let (session_id, response_ids, provider_id, model_id) =
+        (session_id.to_owned(), response_ids.to_owned(), provider_id.to_owned(), model_id.to_owned());
+    store
+        .call(move |store| store.provider_continuations(&session_id, &response_ids, &provider_id, &model_id))
+        .await
+}
+
 /// Only the selected participant's private provider-compatible history.
 pub async fn actor_context(
     store: &StoreHandle,
@@ -90,8 +107,9 @@ pub(super) fn preparation_boundary_on(
     if !declared.contains_key("preparation") {
         return Ok(None);
     }
-    crate::decision_scope::project_campaign_preparation_scope(&head.state, &declared)
-        .map_err(super::snapshots::projection_rejected)
+    let state = super::level_trial::in_play(store, &head.state, &declared)?;
+    crate::decision_scope::project_campaign_preparation_scope(&state, &declared)
+        .map_err(super::common::projection_rejected)
 }
 
 /// The Ruleset-declared Player or GM decision boundary now, through
@@ -109,8 +127,9 @@ pub async fn model_decision_boundary(
             let Some(declared) = super::content_reads::decision_scope_declaration(store, &head.state)? else {
                 return Ok(None);
             };
-            crate::decision_scope::project_model_decision_scope(&head.state, &declared)
-                .map_err(super::snapshots::projection_rejected)
+            let state = super::level_trial::in_play(store, &head.state, &declared)?;
+            crate::decision_scope::project_model_decision_scope(&state, &declared)
+                .map_err(super::common::projection_rejected)
         })
         .await
 }

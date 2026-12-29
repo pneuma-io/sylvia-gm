@@ -209,6 +209,63 @@ fn a_name_a_call_asks_for_that_its_tool_never_sets_is_found() {
     assert!(finding.line.is_some(), "{finding:?}");
 }
 
+/// The coin ruleset's Builder source with `steps` after its flip.
+fn source_with(steps: &str) -> String {
+    let flip = "      store_as: _result\n";
+    assert_eq!(SOURCE.matches(flip).count(), 1, "one flip");
+    SOURCE.replacen(flip, &format!("{flip}{steps}"), 1)
+}
+
+/// An app that doesn't know a step or a question names what it lacks only if the package says it
+/// needs it. Builder says so by itself; a package written by hand isn't installed until it does.
+#[test]
+fn a_ruleset_says_which_newer_steps_it_uses() {
+    let step =
+        "    - dry_run:\n        do:\n        - set:\n            field: _clear\n            value: true\n";
+    let way = "    - spatial_query:\n        scene: state.scene\n        operation: path\n        query:\n          \
+               map_id: hall\n          start: [0, 0]\n          away_from: [3, 3]\n          max_cost: 2\n          \
+               allow_diagonal: true\n          corner_policy: forbid_cutting\n          \
+               include_entities: false\n          max_steps: 100\n      store_as: _way\n";
+    let word_only = "    - set:\n        field: _dry_run\n        value: 1\n";
+    for (steps, word, needs) in [
+        (step, "dry_run", Some("dry_run.v1")),
+        (way, "away_from", Some("spatial_path_away.v1")),
+        (word_only, "", None),
+    ] {
+        let compiled = compile_ruleset_source(source_with(steps).as_bytes()).expect("it compiles");
+        let said = |draft: &JsonMap| -> Vec<String> {
+            let requires = draft["compatibility"]["requires"].as_array().expect("what it needs");
+            requires.iter().map(|need| need.as_str().unwrap().to_owned()).collect()
+        };
+        let newer = ["dry_run.v1", "spatial_path_away.v1"];
+        let mut named = said(&compiled.draft.record);
+        named.retain(|need| newer.contains(&need.as_str()));
+        assert_eq!(named, Vec::from_iter(needs.map(str::to_owned)), "what Builder says for {steps}");
+
+        let admitted = |lacks: Option<&str>| {
+            let mut draft = compiled.draft.clone();
+            let requires = draft.record["compatibility"]["requires"].as_array_mut().unwrap();
+            requires.retain(|need| need.as_str() != lacks);
+            let archive = materialize_package_archive(&[draft]).expect("it archives");
+            admit_package_archive(&archive.archive).expect("the archive admits")
+        };
+        let install = |lacks: Option<&str>| {
+            crate::package_library::validate_admitted_package_runtimes(&admitted(lacks))
+        };
+        install(None).expect("it installs");
+        let Some(needs) = needs else { continue };
+        let refused = install(Some(needs)).expect_err("it isn't installed");
+        let [why] = refused.diagnostics() else { panic!("one reason: {refused:?}") };
+        assert_eq!(why.path.as_deref(), Some("$.compatibility.requires"));
+        assert_eq!(
+            why.message,
+            format!("the runtime uses {word}, and the package doesn't say it needs '{needs}'")
+        );
+        let checked = check_package(&admitted(Some(needs)));
+        assert!(checked.iter().any(|finding| finding.message == why.message), "{checked:#?}");
+    }
+}
+
 /// The coin flip asks another tool to count, without saying what.
 #[test]
 fn a_required_input_a_call_leaves_out_is_found() {

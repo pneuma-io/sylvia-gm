@@ -25,17 +25,27 @@ pub const PACKAGE_RUNTIME_FORMAT: i64 = 1;
 pub const ENGINE_FEATURE_SPATIAL_MUTATION: &str = "spatial_mutation.v1";
 pub const ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY: &str = "spatial_path_moving_entity.v1";
 pub const ENGINE_FEATURE_SPATIAL_CLEARANCE: &str = "spatial_clearance.v1";
+/// A `path` query that leads away from a point.
+pub const ENGINE_FEATURE_SPATIAL_PATH_AWAY: &str = "spatial_path_away.v1";
+/// The `dry_run` step.
+pub const ENGINE_FEATURE_DRY_RUN: &str = "dry_run.v1";
 pub const ENGINE_FEATURE_SHOT_EFFECTS: &str = "shot_effects.v1";
 pub const ENGINE_FEATURE_EFFECTS: &str = "effects.v1";
+pub const ENGINE_FEATURE_CHARACTER_FEATURES: &str = "character_features.v1";
+/// A character validation that lists, under `replaces`, the values the rules work out themselves.
+pub const ENGINE_FEATURE_CHARACTER_REPLACES: &str = "character_replaces.v1";
 pub const ENGINE_FEATURE_PANEL_WORKSPACES: &str = "panel_workspaces.v1";
 pub const ENGINE_FEATURE_TACTICAL_GRID: &str = "tactical_grid.v1";
 /// The runtime's `character_building` section. A Sylvia without it plays such a package with the
 /// section unread, so a package that has the section requires the feature.
 pub const ENGINE_FEATURE_CHARACTER_BUILDING: &str = "character_building.v1";
+/// A loop `along_route`, and what the route queries take and give for pricing a move.
+pub const ENGINE_FEATURE_SPATIAL_ROUTE_PRICING: &str = "spatial_route_pricing.v1";
 
 pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "spatial_circle_overlap.v1",
     "spatial_circle_route.v1",
+    ENGINE_FEATURE_SPATIAL_ROUTE_PRICING,
     "player_action_preflight.v1",
     "player_action_preflight_path.v1",
     PRIVATE_STATE_FEATURE,
@@ -45,6 +55,8 @@ pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     ENGINE_FEATURE_SPATIAL_MUTATION,
     ENGINE_FEATURE_SPATIAL_PATH_MOVING_ENTITY,
     ENGINE_FEATURE_SPATIAL_CLEARANCE,
+    ENGINE_FEATURE_SPATIAL_PATH_AWAY,
+    ENGINE_FEATURE_DRY_RUN,
     ENGINE_FEATURE_SHOT_EFFECTS,
     ENGINE_FEATURE_EFFECTS,
     ENGINE_FEATURE_PANEL_WORKSPACES,
@@ -59,6 +71,8 @@ pub const SUPPORTED_ENGINE_FEATURES: &[&str] = &[
     "runtime_immutable_collections.v1",
     "entity_creation.v1",
     ENGINE_FEATURE_CHARACTER_BUILDING,
+    ENGINE_FEATURE_CHARACTER_FEATURES,
+    ENGINE_FEATURE_CHARACTER_REPLACES,
 ];
 
 str_enum! {
@@ -115,14 +129,14 @@ impl Renderer {
 
 const UI_PLACEMENTS: &[&str] = &["docked", "floating", "window"];
 /// The most actions one surface may declare.
-const MAX_SURFACE_ACTIONS: usize = 24;
+const MAX_SURFACE_ACTIONS: usize = 32;
 /// What a panel action's declared cost may say. The panels read it to explain, in the player's
 /// words, why the action can't be taken now; the package tool's own checks still decide.
 const ACTION_COST_KEYS: &[&str] = &["economy", "resource", "item", "when", "class"];
 const ACTION_ECONOMIES: &[&str] = &["action", "bonus_action", "reaction", "movement", "none"];
 const ACTION_WHEN: &[&str] = &["own_turn", "in_combat", "outside_combat", "any"];
 /// What a rules action may declare about who has it and where its choices come from.
-const CONTROL_DECLARATION_KEYS: &[&str] = &["granted_when", "choices"];
+const CONTROL_DECLARATION_KEYS: &[&str] = &["granted_when", "replaces", "choices", "per_feature"];
 
 fn validate_action_cost(cost: &Json) -> DomainResult<()> {
     let cost = object(cost, "UI surface action cost")?;
@@ -892,6 +906,19 @@ fn ui_surface(value: &Json, capabilities: &[String], tools: &[String]) -> Domain
     if actions.len() > MAX_SURFACE_ACTIONS {
         return Err(self::value("UI surface declares too many actions"));
     }
+    // A control stands in for another one of its own panel. The rest of what makes that work is the
+    // ruleset check's.
+    for (index, action) in actions.iter().enumerate() {
+        let Some(older) = action.get("replaces") else { continue };
+        let named =
+            actions.iter().enumerate().any(|(at, other)| at != index && other.get("id") == Some(older));
+        if !named {
+            return Err(self::value(&format!(
+                "UI surface action {} replaces {older}, which isn't another action on its panel",
+                action["id"]
+            )));
+        }
+    }
     let mut actor_references: Vec<Json> = Vec::new();
     for action in &actions {
         let binds_actor = match action.get("bindings") {
@@ -1497,7 +1524,49 @@ mod tests {
     }
 
     fn crew_admitted(action: Json) -> bool {
-        ui_surface(&crew_panel(action), &["example.crew".to_owned()], &["raise_flag".to_owned()]).is_ok()
+        crew_panel_admitted(&crew_panel(action))
+    }
+
+    fn crew_panel_admitted(panel: &Json) -> bool {
+        ui_surface(panel, &["example.crew".to_owned()], &["raise_flag".to_owned()]).is_ok()
+    }
+
+    /// A list may say which of its values belong there, in one expression's text.
+    #[test]
+    fn a_choice_may_say_which_values_belong() {
+        let filtered = |belongs: Json| {
+            json!({"id": "raise", "label": "Raise a flag", "intent": "raise_flag", "params": {},
+                   "bindings": {"sailor": "actor"}, "granted_when": "true",
+                   "choices": {"flag": {"from": "state.flags", "where": belongs}}})
+        };
+        assert!(crew_admitted(filtered(json!("value != 'black'"))));
+        for refused in [json!(true), json!(""), json!(["value != 'black'"]), Json::Null] {
+            assert!(!crew_admitted(filtered(refused.clone())), "{refused}");
+        }
+        // It belongs to a list, not to the control.
+        let mut control = filtered(json!("value != 'black'"));
+        control["where"] = json!("true");
+        assert!(!crew_admitted(control));
+    }
+
+    /// The older control has to be there, beside the one that replaces it.
+    #[test]
+    fn a_control_replaces_another_one_on_its_panel() {
+        let newer = |older: &str| {
+            json!({"id": "raise", "label": "Raise a flag", "intent": "raise_flag", "params": {},
+                   "bindings": {"sailor": "actor"}, "granted_when": "true", "replaces": older})
+        };
+        let mut panel = crew_panel(newer("hail"));
+        assert!(!crew_panel_admitted(&panel), "no other control");
+        let hail = json!({"id": "hail", "label": "Hail", "say": "I hail."});
+        panel["actions"] = json!([hail, newer("hail")]);
+        assert!(crew_panel_admitted(&panel));
+        panel["actions"] = json!([newer("hail"), hail]);
+        assert!(crew_panel_admitted(&panel), "in either order");
+        for missing in ["raise", "wave", "Hail"] {
+            panel["actions"] = json!([hail, newer(missing)]);
+            assert!(!crew_panel_admitted(&panel), "{missing}");
+        }
     }
 
     /// A control may say who has it and where its choices come from; their shapes are checked on
@@ -1519,6 +1588,11 @@ mod tests {
             json!({"id": "hail", "label": "Hail", "say": "I hail.", "granted_when": "true"})
         ));
         assert!(!crew_admitted(json!({"id": "hail", "label": "Hail", "say": "I hail.", "choices": {}})));
+        assert!(!crew_admitted(control(json!({"replaces": ""}))));
+        assert!(!crew_admitted(control(json!({"replaces": ["hail"]}))));
+        assert!(!crew_admitted(
+            json!({"id": "hail", "label": "Hail", "say": "I hail.", "replaces": "raise"})
+        ));
         assert!(!crew_admitted(control(json!({"granted_when": ""}))));
         assert!(!crew_admitted(control(json!({"granted_when": 1}))));
         assert!(!crew_admitted(control(
@@ -1527,14 +1601,29 @@ mod tests {
         assert!(!crew_admitted(control(json!({"choices": {"height": {"range": {"min": "1"}}}}))));
     }
 
-    /// A surface may declare up to 24 actions.
+    /// A control may stand for every feature a character can use; who has each is the feature's.
     #[test]
-    fn a_surface_declares_at_most_24_actions() {
+    fn a_control_may_stand_for_every_feature() {
+        let control = |per_feature: Json| {
+            crew_admitted(json!({"id": "use", "label": "Use a feature", "intent": "raise_flag", "params": {},
+                                 "bindings": {"sailor": "actor"}, "per_feature": per_feature}))
+        };
+        assert!(control(json!(true)));
+        assert!(!control(json!(false)));
+        assert!(!control(json!("true")));
+        assert!(!crew_admitted(
+            json!({"id": "hail", "label": "Hail", "say": "I hail.", "per_feature": true})
+        ));
+    }
+
+    /// A surface may declare up to 32 actions.
+    #[test]
+    fn a_surface_declares_at_most_32_actions() {
         let action = |index: usize| json!({"id": format!("say-{index}"), "label": "Say", "say": "Hello."});
         let mut surface = with_action(action(0));
-        surface["actions"] = Json::Array((0..24).map(action).collect());
+        surface["actions"] = Json::Array((0..32).map(action).collect());
         assert!(admitted(&surface));
-        surface["actions"] = Json::Array((0..25).map(action).collect());
+        surface["actions"] = Json::Array((0..33).map(action).collect());
         assert!(!admitted(&surface));
     }
 }

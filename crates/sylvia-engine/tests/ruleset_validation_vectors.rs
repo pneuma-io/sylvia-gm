@@ -183,7 +183,7 @@ fn the_shipped_srd_lite_validates_cleanly() {
 
 /// Ruleset steps added since 0.4.1 (`ledger/port-differences.md` row VE5): the recorded
 /// declarations are 0.4.1's, so the comparison leaves these out after checking they are declared.
-const ADDED_STEPS: [&str; 1] = ["play_effect"];
+const ADDED_STEPS: [&str; 5] = ["dry_run", "feature", "moment", "period", "play_effect"];
 
 fn without_added<'a>(items: &[&'a str]) -> Vec<&'a str> {
     for added in ADDED_STEPS {
@@ -192,11 +192,16 @@ fn without_added<'a>(items: &[&'a str]) -> Vec<&'a str> {
     items.iter().copied().filter(|item| !ADDED_STEPS.contains(item)).collect()
 }
 
-/// Fields added to existing steps since 0.4.1 (row VE6): a step's kind of entity, an offer's option that
-/// means "no" (`differences/question-set-aside.md`), and that a name in a `set` may never have been set.
-/// The comparison leaves each out after checking it is the step's last field.
-const ADDED_FIELDS: [(&str, &str); 3] =
-    [("create_entity", "kind"), ("request_choice", "decline"), ("set", "unset_names")];
+/// Fields added to existing steps since 0.4.1 (row VE6): a step's kind of entity, a loop that prices or
+/// walks a route (`differences/a-crowd-is-walked-through.md`), an offer's option that means "no"
+/// (`differences/question-set-aside.md`), and that a name in a `set` may never have been set. The
+/// comparison leaves each out after checking it is the step's last field.
+const ADDED_FIELDS: [(&str, &str); 4] = [
+    ("create_entity", "kind"),
+    ("for_each", "along_route"),
+    ("request_choice", "decline"),
+    ("set", "unset_names"),
+];
 
 fn without_added_fields<'a>(step: &str, fields: &[&'a str]) -> Vec<&'a str> {
     let mut fields = fields.to_vec();

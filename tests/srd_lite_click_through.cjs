@@ -318,31 +318,53 @@ async function castAtWolf(page, hero, spell, name) {
   return result;
 }
 
-/** Press the mouse on the map at the place [x, y] of the road, in feet: the place itself, since the mouse
- * stands on whole pixels. */
-async function clickMap(page, hero, [x, y]) {
-  // The map is drawn anew after a click on it: wait for both tokens and for open ground at the place.
-  const spot = await page.waitForFunction(
-    ([ids, x, y]) => {
-      const world = document.querySelector('.ruleset-map-panel .tactical-world');
-      const drawn = ids.every((id) => world?.querySelector(`[data-tactical-entity="${id}"]`)?.getBoundingClientRect().width);
-      const box = world?.getBoundingClientRect();
-      // The road runs from -30 to 40 ft east and from -30 to 30 ft south.
-      const at = drawn && {
-        x: Math.round(box.x + ((x + 30) / 70) * box.width),
-        y: Math.round(box.y + ((y + 30) / 60) * box.height),
-      };
-      return (
-        at &&
-        document.elementFromPoint(at.x, at.y) === world && {
-          ...at,
-          ground: [((at.x - box.x) / box.width) * 70 - 30, ((at.y - box.y) / box.height) * 60 - 30],
-        }
-      );
-    },
-    [[hero.id, WOLF], x, y],
+/** The place [x, y] in feet on the map as it is drawn now: where it lies on the screen, `ground` when it is open
+ * to a click, and `away`, how far the map has to scroll, when it lies outside the part in view. Nothing until both
+ * tokens are drawn. */
+function placeOnMap([ids, x, y]) {
+  const view = document.querySelector('.ruleset-map-panel .tactical-scroll');
+  const world = view?.querySelector('.tactical-world');
+  if (!ids.every((id) => world?.querySelector(`[data-tactical-entity="${id}"]`)?.getBoundingClientRect().width))
+    return null;
+  const [box, edge] = [world.getBoundingClientRect(), view.getBoundingClientRect()];
+  // The part in view, inside the map's border.
+  const [left, top] = [edge.left + view.clientLeft, edge.top + view.clientTop];
+  // The road runs from -30 to 40 ft east and from -30 to 30 ft south.
+  const at = {
+    x: Math.round(box.x + ((x + 30) / 70) * box.width),
+    y: Math.round(box.y + ((y + 30) / 60) * box.height),
+  };
+  const middle = { x: left + view.clientWidth / 2, y: top + view.clientHeight / 2 };
+  if (Math.abs(at.x - middle.x) > view.clientWidth / 2 - 2 || Math.abs(at.y - middle.y) > view.clientHeight / 2 - 2)
+    return { middle, away: [at.x - middle.x, at.y - middle.y], scrolled: [view.scrollLeft, view.scrollTop] };
+  return (
+    document.elementFromPoint(at.x, at.y) === world && {
+      ...at,
+      ground: [((at.x - box.x) / box.width) * 70 - 30, ((at.y - box.y) / box.height) * 60 - 30],
+    }
   );
-  const at = await spot.jsonValue();
+}
+
+/** Click the place [x, y] in feet on open ground; the ground clicked, to the pixel. */
+async function clickMap(page, hero, place) {
+  // The map is drawn anew after a click on it: wait for both tokens and for open ground at the place.
+  const find = async () => (await page.waitForFunction(placeOnMap, [[hero.id, WOLF], ...place])).jsonValue();
+  let at = await find();
+  // How the map is framed varies a little, and it is lower while a line stands under it: a place out of view is
+  // scrolled to with the wheel, as a player does.
+  for (let turns = 0; at.away && turns < 3; turns += 1) {
+    await page.mouse.move(at.middle.x, at.middle.y);
+    await page.mouse.wheel(...at.away);
+    await page.waitForFunction(
+      ([left, top]) => {
+        const view = document.querySelector('.ruleset-map-panel .tactical-scroll');
+        return view && (view.scrollLeft !== left || view.scrollTop !== top);
+      },
+      at.scrolled,
+    );
+    at = await find();
+  }
+  assert.ok(at.ground, `the wheel brings ${place} into view on the map`);
   await page.mouse.click(at.x, at.y);
   return at.ground;
 }
@@ -580,7 +602,10 @@ test('click-through basic play: a caster and a martial character each play a who
     await page.locator('[data-grimoire-spell="vicious_mockery"]').first().click();
     await token(page, WOLF).click();
     await comes(() => stripReady(page), /Vicious Mockery/, 'the commit strip names the spell');
-    await mapSays(page, /Distance\s+20 ft/);
+    // 20 ft between their middles is 15 between their circles, and the map says it once.
+    await mapSays(page, /Target: Grey Wolf, 15 ft from Neri Vale/);
+    await mapSays(page, /Preview only\./);
+    assert.doesNotMatch(await mapPanel(page).innerText(), /Distance/, 'one distance to one target');
     await shot(page, 'caster-distance');
     const castRow = await commit(page);
     if (castRow) {
@@ -617,16 +642,16 @@ test('click-through basic play: a caster and a martial character each play a who
     if (moveRow) {
       assert.match(
         moveRow,
-        /Move \d+ ft/,
-        `the queued move reads in whole feet; the map has ${await mapBodies(page, caster.campaign)}`,
+        /Move \d+(\.\d)? ft/,
+        `the queued move reads to a tenth; the map has ${await mapBodies(page, caster.campaign)}`,
       );
       assert.doesNotMatch(moveRow, /\[/, 'no raw coordinates');
     }
     await moveTo(page, caster, [-14.6, 8.9]);
     await comes(
       () => mapPanel(page).innerText(),
-      (text) => !/remaining \d+\.\d/.test(text),
-      'movement left is shown in whole feet',
+      (text) => !/remaining \d+\.\d\d|\d\.\d\d+ ft/.test(text),
+      'no feet on the map read finer than a tenth',
     );
     await shot(page, 'caster-moved');
     await endTurn(page, caster);
@@ -751,7 +776,7 @@ test('click-through basic play: a caster and a martial character each play a who
     await gm(page, `I ask whether the wolf lets Bram go. ${reactionMarkers()}`);
     await comes(
       () => page.locator('#chronology').innerText(),
-      /Saved movement completion/i,
+      /Scene movement[\s\S]*Scene movement/i,
       'the GM settled the Reaction and the move finished',
     );
     const execute = page.locator('[data-sequence-run]').first();

@@ -45,6 +45,11 @@
     'renderObjectivesPanel',
     'renderPartyPanel',
   ]);
+  const { controlPicks, keepPick, pickRowsMarkup } = lateBound('SylviaControlPicks', [
+    'controlPicks',
+    'keepPick',
+    'pickRowsMarkup',
+  ]);
   const {
     captureTacticalPreviewHeights,
     castTemplate,
@@ -118,12 +123,16 @@
     'sequenceModeActive',
     'wireSequence',
   ]);
-  const { campaignDisplayPending } = lateBound('SylviaSessionView', ['campaignDisplayPending']);
+  const { campaignDisplayPending, panelsReadAgain, panelsUnread, selectedCampaignOpening } = lateBound(
+    'SylviaSessionView',
+    ['campaignDisplayPending', 'panelsReadAgain', 'panelsUnread', 'selectedCampaignOpening'],
+  );
   const { renderCampaignRecordsPanel } = lateBound('SylviaCampaignRecords', ['renderCampaignRecordsPanel']);
   const { rulesetCardMarkup } = lateBound('SylviaResultCards', ['rulesetCardMarkup']);
   const { refreshSelectedCampaign } = lateBound('SylviaCampaignActions', ['refreshSelectedCampaign']);
   const { respondToPlayerAction, submitInput } = lateBound('SylviaPlayLoop', ['respondToPlayerAction', 'submitInput']);
   const { applySidebarWidth } = lateBound('SylviaShell', ['applySidebarWidth']);
+  const { openChoicesCard } = lateBound('SylviaLevelUpCard', ['openChoicesCard']);
   // ---- End of imports ----
   /**
    * An element of the rendered panels: a section, details, select, input or button the markup below writes, with the
@@ -244,6 +253,7 @@
       'data-character-actor',
       'data-inventory-character',
       'data-tactical-cell',
+      'data-control-pick',
     ].find((name) => active.hasAttribute(name));
     if (attribute)
       return {
@@ -1041,8 +1051,9 @@
     );
     if (!found) return { granted: own || !(actionBindsActor(action) || messageAction(action)) ? false : null };
     if (options.revision === state.panelProjection.revision && options.queue_asked === queueAsked()) return found;
-    const { granted, asks_gm, cost_declared } = found;
-    return { granted, asks_gm, cost_declared, available: false, reason: 'Checking whether this action is available…' };
+    const { granted, asks_gm, cost_declared, choices } = found;
+    const reason = 'Checking whether this action is available…';
+    return { granted, asks_gm, cost_declared, choices, available: false, reason };
   }
   // The character a control's answer is read for: the map's or network's acting creature, or the
   // panel's character.
@@ -1326,6 +1337,9 @@
       const needed = mapSelectionNeeded(surface, action);
       if (needed) return needed;
     }
+    const selection = panelSelection(surface, action, partyActorId, pieceId);
+    const unpicked = controlPicks(surface, action, partyActorId, selection)?.reason;
+    if (unpicked) return unpicked;
     if (action.checks_required) {
       const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, partyActorId, pieceId));
       const queueing = sequenceModeActive() && surface.renderer !== 'piece_table';
@@ -1510,6 +1524,16 @@
     return !panelActionBlockedReason(surface, action, partyActorId, pieceId);
   }
   /**
+   * Whether `reason` waits for choices on the character's own card, which this window's story can show.
+   * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null | undefined} actorId
+   * @param {string | null | undefined} pieceId @param {string} reason
+   */
+  function waitsForChoices(surface, action, actorId, pieceId, reason) {
+    if (!reason || !actorId || window.__sylviaPanelContext) return false;
+    const check = state.panelActionChecks.get(panelActionCheckKey(surface, action, actorId, pieceId));
+    return check?.opens === 'between_levels' && reason === panelPlayerReason(check.reason);
+  }
+  /**
    * What an equipment button says when the change it makes takes more than what the turn gives for
    * free, or ''. What it takes is the rules' own answer for this exact change; the words are the policy's.
    * @param {JsonRecord} surface @param {JsonRecord} action @param {string | null} [partyActorId]
@@ -1523,14 +1547,17 @@
     const paid = taken.some((/** @type {JsonRecord} */ price) => price.resource !== free && price.amount > 0);
     return paid ? String(note) : '';
   }
-  // A panel action button's state: disabled with its reason, or nothing.
+  // A panel action button's state: off with its reason, or nothing. One off for want of a choice can
+  // be pressed: it opens the card.
   /**
    * @param {JsonRecord} surface @param {JsonRecord} action
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelActionState(surface, action, partyActorId = null, pieceId = null) {
     const reason = panelActionBlockedReason(surface, action, partyActorId, pieceId);
-    return reason ? `disabled title="${escapeHtml(reason)}" aria-description="${escapeHtml(reason)}"` : '';
+    if (!reason) return '';
+    const off = waitsForChoices(surface, action, partyActorId, pieceId, reason) ? 'data-opens-choices' : 'disabled';
+    return `${off} title="${escapeHtml(reason)}" aria-description="${escapeHtml(reason)}"`;
   }
   function panelIntentPending() {
     return (
@@ -1598,6 +1625,17 @@
    * @param {string | null} [partyActorId] @param {string | null} [pieceId]
    */
   function panelActionSelection(surface, action, partyActorId = null, pieceId = null) {
+    const selection = panelSelection(surface, action, partyActorId, pieceId);
+    if (!selection && Object.keys(action.bindings || {}).length) return selection;
+    const picked = controlPicks(surface, action, partyActorId, selection);
+    return picked ? { ...selection, choices: picked.values } : selection;
+  }
+  // What the panel itself gives a control: its character, and what is selected on it.
+  /**
+   * @param {JsonRecord} surface @param {JsonRecord} action
+   * @param {string | null} [partyActorId] @param {string | null} [pieceId]
+   */
+  function panelSelection(surface, action, partyActorId = null, pieceId = null) {
     if (surface.renderer === 'piece_table') return window.SylviaPieceTable.selection(surface.data, action, pieceId);
     if (['party', 'unit_list'].includes(surface.renderer) && partyActorId) return { actor: partyActorId };
     if (['tactical_grid', 'coordinate_map'].includes(surface.renderer)) return tacticalActionSelection(surface, action);
@@ -1825,6 +1863,70 @@
     }
     why.textContent = reason;
   }
+  // Turns a control's button off with its reason, or on. One that `opens` the character's card of
+  // choices can still be pressed. A feature button says why in words on the button itself; true when
+  // this one did.
+  /** @param {PanelElement} button @param {string} reason @param {boolean} opens */
+  function showActionReason(button, reason, opens) {
+    /** @type {any} */ (button).disabled = Boolean(reason) && !opens;
+    if (opens) button.dataset.opensChoices = '';
+    else delete button.dataset.opensChoices;
+    button.title = reason;
+    button.setAttribute('aria-description', reason);
+    const why = button.querySelector?.('[data-action-why]');
+    if (!why) return false;
+    why.textContent = reason || why.dataset.actionWhy || '';
+    button.classList.toggle('is-off', Boolean(reason));
+    return true;
+  }
+  // How long typing in a pick rests before the owner is asked about it.
+  const TYPING_PAUSE_MS = 300;
+
+  /**
+   * Puts what each control asks the player to pick beside its button, wherever a panel draws it.
+   * @param {JsonRecord | null} projection @param {PanelElement} container
+   */
+  function placeControlPicks(projection, container) {
+    container.querySelectorAll('[data-panel-action-id]').forEach((button) => {
+      const { panelActionId, panelActorId, panelPieceId } = button.dataset;
+      const surface = projection?.surfaces.find(
+        (/** @type {JsonRecord} */ item) => item.id === button.closest('[data-panel-id]')?.dataset.panelId,
+      );
+      const action = surface?.actions?.find((/** @type {JsonRecord} */ item) => item.id === panelActionId);
+      if (!action) return;
+      const asked = () =>
+        controlPicks(surface, action, panelActorId, panelSelection(surface, action, panelActorId, panelPieceId));
+      const control = asked();
+      const rows = control ? pickRowsMarkup(control.picks, control.id) : '';
+      if (!rows) return;
+      const holder = document.createElement('div');
+      holder.className = 'control-with-picks';
+      button.replaceWith(holder);
+      holder.append(button);
+      holder.insertAdjacentHTML('beforeend', rows);
+      holder.querySelectorAll('[data-control-pick]').forEach((element) => {
+        const field = /** @type {any} */ (element);
+        const [, input] = JSON.parse(field.dataset.controlPick);
+        /** @type {ReturnType<typeof setTimeout> | undefined} */
+        let typing;
+        field.addEventListener('input', () => {
+          const now = asked();
+          if (now) keepPick(now, input, field.value);
+          const reason = panelActionBlockedReason(surface, action, panelActorId, panelPieceId);
+          showActionReason(button, reason, waitsForChoices(surface, action, panelActorId, panelPieceId, reason));
+          // The button waits for the answer on what is typed, so it is asked without leaving the field.
+          clearTimeout(typing);
+          if (field.tagName !== 'SELECT')
+            typing = setTimeout(() => void refreshPanelActionChecks(projection, container), TYPING_PAUSE_MS);
+        });
+        // Another input can follow a list's value, so its rows are drawn again; the rest are only checked.
+        field.addEventListener('change', () => {
+          if (field.tagName === 'SELECT') renderRulesetPanelProjection(projection);
+          else void refreshPanelActionChecks(projection, container);
+        });
+      });
+    });
+  }
   /** @param {JsonRecord | null} projection @param {PanelElement} container */
   async function refreshPanelActionChecks(projection, container) {
     if (!projection || !state.bridge?.player_action_availability || selectedSessionIsWorking()) return;
@@ -1855,16 +1957,7 @@
     const apply = () =>
       currentButtons().forEach(({ button, surface, action, actor, piece, key }) => {
         const reason = panelActionBlockedReason(surface, action, actor, piece);
-        button.disabled = Boolean(reason);
-        button.title = reason;
-        button.setAttribute('aria-description', reason);
-        // A feature button says why in words on the button itself.
-        const why = button.querySelector?.('[data-action-why]');
-        if (why) {
-          why.textContent = reason || /** @type {HTMLElement} */ (why).dataset.actionWhy || '';
-          button.classList.toggle('is-off', Boolean(reason));
-          return;
-        }
+        if (showActionReason(button, reason, waitsForChoices(surface, action, actor, piece, reason))) return;
         const paid = button.querySelector?.('[data-paid-change]');
         if (paid) paid.textContent = paidChangeNote(surface, action, actor);
         const strip = button.closest('.map-commit-strip');
@@ -1988,6 +2081,7 @@
         state.panelActionChecks.set(key, {
           available: response.results[index].available === true,
           reason: typeof response.results[index].reason === 'string' ? response.results[index].reason : '',
+          opens: response.results[index].opens || null,
           preview: response.results[index].preview || null,
           map_preview: response.results[index].map_preview || null,
           cost: response.results[index].cost || null,
@@ -2131,6 +2225,59 @@
     }
     return mapActionLabel(surface, action);
   }
+  // The radius of the circle a creature controls on the map, or 0 when its rules declare none.
+  /** @param {JsonRecord | undefined} entity @returns {number} */
+  function mapCircle(entity) {
+    const { occupied_space: space, footprint } = entity || {};
+    const drawn = footprint?.kind === 'circle' ? footprint.radius : 0;
+    if (space?.status !== 'declared') return drawn;
+    return Math.max(space.diameter / 2, drawn, ...(footprint?.half_extents || []));
+  }
+  /**
+   * How far `point` is from a creature that stands at `from`, with a height between them, to a tenth. A move goes
+   * with its middle; anything else is measured from the edge of its circle.
+   * @param {JsonRecord | undefined} entity @param {number[]} from @param {number[]} point @param {boolean} moving
+   * @returns {number}
+   */
+  function mapSpan(entity, from, point, moving) {
+    const across = Math.hypot(point[0] - from[0], point[1] - from[1]) - (moving ? 0 : mapCircle(entity));
+    const up = (point[2] || 0) - (from[2] || 0);
+    const climbed = moving ? up : Math.max(0, -up, up - (entity?.height || 0));
+    return Math.round(Math.hypot(Math.max(0, across), climbed) * 10) / 10;
+  }
+  /**
+   * How far apart two creatures on the map are, from the edge of one circle to the edge of the other's and with a
+   * height between them, to a tenth. Null when their rules declare no circles.
+   * @param {JsonRecord | undefined} one @param {JsonRecord | undefined} other @returns {number | null}
+   */
+  function mapGap(one, other) {
+    if (one?.occupied_space?.status !== 'declared' || other?.occupied_space?.status !== 'declared') return null;
+    const [a, b] = [one.position, other.position];
+    const across = Math.hypot(a[0] - b[0], a[1] - b[1]) - mapCircle(one) - mapCircle(other);
+    const up = Math.max(a[2] - b[2] - (other.height || 0), b[2] - a[2] - (one.height || 0));
+    const gap = Math.hypot(Math.max(0, across), Math.max(0, up || 0));
+    return Math.round(gap * 10) / 10;
+  }
+  /**
+   * How far the commit strip's line says it is to what is chosen, for whatever stands beside it to leave out.
+   * Null when the line gives no distance.
+   * @param {JsonRecord} surface @param {JsonRecord} action @returns {string | null}
+   */
+  function mapSaidDistance(surface, action) {
+    const { actor: actorId, target: targetId, aim_point: point } = panelActionSelection(surface, action) || {};
+    const body = (/** @type {string} */ id) =>
+      surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === id);
+    const actor = body(actorId);
+    const aims = Object.values(action.bindings || {}).includes('aim_point');
+    const said = targetId
+      ? targetId === actorId
+        ? null
+        : mapGap(actor, body(targetId))
+      : aims && Array.isArray(point) && Array.isArray(actor?.position)
+        ? mapSpan(actor, actor.position, point, /^move-|^move$/.test(action.id))
+        : null;
+    return said === null ? null : `${said}${surface.data.map?.grid?.unit === 'ft' ? ' ft' : ''}`;
+  }
   // The commit strip's line under the action: the target by name, or how far a move goes.
   /** @param {JsonRecord} surface @param {JsonRecord} action */
   function mapCommitDetail(surface, action) {
@@ -2144,15 +2291,13 @@
       return `${selection.targets.length} selected`;
     const guidance = tacticalSelectionGuidance(surface, action);
     if (guidance) return guidance;
-    if (selection.target) return `Target: ${named(selection.target)}`;
-    const values = Object.values(action.bindings || {});
-    const point = selection.aim_point;
-    const actor = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.actor);
-    if (values.includes('aim_point') && Array.isArray(point) && Array.isArray(actor?.position)) {
-      const unit = surface.data.map?.grid?.unit === 'ft' ? ' ft' : '';
-      const distance = Math.round(Math.hypot(point[0] - actor.position[0], point[1] - actor.position[1]));
-      return `${/^move-|^move$/.test(action.id) ? 'Moves' : 'Aimed'} ${distance}${unit} from ${named(actor.id)}`;
+    const said = mapSaidDistance(surface, action);
+    if (selection.target) {
+      const away = said && Number.parseFloat(said) ? `${said} from` : 'beside';
+      return `Target: ${named(selection.target)}${said === null ? '' : `, ${away} ${named(selection.actor)}`}`;
     }
+    if (said !== null)
+      return `${/^move-|^move$/.test(action.id) ? 'Moves' : 'Aimed'} ${said} from ${named(selection.actor)}`;
     return 'Review the preview before committing.';
   }
   /** @param {string} text */
@@ -2556,11 +2701,10 @@
           ]),
       typeof entity.reaction_available === 'boolean' ? `Reaction ${entity.reaction_available ? 'ready' : 'spent'}` : '',
       movement !== undefined
-        ? // On a map in feet the budget reads in whole feet, rounded down: a diagonal measured at its
-          // true length leaves a fraction no square can use, and the shown budget never promises more.
-          // It stays short enough for the narrowest panel column.
+        ? // On a map in feet the budget reads to a tenth, rounded down, so it never promises more than
+          // there is. It stays short enough for the narrowest panel column.
           mapFeet()
-          ? `${Math.floor(movement + 1e-6)} ft to move`
+          ? `${Math.floor(movement * 10 + 1e-6) / 10} ft to move`
           : `Move remaining ${presentBudget(movement)}`
         : '',
     ].filter(Boolean);
@@ -2582,20 +2726,35 @@
     return refs.off_hand || (saved.main_hand === saved.off_hand && !weapon?.versatile && weapon?.hands !== 2 ? 2 : 1);
   }
   /**
-   * The weapons a set holds, main hand first. A weapon held in both hands is saved in each and is one weapon here;
-   * two copies of the same weapon are two.
+   * The magic item one carried copy of a weapon is, or null. The Ruleset saves them as `magic_items`.
+   * @param {JsonRecord} entity @param {string} weapon @param {number} serial
+   * @returns {JsonRecord | null}
+   */
+  function magicCopy(entity, weapon, serial) {
+    const items = Array.isArray(entity.magic_items) ? entity.magic_items : [];
+    return items.find((/** @type {JsonRecord} */ item) => item?.weapon === weapon && item.copy === serial) || null;
+  }
+  /**
+   * The weapons a set holds by the names a player reads, main hand first. A weapon held in both hands is saved in
+   * each and is one weapon here; two copies of the same weapon are two.
    * @param {JsonRecord} entity @param {string} setId
    */
   function heldWeapons(entity, setId) {
     const saved = entity.weapon_sets?.[setId] || {};
     const refs = entity.weapon_copy_refs?.[setId] || {};
     const held = [saved.main_hand, saved.off_hand].filter(Boolean);
-    if (held.length < 2 || held[0] !== held[1]) return held;
+    const names = [
+      [saved.main_hand, refs.main_hand],
+      [saved.off_hand, refs.off_hand],
+    ]
+      .filter(([weapon]) => weapon)
+      .map(([weapon, copy]) => magicCopy(entity, weapon, copy)?.name || panelIdentifierLabel(weapon));
+    if (held.length < 2 || held[0] !== held[1]) return names;
     const weapon = (state.panelProjection?.surfaces || [])
       .flatMap((/** @type {JsonRecord} */ surface) => surface.data?.equipment?.weapons || [])
       .find((/** @type {JsonRecord} */ item) => item.id === held[0]);
     const onlyOne = !refs.off_hand && carriedCount(entity, held[0]) === 1;
-    return onlyOne || offHandCopy(saved, refs, weapon) === (refs.main_hand || 1) ? [held[0]] : held;
+    return onlyOne || offHandCopy(saved, refs, weapon) === (refs.main_hand || 1) ? [names[0]] : names;
   }
   // The active weapon set as "Set: main / off", or a plain note when no set or no held item is selected.
   /** @param {JsonRecord | undefined} entity */
@@ -2603,7 +2762,7 @@
     const sets = entity?.weapon_sets;
     if (!sets || typeof sets !== 'object') return '';
     const active = sets.active_set;
-    const held = active ? heldWeapons(entity, active).map(panelIdentifierLabel) : [];
+    const held = active ? heldWeapons(entity, active) : [];
     if (!active || !held.length) return '<div class="weapon-set-line panel-unit-meta">No weapon set in hand</div>';
     return `<div class="weapon-set-line"><span>${escapeHtml(panelIdentifierLabel(active))}</span> ${escapeHtml(held.join(' / '))}</div>`;
   }
@@ -3454,6 +3613,7 @@
     disconnectTacticalObservers();
     keepPressAcrossRedraw(container);
     container.innerHTML = recovery + markup + effectsNotice;
+    placeControlPicks(projection, container);
     for (const saved of savedCharacterGroups) {
       const panel = container.querySelector(`[data-panel-id="${CSS.escape(/** @type {string} */ (saved.surfaceId))}"]`);
       const details = panel?.querySelector(`[data-character-stat="${CSS.escape(saved.stat)}"]`);
@@ -3463,10 +3623,13 @@
       }
     }
     if (savedCharacterFocus) {
-      container
+      const focused = container
         .querySelector(`[data-panel-id="${CSS.escape(savedCharacterFocus.surfaceId)}"]`)
-        ?.querySelector(savedCharacterFocus.selector)
-        ?.focus({ preventScroll: true });
+        ?.querySelector(savedCharacterFocus.selector);
+      focused?.focus({ preventScroll: true });
+      // Words being typed go on from their end.
+      const field = /** @type {any} */ (focused);
+      if (field?.type === 'text') field.setSelectionRange(field.value.length, field.value.length);
     }
     container.querySelectorAll('.sequence-issue').forEach((issue) => {
       issue.open = openQueueIssues.has(queueIssueKey(issue));
@@ -3714,6 +3877,10 @@
     ]).forEach((button) => {
       button.addEventListener('click', async () => {
         const blocked = panelGateReason();
+        if ('opensChoices' in button.dataset) {
+          if (!openChoicesCard(button.dataset.panelActorId)) setInlineStatus(button.title, 'panels');
+          return;
+        }
         if (blocked) setInlineStatus(blocked, 'panels');
         if (
           blocked ||
@@ -3890,6 +4057,13 @@
   /** @type {string | undefined} */
   let drawnAt;
   /**
+   * While the reads of an open campaign's panels fail: which campaign, session and opening, and since when.
+   * @type {{ scope: string, since: number, cleared: boolean } | null}
+   */
+  let panelsFailing = null;
+  // How long the reads may fail before the player is told and can press Retry. They go on behind that.
+  const PANELS_UNREAD_MS = 10_000;
+  /**
    * The owner's count of the changes a page shows, and whether it holds the campaign for work of its own.
    * It reads nothing of the campaign for this. Null when it can't be asked. A panel window asks nothing: it
    * is given what the main window draws.
@@ -3929,13 +4103,14 @@
     await panelChecks;
     while (open()) {
       const now = selectedSessionIsWorking() ? null : await ownerChanges(campaignId, sessionId);
-      if (now && open() && !selectedSessionIsWorking()) {
-        if (now.count !== drawnAt) {
+      if ((now || panelsFailing) && open() && !selectedSessionIsWorking()) {
+        // Panels that failed to load are read again even when the owner's count can't be asked.
+        if (!now || now.count !== drawnAt) {
+          drawnAt = now?.count;
           const drawn = await drawRulesetPanels(campaignId, false, null, readRulesetPanels(campaignId));
-          drawnAt = now.count;
           // Work that began and ended since the last read leaves the panels as they were, but the checks of
           // their buttons may have been refused meanwhile.
-          if (drawn === undefined && !now.busy && open()) checkRefusedButtonsAgain();
+          if (drawn === undefined && now && !now.busy && open()) checkRefusedButtonsAgain();
           await panelChecks;
         } else if (!now.busy) break;
       }
@@ -4017,6 +4192,28 @@
     renderRulesetPanelProjection(drawn);
   }
   /**
+   * The newest read of the panels failed. They are read again until they are drawn, even if nothing moves.
+   * An opening that waits for them says so at once; otherwise the panels are empty for a while first.
+   * @param {string} campaignId @param {string | null} sessionId
+   * @param {string | null} loadId the opening that asked for this read
+   */
+  function panelReadFailed(campaignId, sessionId, loadId) {
+    state.panelProjectionKey = null;
+    drawnAt = undefined;
+    const opening = selectedCampaignOpening();
+    const scope = JSON.stringify([campaignId, sessionId, opening?.id]);
+    if (panelsFailing?.scope !== scope) panelsFailing = { scope, since: Date.now(), cleared: false };
+    const waited = Date.now() - panelsFailing.since >= PANELS_UNREAD_MS;
+    if (sessionId && (loadId ? opening?.id === loadId : waited || opening?.panels === 'error') && panelsUnread()) {
+      if (state.panelProjection?.loading !== 'error')
+        renderRulesetPanelProjection(gamePanels().loading(campaignId, sessionId, 'error'));
+    } else if (!loadId && !panelsFailing.cleared) {
+      panelsFailing.cleared = true;
+      renderRulesetPanelProjection(null);
+    }
+    if (sessionId) void followButtons(campaignId, sessionId);
+  }
+  /**
    * @param {string} campaignId @param {boolean} [force] @param {string | null} [loadId]
    * @param {Promise<JsonRecord> | null} [read] a panel read already made, drawn in place of a new one
    * @returns {Promise<boolean | undefined>}
@@ -4087,6 +4284,10 @@
       if (!force && state.panelProjectionKey === key) return;
       state.panelProjectionKey = key;
       state.panelOptions = options;
+      if (panelsFailing) {
+        panelsFailing = null;
+        panelsReadAgain();
+      }
       renderRulesetPanelProjection(projection);
       if (projection && options && options.revision < projection.revision)
         void readAnswersBehind(campaignId, projection.revision);
@@ -4098,8 +4299,7 @@
         state.activeSessionId !== selectedSession
       )
         return;
-      state.panelProjectionKey = null;
-      if (!loadId) renderRulesetPanelProjection(null);
+      panelReadFailed(campaignId, selectedSession, loadId);
       return false;
     }
   }
@@ -4139,9 +4339,14 @@
     mapStatusMarkup,
     mapTokenDecorations,
     messageAction,
+    mapGap,
+    mapSaidDistance,
+    mapSpan,
+    magicCopy,
     movementLeft,
     offHandCopy,
     notOffered,
+    optionActorId,
     ownerOption,
     panelActionAvailable,
     panelActionBlockedReason,

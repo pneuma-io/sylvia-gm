@@ -23,14 +23,14 @@ Inputs the host fills are counted, not listed.
 
 ## Summary
 
-194 public tools. Model-visible inputs, each spell's own inputs included:
+200 public tools. Model-visible inputs, each spell's own inputs included:
 
 | After | Inputs |
 |---|---|
-| theatre of the mind only | 293 |
+| theatre of the mind only | 295 |
 | derived when saved | 16 |
-| always (caller) | 2442 |
-| always (GM rules) | 945 |
+| always (caller) | 2477 |
+| always (GM rules) | 958 |
 
 ## Tools
 
@@ -141,7 +141,7 @@ Inputs the host fills are counted, not listed.
 | `target_state` | required | always (caller) | C2 |
 | `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `attack_srd_transformed_form`
 
@@ -162,7 +162,7 @@ Inputs the host fills are counted, not listed.
 | `use_multiattack` | optional | always (caller) | C1 |
 | `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `award_srd_advancement`
 
@@ -388,10 +388,6 @@ Inputs the host fills are counted, not listed.
 | `force_position` | optional | always (caller) | C1 |
 | `force_target` | optional | always (caller) | C2 |
 | `forego_save_targets` | optional | always (caller) | C1 |
-| `freezing_globe_point` | optional | always (caller) | C1 |
-| `freezing_sphere_hold` | optional | always (caller) | C1 |
-| `freezing_surface_swimmers` | optional | always (caller) | C1 |
-| `freezing_water` | optional | always (caller) | C1 |
 | `gate_depiction_depth` | optional | always (caller) | C1 |
 | `gate_destination_subject` | optional | always (caller) | C1 |
 | `gate_diameter` | optional | always (caller) | C1 |
@@ -750,10 +746,11 @@ Inputs the host fills are counted, not listed.
 | `use_stunning_strike` | optional | always (caller) | C1 |
 | `weapon` | optional | always (caller) | C1 |
 | `weapon_hand` | optional | always (caller) | C1 |
+| `weapon_mastery_choice` | optional | always (caller) | C1 |
 | `wielding_two_handed` | optional | always (GM rules) | A3 |
 | `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `begin_srd_controlled_steed_phase`
 
@@ -779,19 +776,21 @@ Inputs the host fills are counted, not listed.
 | `damage_modifier` | required | always (GM rules) | A3 |
 | `damage_type` | required | always (caller) | C1 |
 | `disadvantage` | required | always (GM rules) | A3 |
+| `extra_damage` | optional | always (GM rules) | A3 |
 | `fear_source_in_sight` | required | always (GM rules) | A3 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `long_range` | required | always (GM rules) | A3 |
 | `minor_elementals_damage_type` | optional | always (caller) | C1 |
 | `normal_range` | required | always (GM rules) | A3 |
 | `request_after_hit_smite` | optional | always (caller) | C1 |
+| `stat_block` | optional | always (caller) | C1 |
 | `target` | required | always (caller) | C2 |
 | `target_can_see_actor` | required | theatre of the mind only | S1 |
 | `target_is_charmer` | required | derived when saved | R3 |
 | `use_multiattack` | optional | always (caller) | C1 |
 | `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `begin_srd_extended_spell_action`
 
@@ -1183,6 +1182,8 @@ Inputs the host fills are counted, not listed.
 | `item` | required | always (caller) | C1 |
 | `lasting_state` | optional | always (caller) | C2 |
 
+1 more filled by the host and never shown to the model.
+
 ### `change_srd_equipment`
 
 | Input | Today | After | Why |
@@ -1194,6 +1195,16 @@ Inputs the host fills are counted, not listed.
 | `witness_state_ids` | optional | always (caller) | C1 |
 
 3 more filled by the host and never shown to the model.
+
+### `change_srd_posture`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `actor` | required | always (caller) | C2 |
+| `known_spell_effect` | optional | always (GM rules) | A3 |
+| `stance` | required | always (caller) | C1 |
+
+2 more filled by the host and never shown to the model.
 
 ### `change_srd_transformation`
 
@@ -1388,7 +1399,7 @@ Inputs the host fills are counted, not listed.
 | `actor` | required | always (caller) | C2 |
 | `lasting_state` | optional | always (caller) | C2 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `death_saving_throw`
 
@@ -1627,7 +1638,7 @@ Inputs the host fills are counted, not listed.
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `outside_enemy_line_of_sight` | required | always (GM rules) | A3 |
 
-3 more filled by the host and never shown to the model.
+4 more filled by the host and never shown to the model.
 
 ### `influence_srd_action`
 
@@ -1649,6 +1660,14 @@ Inputs the host fills are counted, not listed.
 |---|---|---|---|
 | `subject` | required | always (caller) | C1 |
 
+### `level_up_character`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `character` | required | always (caller) | C2 |
+| `character_state` | required | always (caller) | C2 |
+| `picks` | required | always (caller) | C1 |
+
 ### `level_up_srd_character`
 
 | Input | Today | After | Why |
@@ -1660,6 +1679,25 @@ Inputs the host fills are counted, not listed.
 | `class_id` | required | always (caller) | C1 |
 | `expertise` | optional | always (caller) | C1 |
 | `hp_method` | required | always (caller) | C1 |
+
+### `make_srd_check_action`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `ability` | required | always (caller) | C1 |
+| `actor` | required | always (caller) | C2 |
+| `advantage` | optional | always (GM rules) | A3 |
+| `circumstantial_modifier` | required | always (GM rules) | A3 |
+| `disadvantage` | optional | always (GM rules) | A3 |
+| `fear_source_in_sight` | optional | always (GM rules) | A3 |
+| `known_spell_effect` | optional | always (GM rules) | A3 |
+| `requires_sight` | optional | always (GM rules) | A3 |
+| `skill` | optional | always (caller) | C1 |
+| `target_number` | required | always (GM rules) | A3 |
+| `tool` | optional | always (caller) | C1 |
+| `uses_action` | optional | always (GM rules) | A3 |
+
+3 more filled by the host and never shown to the model.
 
 ### `mount_srd_otherworldly_steed`
 
@@ -1692,7 +1730,7 @@ Inputs the host fills are counted, not listed.
 | `mode` | optional | always (caller) | C1 |
 | `witness_state_ids` | optional | always (GM rules) | A3 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `observe_srd_information_proxy`
 
@@ -1771,6 +1809,7 @@ Inputs the host fills are counted, not listed.
 | `intelligence_save` | optional | always (caller) | C1 |
 | `intelligence_score` | required | always (caller) | C1 |
 | `inventory` | optional | always (caller) | C1 |
+| `languages` | optional | always (caller) | C1 |
 | `melee_reach` | optional | always (caller) | C1 |
 | `more_individuals` | optional | always (caller) | C1 |
 | `multiattack` | optional | always (caller) | C1 |
@@ -1791,6 +1830,7 @@ Inputs the host fills are counted, not listed.
 | `spellcasting_ability` | optional | always (caller) | C1 |
 | `spellcasting_modifier` | optional | always (caller) | C1 |
 | `spells` | optional | always (caller) | C1 |
+| `stat_block` | optional | always (caller) | C1 |
 | `strength_save` | optional | always (caller) | C1 |
 | `strength_score` | required | always (caller) | C1 |
 | `wisdom_save` | optional | always (caller) | C1 |
@@ -1921,6 +1961,14 @@ Inputs the host fills are counted, not listed.
 | `sealed` | required | always (caller) | C1 |
 
 1 more filled by the host and never shown to the model.
+
+### `record_srd_class_options`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `character` | required | always (caller) | C2 |
+| `character_state` | required | always (caller) | C2 |
+| `picks` | required | always (caller) | C1 |
 
 ### `record_srd_contingency_world_fact`
 
@@ -2433,6 +2481,7 @@ Inputs the host fills are counted, not listed.
 | `damage_modifier` | required | always (GM rules) | A3 |
 | `damage_type` | required | always (caller) | C1 |
 | `disadvantage` | required | always (GM rules) | A3 |
+| `extra_damage` | optional | always (GM rules) | A3 |
 | `fear_source_in_sight` | required | always (GM rules) | A3 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `long_range` | required | always (GM rules) | A3 |
@@ -2441,13 +2490,14 @@ Inputs the host fills are counted, not listed.
 | `on_hit` | optional | always (caller) | C1 |
 | `on_kill` | optional | always (caller) | C1 |
 | `on_miss` | optional | always (caller) | C1 |
+| `stat_block` | optional | always (caller) | C1 |
 | `target` | required | always (caller) | C2 |
 | `target_can_see_actor` | required | theatre of the mind only | S1 |
 | `target_is_charmer` | required | derived when saved | R3 |
 | `use_multiattack` | optional | always (caller) | C1 |
 | `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `resolve_combat_attack`
 
@@ -2480,10 +2530,11 @@ Inputs the host fills are counted, not listed.
 | `use_stunning_strike` | optional | always (caller) | C1 |
 | `weapon` | optional | always (caller) | C1 |
 | `weapon_hand` | optional | always (caller) | C1 |
+| `weapon_mastery_choice` | optional | always (caller) | C1 |
 | `wielding_two_handed` | optional | always (GM rules) | A3 |
 | `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-1 more filled by the host and never shown to the model.
+2 more filled by the host and never shown to the model.
 
 ### `resolve_combat_attack_followup`
 
@@ -2515,10 +2566,11 @@ Inputs the host fills are counted, not listed.
 | `use_stunning_strike` | optional | always (caller) | C1 |
 | `weapon` | optional | always (caller) | C1 |
 | `weapon_hand` | optional | always (caller) | C1 |
+| `weapon_mastery_choice` | optional | always (caller) | C1 |
 | `wielding_two_handed` | optional | always (GM rules) | A3 |
 | `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-2 more filled by the host and never shown to the model.
+3 more filled by the host and never shown to the model.
 
 ### `resolve_monk_bonus_strike`
 
@@ -2558,6 +2610,7 @@ Inputs the host fills are counted, not listed.
 | Input | Today | After | Why |
 |---|---|---|---|
 | `advantage` | required | always (GM rules) | A3 |
+| `attack_ability` | optional | always (GM rules) | A3 |
 | `attack_uses_weapon` | optional | always (GM rules) | A3 |
 | `disadvantage` | required | always (GM rules) | A3 |
 | `fear_source_in_sight` | required | always (GM rules) | A3 |
@@ -2567,6 +2620,7 @@ Inputs the host fills are counted, not listed.
 | `stunning_forego_save` | optional | always (caller) | C1 |
 | `target_is_charmer` | required | always (GM rules) | A3 |
 | `use_stunning_strike` | optional | always (caller) | C1 |
+| `weapon_mastery_choice` | optional | always (caller) | C1 |
 | `witness_state_ids` | optional | always (GM rules) | A3 |
 
 2 more filled by the host and never shown to the model.
@@ -2614,6 +2668,19 @@ Inputs the host fills are counted, not listed.
 | `source_id` | required | always (caller) | C1 |
 
 2 more filled by the host and never shown to the model.
+
+### `resolve_srd_creature_effect`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `actor_state` | optional | always (caller) | C2 |
+| `direction` | optional | always (caller) | C1 |
+| `effect` | optional | always (GM rules) | A3 |
+| `entry` | required | always (caller) | C1 |
+| `stat_block` | optional | always (caller) | C1 |
+| `targets` | optional | always (caller) | C1 |
+
+1 more filled by the host and never shown to the model.
 
 ### `resolve_srd_fall`
 
@@ -2757,7 +2824,7 @@ Inputs the host fills are counted, not listed.
 | `use_stunning_strike` | optional | always (caller) | C1 |
 | `witness_state_ids` | optional | theatre of the mind only | S3 |
 
-3 more filled by the host and never shown to the model.
+4 more filled by the host and never shown to the model.
 
 ### `restore_srd_resource`
 
@@ -2850,7 +2917,7 @@ Inputs the host fills are counted, not listed.
 | `movement_kind` | optional | always (caller) | C1 |
 | `running_start` | optional | always (caller) | C1 |
 
-1 more filled by the host and never shown to the model.
+2 more filled by the host and never shown to the model.
 
 ### `spend_srd_bonus_action`
 
@@ -2958,7 +3025,7 @@ Inputs the host fills are counted, not listed.
 | `actor` | required | always (caller) | C2 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 
-3 more filled by the host and never shown to the model.
+4 more filled by the host and never shown to the model.
 
 ### `take_dodge_action`
 
@@ -2976,6 +3043,8 @@ Inputs the host fills are counted, not listed.
 | `action` | required | always (caller) | C1 |
 | `known_spell_effect` | optional | always (GM rules) | A3 |
 | `steed_state` | required | always (caller) | C2 |
+
+1 more filled by the host and never shown to the model.
 
 ### `take_srd_party_rest`
 
@@ -3115,6 +3184,29 @@ Inputs the host fills are counted, not listed.
 
 1 more filled by the host and never shown to the model.
 
+### `use_srd_feature`
+
+| Input | Today | After | Why |
+|---|---|---|---|
+| `actor` | required | always (caller) | C2 |
+| `created_slot` | optional | always (caller) | C1 |
+| `feature` | required | always (caller) | C1 |
+| `focus_use` | optional | always (caller) | C1 |
+| `level_1_slots` | optional | always (caller) | C1 |
+| `level_2_slots` | optional | always (caller) | C1 |
+| `level_3_slots` | optional | always (caller) | C1 |
+| `level_4_slots` | optional | always (caller) | C1 |
+| `level_5_slots` | optional | always (caller) | C1 |
+| `resistance_to` | optional | always (caller) | C1 |
+| `slot_level` | optional | always (caller) | C1 |
+| `spark_as` | optional | always (caller) | C1 |
+| `target_distance` | optional | theatre of the mind only | S2 |
+| `target_seen` | optional | theatre of the mind only | S1 |
+| `target_state` | optional | always (caller) | C2 |
+| `uses_turned` | optional | always (caller) | C1 |
+
+3 more filled by the host and never shown to the model.
+
 ### `use_srd_healers_kit`
 
 | Input | Today | After | Why |
@@ -3123,7 +3215,7 @@ Inputs the host fills are counted, not listed.
 | `target_distance` | optional | theatre of the mind only | S2 |
 | `target_state` | required | always (caller) | C2 |
 
-1 more filled by the host and never shown to the model.
+2 more filled by the host and never shown to the model.
 
 ### `use_srd_lay_on_hands`
 

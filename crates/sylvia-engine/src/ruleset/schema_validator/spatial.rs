@@ -73,6 +73,7 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "metadata_filter",
             "max_tests",
             "edge_costs",
+            "thorough",
         ],
         "circle_overlap" => &[
             "map_id",
@@ -101,6 +102,7 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "include_entities",
             "exclude_entity_ids",
             "metadata_filter",
+            "start",
         ],
         "placement" => &[
             "map_id",
@@ -119,6 +121,12 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "map_id",
             "start",
             "goal",
+            "away_from",
+            "max_cost",
+            "never_nearer",
+            "moving_radius",
+            "circles",
+            "exclude_entity_ids",
             "allow_diagonal",
             "corner_policy",
             "include_entities",
@@ -127,6 +135,7 @@ fn spatial_query_fields(operation: &str) -> Option<&'static [&'static str]> {
             "max_steps",
         ],
         "crossed_zones" => &["map_id", "path", "max_crossings"],
+        "crossed_terrain" => &["map_id", "start", "end"],
         "area" => &["map_id", "shape", "shapes", "circles", "include", "max_results"],
         _ => return None,
     })
@@ -247,6 +256,24 @@ fn text_nonempty(value: Option<&Data>) -> bool {
     text(value).is_some_and(|t| !t.is_empty())
 }
 
+/// `exclude_entity_ids`: at most 64 ids, or a template.
+fn excluded_ok(excluded: Option<&Data>) -> bool {
+    template(excluded)
+        || matches!(excluded, Some(Data::List(items)) if items.len() <= 64 && items.iter().all(|item| matches!(item, Data::Str(_))))
+}
+
+/// `moving_radius` and `circles`: the mover's own space and other creatures' spaces.
+fn occupied_spaces(errors: &mut Errors, label: &str, radius: Option<&Data>, circles: Option<&Data>) {
+    if !template(radius) && !radius.and_then(finite_number).is_some_and(|r| r > 0.0) {
+        errors.push(format!("{label} moving_radius must be positive or a template"));
+    }
+    let circles_ok = template(circles)
+        || matches!(circles, Some(Data::List(rows)) if rows.len() <= 64 && rows.iter().all(|row| matches!(row, Data::Dict(pairs) if keys_equal(pairs, &["entity_id", "radius", "blocking"]))));
+    if !circles_ok {
+        errors.push(format!("{label} circles must be a bounded list or a template"));
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "one sequence of steps, not yet split into smaller functions")]
 pub(super) fn validate_spatial_query_effect(
     tool_name: &str,
@@ -317,17 +344,37 @@ pub(super) fn validate_spatial_query_effect(
             drop(&mut expected, "circles");
         }
     }
-    if operation == "circle_route" && !contains(query_pairs, "edge_costs") {
-        drop(&mut expected, "edge_costs");
+    if operation == "circle_route" {
+        for name in ["edge_costs", "thorough"] {
+            if !contains(query_pairs, name) {
+                drop(&mut expected, name);
+            }
+        }
     }
-    if operation == "path" && !contains(query_pairs, "moving_entity_id") {
-        drop(&mut expected, "moving_entity_id");
+    if operation == "path" {
+        if !contains(query_pairs, "moving_entity_id") {
+            drop(&mut expected, "moving_entity_id");
+        }
+        // A goal, or as far from a point as so much movement allows.
+        let flees = contains(query_pairs, "away_from");
+        for name in if flees { &["goal"][..] } else { &["away_from", "max_cost"] } {
+            drop(&mut expected, name);
+        }
+        for name in ["never_nearer", "exclude_entity_ids"] {
+            if !(flees && contains(query_pairs, name)) {
+                drop(&mut expected, name);
+            }
+        }
+        if !(flees && contains(query_pairs, "circles") && contains(query_pairs, "moving_entity_id")) {
+            drop(&mut expected, "moving_radius");
+            drop(&mut expected, "circles");
+        }
     }
     if matches!(operation, "path" | "exposure") && !contains(query_pairs, "metadata_filter") {
         drop(&mut expected, "metadata_filter");
     }
     if operation == "sweep" {
-        for name in ["metadata_filter", "exclude_entity_ids"] {
+        for name in ["metadata_filter", "exclude_entity_ids", "start"] {
             if !contains(query_pairs, name) {
                 drop(&mut expected, name);
             }
@@ -399,16 +446,7 @@ pub(super) fn validate_spatial_query_effect(
             if !text_nonempty(q("moving_entity_id")) {
                 errors.push(format!("{label} moving_entity_id must be text or a template"));
             }
-            let radius = q("moving_radius");
-            if !template(radius) && !radius.and_then(finite_number).is_some_and(|r| r > 0.0) {
-                errors.push(format!("{label} moving_radius must be positive or a template"));
-            }
-            let circles = q("circles");
-            let circles_ok = template(circles)
-                || matches!(circles, Some(Data::List(rows)) if rows.len() <= 64 && rows.iter().all(|row| matches!(row, Data::Dict(pairs) if keys_equal(pairs, &["entity_id", "radius", "blocking"]))));
-            if !circles_ok {
-                errors.push(format!("{label} circles must be a bounded list or a template"));
-            }
+            occupied_spaces(&mut errors, &label, q("moving_radius"), q("circles"));
             if !matches!(q("metadata_filter"), Some(Data::Dict(pairs)) if keys_equal(pairs, &["key", "value", "missing_matches"]))
             {
                 errors.push(format!("{label} metadata filter is invalid"));
@@ -421,6 +459,9 @@ pub(super) fn validate_spatial_query_effect(
                 errors.push(format!("{label} edge_costs must be a bounded list or a template"));
             }
             spatial_limit(&mut errors, &label, q("max_tests"), "max_tests", 1, 16384);
+            if contains(query_pairs, "thorough") && !matches!(q("thorough"), Some(Data::Bool(_))) {
+                errors.push(format!("{label} thorough must be true or false"));
+            }
         }
         "body_proximity" | "circle_overlap" => {
             for name in ["origin", "start"] {
@@ -457,9 +498,19 @@ pub(super) fn validate_spatial_query_effect(
                 }
             }
         }
+        "crossed_terrain" => {
+            for name in ["start", "end"] {
+                if !coordinate(q(name), 3, false) {
+                    errors.push(format!("{label} {name} must contain three coordinates"));
+                }
+            }
+        }
         "sweep" => {
             if !coordinate(q("destination"), 3, false) {
                 errors.push(format!("{label} destination must contain three coordinates"));
+            }
+            if contains(query_pairs, "start") && !coordinate(q("start"), 3, false) {
+                errors.push(format!("{label} start must contain three coordinates"));
             }
             if !text_nonempty(q("moving_entity_id")) {
                 errors.push(format!("{label} moving_entity_id must be text or a template"));
@@ -518,10 +569,7 @@ pub(super) fn validate_spatial_query_effect(
             if !matches!(q("moving_entity_id"), Some(Data::Str(_))) {
                 errors.push(format!("{label} moving_entity_id must be text or a template"));
             }
-            let excluded = q("exclude_entity_ids");
-            let excluded_ok = template(excluded)
-                || matches!(excluded, Some(Data::List(items)) if items.len() <= 64 && items.iter().all(|item| matches!(item, Data::Str(_))));
-            if !excluded_ok {
+            if !excluded_ok(q("exclude_entity_ids")) {
                 errors.push(format!("{label} excluded entities are invalid"));
             }
             if !q("metadata_filter").is_some_and(metadata_filter_ok) {
@@ -535,9 +583,28 @@ pub(super) fn validate_spatial_query_effect(
                     errors.push(format!("{label} metadata filter is invalid"));
                 }
             }
-            for name in ["start", "goal"] {
+            let flees = q("away_from").is_some();
+            for name in if flees { &["start"][..] } else { &["start", "goal"] } {
                 if !coordinate(q(name), 2, true) {
                     errors.push(format!("{label} {name} must be a two-cell value"));
+                }
+            }
+            if flees {
+                if !coordinate(q("away_from"), 2, false) {
+                    errors.push(format!("{label} away_from must be a point, [x, y]"));
+                }
+                let cost = q("max_cost");
+                if !template(cost) && !cost.and_then(finite_number).is_some_and(|cost| cost >= 0.0) {
+                    errors.push(format!("{label} max_cost must be a number of cells, 0 or more"));
+                }
+                if q("never_nearer").is_some() && !bool_or_template(q("never_nearer")) {
+                    errors.push(format!("{label} never_nearer must be boolean"));
+                }
+                if q("exclude_entity_ids").is_some() && !excluded_ok(q("exclude_entity_ids")) {
+                    errors.push(format!("{label} excluded entities are invalid"));
+                }
+                if q("circles").is_some() {
+                    occupied_spaces(&mut errors, &label, q("moving_radius"), q("circles"));
                 }
             }
             if !bool_or_template(q("allow_diagonal")) {

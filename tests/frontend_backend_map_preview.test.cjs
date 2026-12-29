@@ -122,6 +122,33 @@ test('unavailable and stale records do not draw overlays or execute during selec
   assert.equal(executions, 0);
 });
 
+test('the preview box leaves out the distance the line under the action gives, and only that one', () => {
+  const api = harness();
+  const circle = { occupied_space: { status: 'declared', diameter: 5 }, height: 6 };
+  const box = (body, value, details = []) => {
+    const action = { id: 'attack', label: 'Attack', checks_required: true, map_preview_enabled: true,
+      bindings: { actor: 'actor', target: 'target' } };
+    const surface = { id: 'map', renderer: 'coordinate_map', actions: [action], data: { map_revision: 7,
+      map: { id: 'field', bounds: { min: [0, 0, 0], max: [40, 40, 20] }, grid: { cell_size: 5, unit: 'ft' } },
+      selection: { actor: 'hero', target: 'wolf' }, terrain: [], zones: [], objectives: [], geometry: [],
+      entities: [{ id: 'hero', position: [0, 0, 0], display: { label: 'Neri' }, ...body },
+        { id: 'wolf', position: [6, 8.1, 0], display: { label: 'Grey Wolf' }, ...body }] } };
+    Object.assign(api.state, { activeCampaignId: 'campaign', activeSessionId: 'session',
+      panelProjection: { campaign_id: 'campaign', revision: 11, player_control: null, surfaces: [surface] } });
+    api.state.panelActionChecks.set(api.panelActionCheckKey(surface, action), { available: true,
+      preview: { version: 1, summary: [{ label: 'Distance', value, emphasis: false }], details, footprint: 'compact',
+        actions: [] },
+      map_preview: { map_id: 'field', map_revision: 7, notice: 'Based on the visible map.',
+        ray: { contacts: [{ kind: 'entity', id: 'wolf' }] } } });
+    return api.tacticalPreviewMarkup(surface, {});
+  };
+  const said = box(circle, '5.1 ft');
+  assert.doesNotMatch(said, /Distance|5\.1|Map preview available/);
+  assert.match(said, /Firing line meets: Grey Wolf\./, 'what the line meets still reads');
+  assert.match(box(circle, '12 ft'), /Distance.*12 ft/s, 'another number is not left out');
+  assert.match(box({}, '10.08 ft'), /Distance.*10\.08 ft/s, 'without circles the line gives none');
+});
+
 test('firing preview explains hidden, partial and clear silhouettes using public cover labels', () => {
   const { api, surface, action } = setup();
   surface.data.geometry[0].display.label = 'Crate <front>';

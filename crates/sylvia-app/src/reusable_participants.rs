@@ -7,7 +7,7 @@
 
 use crate::character_profiles::validate_source_profile;
 use crate::common::canonical;
-use crate::initial_character_state::{materialize_initial_character_state, verify_initial_character_state};
+use crate::initial_character_state::{materialize_state, verify_state, RulesValue};
 use crate::reusable_library_deletion::{
     delete_exact_library_entry, validate_owned_files, validated_library_entry,
 };
@@ -18,6 +18,7 @@ use crate::setting_character_requirements::validate_setting_character_data;
 use crate::srd_lite_character_compatibility::retained_equipment_character_contract;
 use crate::srd_lite_weapon_set_migration::{migrate_state, MIGRATION_ID, PACKAGE_ID};
 use crate::workspace_files::os_error;
+use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use sylvia_base::hash::sha256_hex;
@@ -77,6 +78,9 @@ pub struct ReusableParticipant {
     /// A built-in starter offered as a Companion names its Player Character form, so one party
     /// can't hold the same character twice.
     pub starter_player_character_id: Option<String>,
+    /// The values the rules work out themselves. In a character just made, `written` is what its
+    /// maker wrote; in a saved one, what the file holds.
+    pub rules_values: Vec<RulesValue>,
 }
 
 fn object(value: Json) -> JsonMap {
@@ -102,6 +106,38 @@ impl ReusableParticipant {
         } else {
             "sparse"
         }
+    }
+
+    /// What each number the rules agree with is made of, by its field; `None` when there is none.
+    pub fn made_of(&self) -> Option<Json> {
+        let agreed: JsonMap = self
+            .rules_values
+            .iter()
+            .filter(|value| !value.differs() && !value.from.is_empty())
+            .map(|value| (value.field.clone(), Json::from(value.from.as_str())))
+            .collect();
+        (!agreed.is_empty()).then_some(Json::Object(agreed))
+    }
+
+    /// One line of advice for each value of a file written by hand that isn't what the rules make it. The file
+    /// keeps its own.
+    pub fn rules_warnings(&self) -> Vec<JsonMap> {
+        let differing = self.rules_values.iter().filter(|value| value.differs());
+        differing
+            .map(|value| {
+                object(json!({
+                    "code": "character_value_differs_from_rules",
+                    "character": self.artifact_id,
+                    "field": value.field,
+                    "written": value.written,
+                    "value": value.value,
+                    "from": value.from,
+                    "message": "The Ruleset works this value out itself for a new character. Write its value in the \
+                        Character File, and correct any text that names the other, unless the difference is \
+                        intended. This is advice, not a validation failure.",
+                }))
+            })
+            .collect()
     }
 
     /// Only the metadata needed to render a safe local choice.
@@ -194,7 +230,7 @@ fn validated_payload(
     declaration: &ParticipantArtifactDeclaration,
     creating: bool,
     setting_data: Option<&JsonMap>,
-) -> DomainResult<(JsonMap, JsonMap)> {
+) -> DomainResult<(JsonMap, JsonMap, Vec<RulesValue>)> {
     validate_role(role)?;
     let (Json::Object(mut participant_value), Json::Object(mut state_value)) =
         (canonical(participant), canonical(entity_state))
@@ -219,13 +255,13 @@ fn validated_payload(
     }
     let participant_json = Json::Object(participant_value.clone());
     let setting = setting_data.cloned().map(Json::Object);
+    let mut rules_values = Vec::new();
     if let Some(schema) = &declaration.entity_state_schema {
         let calculations: Vec<Json> =
             declaration.initial_state_calculations.iter().cloned().map(Json::Object).collect();
         let validation = declaration.initial_state_validation.clone().map(Json::Object);
-        let validate_state =
-            if creating { materialize_initial_character_state } else { verify_initial_character_state };
-        state_value = validate_state(
+        let validate_state = if creating { materialize_state } else { verify_state };
+        (state_value, rules_values) = validate_state(
             &participant_json,
             &state_value,
             schema,
@@ -258,7 +294,7 @@ fn validated_payload(
     if canonical_json_bytes(&Json::Object(encoded)).len() > MAX_PARTICIPANT_BYTES {
         return Err(invalid("Reusable participant content is oversized"));
     }
-    Ok((participant_value, state_value))
+    Ok((participant_value, state_value, rules_values))
 }
 
 /// The authored Character File body, without a prose word limit.
@@ -384,7 +420,7 @@ pub fn parse_setting_character(
     let mut source_state = envelope["entity_state"].clone();
     let mut source_migration = None;
     if let Some(legacy) = &legacy_declaration {
-        let (_, validated_old) = validated_payload(
+        let (_, validated_old, _) = validated_payload(
             role,
             &envelope["participant"],
             &source_state,
@@ -411,7 +447,7 @@ pub fn parse_setting_character(
         migration.insert("target_schema_sha256".into(), Json::from(declaration.schema_sha256.as_str()));
         source_migration = Some(migration);
     }
-    let (participant, entity_state) = validated_payload(
+    let (participant, entity_state, rules_values) = validated_payload(
         role,
         &envelope["participant"],
         &source_state,
@@ -471,11 +507,20 @@ pub fn parse_setting_character(
         source_migration,
         builtin_starter: false,
         starter_player_character_id: None,
+        rules_values,
     })
 }
 
-/// A checked draft: the authored profile, participant, complete entity state and setting data.
-pub type ParticipantDraft = (String, JsonMap, JsonMap, JsonMap);
+/// A checked draft of a character.
+#[derive(Debug)]
+pub struct ParticipantDraft {
+    pub authored_profile: String,
+    pub participant: JsonMap,
+    pub entity_state: JsonMap,
+    pub setting_data: JsonMap,
+    /// The values the rules work out, each with what the draft had.
+    pub rules_values: Vec<RulesValue>,
+}
 
 /// Check authored input and calculate a complete character without saving or campaign access.
 #[expect(
@@ -498,7 +543,7 @@ pub fn validate_reusable_participant_draft(
     let profile = validated_authored_profile(Some(authored_profile))?;
     let empty = Json::Object(JsonMap::new());
     let setting = validate_setting_character_data(setting_data.unwrap_or(&empty), setting_character_schema)?;
-    let (participant_value, state_value) =
+    let (participant_value, state_value, rules_values) =
         validated_payload(role, participant, entity_state, declaration, true, Some(&setting))?;
     let name_ok = matches!(participant_value.get("name"),
         Some(Json::String(name)) if name == text::strip(name) && !name.is_empty() && text::len(name) <= 160);
@@ -509,7 +554,13 @@ pub fn validate_reusable_participant_draft(
     if canonical_json_bytes(&payload).len() + profile.len() > MAX_PARTICIPANT_BYTES {
         return Err(invalid("Reusable participant content is oversized"));
     }
-    Ok((profile, participant_value, state_value, setting))
+    Ok(ParticipantDraft {
+        authored_profile: profile,
+        participant: participant_value,
+        entity_state: state_value,
+        setting_data: setting,
+        rules_values,
+    })
 }
 
 fn payload_of(participant: &JsonMap, entity_state: &JsonMap, setting_data: Option<&JsonMap>) -> Json {
@@ -563,7 +614,7 @@ pub fn save_reusable_participant(
     if operation_id.is_empty() {
         return Err(invalid("Reusable participant operation identity is invalid"));
     }
-    let (profile, participant_value, state_value, setting_value) = validate_reusable_participant_draft(
+    let draft = validate_reusable_participant_draft(
         role,
         summary,
         authored_profile,
@@ -573,10 +624,11 @@ pub fn save_reusable_participant(
         setting_data,
         setting_character_schema,
     )?;
-    let name = python_text(&participant_value["name"]);
+    let profile = draft.authored_profile;
+    let name = python_text(&draft.participant["name"]);
     let source_profile = validate_source_profile(source_profile.unwrap_or(&Json::Null))?;
     let source_profile_json = source_profile.clone().map_or(Json::Null, Json::Object);
-    let payload = payload_of(&participant_value, &state_value, Some(&setting_value));
+    let payload = payload_of(&draft.participant, &draft.entity_state, Some(&draft.setting_data));
     let mut identity = JsonMap::new();
     identity.insert("role".into(), Json::from(role));
     identity.insert("source_profile".into(), source_profile_json.clone());
@@ -616,7 +668,7 @@ pub fn save_reusable_participant(
         if existing.content_sha256 != content_sha256 {
             return Err(invalid("Reusable participant identity conflicts"));
         }
-        return Ok(existing);
+        return Ok(ReusableParticipant { rules_values: draft.rules_values, ..existing });
     }
     let parent = target.parent().expect("inside the library");
     std::fs::create_dir_all(parent).map_err(|error| os_error(&error, parent))?;
@@ -639,7 +691,7 @@ pub fn save_reusable_participant(
     let cleaned = std::fs::remove_dir_all(&temporary).map_err(|error| os_error(&error, &temporary));
     written?;
     cleaned?;
-    load()
+    Ok(ReusableParticipant { rules_values: draft.rules_values, ..load()? })
 }
 
 /// `delete_reusable_participant(storage_root, artifact_id, expected_content_sha256=...,
@@ -835,7 +887,7 @@ pub fn load_reusable_participant(
         setting_character_schema,
     )?;
     let role = python_text(&record["role"]);
-    let (participant, entity_state) = validated_payload(
+    let (participant, entity_state, rules_values) = validated_payload(
         &role,
         &payload["participant"],
         &payload["entity_state"],
@@ -905,6 +957,7 @@ pub fn load_reusable_participant(
         source_migration: None,
         builtin_starter: false,
         starter_player_character_id: None,
+        rules_values,
     })
 }
 

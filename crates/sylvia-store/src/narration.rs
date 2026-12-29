@@ -51,7 +51,8 @@ pub struct NarrationAttempt {
     pub interruption_id: Option<String>,
     pub retry_basis_id: Option<String>,
     /// The point the player's screen has reached, from the attempt's first presentation while it is
-    /// live. `None` for an attempt that is shown as it is played (a Retry, the Builder).
+    /// live. `None` for an attempt that is shown as it is played (a Retry, the Builder), and for
+    /// one that has ended ([`Self::end`]).
     pub presented: Option<Presentation>,
     /// The campaign work the attempt holds until it ends (its guard finishes the work when it
     /// drops).
@@ -85,6 +86,15 @@ impl NarrationAttempt {
             presented: None,
             work: None,
         }
+    }
+
+    /// End the attempt. Its presentation point goes with it: the panels are a whole copy of the
+    /// campaign's, only a live attempt is shown from one, and the attempt itself stays listed until
+    /// the owner closes. The caller drops what is returned after it has let go of the lock: the
+    /// campaign work, which finishes then, and the point.
+    pub fn end(&mut self) -> (Option<CampaignWorkGuard>, Option<Presentation>) {
+        self.terminal = true;
+        (self.work.take(), self.presented.take())
     }
 }
 

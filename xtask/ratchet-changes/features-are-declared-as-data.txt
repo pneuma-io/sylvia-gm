@@ -1,0 +1,10 @@
+# The words are the ruleset format's own: a feature's source reads the holder as `actor_state`, in
+# the tests of a made-up ruleset and of the section's shape. Nothing names a shipped ruleset.
+ruleset-names crates/sylvia-app +11
+ruleset-names crates/sylvia-domain +1
+ruleset-names crates/sylvia-engine +1
+# The check walks a feature's declared changes, and tells the type of a value an author wrote: both
+# are plain data of any shape.
+json-maps crates/sylvia-app +2
+# The section's features are taken out of its plain data, so each is read on its own.
+json-maps crates/sylvia-engine +1

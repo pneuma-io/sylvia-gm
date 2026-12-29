@@ -78,6 +78,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
   });
   const timers = new Map();
   let timerId = 0;
+  const clock = { ahead: 0 };
   const storage = {
     getItem: (key) => savedStorage.get(key) ?? null,
     setItem: (key, value) => savedStorage.set(key, value),
@@ -143,7 +144,8 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
     navigator: { clipboard: { writeText: async (text) => { clipboard.push(text); } } },
     document, sessionStorage: storage, localStorage: storage,
     crypto: webcrypto, console, AbortController,
-    setInterval: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; },
+    Date: class extends Date { static now() { return super.now() + clock.ahead; } },
+    setInterval: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms, repeats: true }); return id; },
     clearInterval: (id) => timers.delete(id),
     setTimeout: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; },
     clearTimeout: (id) => timers.delete(id),
@@ -161,7 +163,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
       'signalActiveStreamDisconnect', 'restoreDisconnectedStream', 'renderBuilderSession',
       'renderDMSession', 'ensureSessionActivity', 'finalizeSelectedConstruction', 'renameBuilderChat',
       'deleteBuilderChat', 'setBuilderArchived', 'setCampaignArchived', 'archiveSelectedCampaign', 'renderHome', 'renderBuilderChatRail',
-      'deleteReusableLibraryEntry', 'respondToPlayerAction', 'openBuilderMode',
+      'deleteReusableLibraryEntry', 'respondToPlayerAction', 'goOnNow', 'openBuilderMode',
       'showSettingsTab', 'closeSettings', 'updateChatGPTConnection', 'selectChatGPTModel',
       'refreshAdminAudit', 'exportAdminAudit', 'selectDiscoveredProviderModel', 'exportSelectedCampaign',
       'toggleAdminAudit', 'copyVisibleAdminAudit',
@@ -199,7 +201,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
     },
     provider_stream_status: async () => ({ status: 'active' }),
   };
-  return { ...api, calls, pending, node, timers, window: context.window, storage: savedStorage, clipboard,
+  return { ...api, calls, pending, node, timers, clock, window: context.window, storage: savedStorage, clipboard,
     makeElement: element, dialogs,
     set answerDialog(answer) { answers.answer = answer; },
     flush: async () => { for (let n = 0; n < 15; n++) await Promise.resolve(); } };
@@ -1412,6 +1414,32 @@ test('reopened package routine receipts group by their saved attempt without lea
   }
 });
 
+test('what a result tells the GM alone is nowhere in the Story', async () => {
+  const shown = { version: 1, title: 'The turn is over', summary: [], details: [], actions: [] };
+  for (const result_card of [null, shown]) {
+    const h = harness();
+    configureGM(h);
+    const result = { status: 'committed', activity_label: 'End the turn', result_card, logs: [],
+      context: { secret: 'PRIVATE LOOKOUT' },
+      narrative_directives: [{ text: 'The player does not know: the lookout woke.', style: 'system' }] };
+    h.state.bridge.session_context = async () => ({ messages: [
+      { sequence: 1, message_id: 'input', kind: 'user', content: { text: 'I end my turn.' } },
+      { sequence: 2, message_id: 'ended', kind: 'canonical_reference', canonical_sequence: 28,
+        content: { event_type: 'tool_result', safe_payload: { status: 'committed', result } } },
+      { sequence: 3, message_id: 'results', kind: 'evidence', content: {
+        kind: 'provider_tool_results', activity: { attempt_id: 'a', basis_message_id: 'input' },
+        results: [{ name: 'custom_end', content: JSON.stringify({ action_id: 'end', result }) }] } },
+    ] });
+    h.state.bridge.player_projection = async () => [{ kind: 'tool_card', sequence: 28,
+      safe_payload: { status: 'committed', result, action_id: 'end', tool_name: 'custom_end' } }];
+    await h.openCampaign('campaign', 'gm');
+    const html = h.node('chronology').dataset.chronologyHtml;
+    assert.match(html, /I end my turn/);
+    if (result_card) assert.match(html, /The turn is over/);
+    assert.doesNotMatch(html, /lookout|does not know/i);
+  }
+});
+
 test('a step that was not carried out speaks only when the player pressed for it, and cards stay', async () => {
   for (const [result, player_action] of [
     [{ status: 'failed' }, true], [{ status: 'rejected' }, true], [{ status: 'committed', success: false }, true],
@@ -2494,6 +2522,122 @@ test('automatic action response retains its campaign and both unsent drafts afte
   assert.equal(h.node('ooc-input').value, 'My unsent OOC note');
 });
 
+/**
+ * A chat whose Game Master has a saved answer to go on from. `owner` says what holds the campaign and what the
+ * panels offer; `ask` begins the page's asking, and `next` lets it ask once more.
+ */
+async function answeredQuestion() {
+  const h = harness();
+  configureGM(h);
+  await h.openCampaign('campaign', 'gm');
+  const owner = { busy: false, held: false, panelReads: 0,
+    offer: { action_id: 'roll', session_id: 'gm', automatic: true, available: true } };
+  h.state.bridge.display_changes = async () => ({ epoch: 'e', campaign: 1, gated: 0, busy: owner.busy, held: owner.held });
+  h.state.bridge.campaign_panels = async () => {
+    owner.panelReads += 1;
+    return { campaign_id: 'campaign', revision: 1, surfaces: [], response_action: owner.offer };
+  };
+  return { h, owner,
+    story: () => h.node('chronology').dataset.chronologyHtml || '',
+    ask() {
+      const before = new Set(h.timers.keys());
+      return { before, done: h.respondToPlayerAction('campaign', 'gm', 'roll') };
+    },
+    /** Lets the pause before the next question to the owner pass. */
+    async next(asking) {
+      await h.flush();
+      const [id, timer] = [...h.timers].filter(([key, { ms, repeats }]) =>
+        !repeats && ms >= 500 && ms <= 5000 && !asking.before.has(key)).at(-1) || [];
+      assert.ok(timer, 'the page asks again');
+      h.timers.delete(id);
+      timer.fn();
+      await h.flush();
+    } };
+}
+
+test('the Game Master goes on from an answer as soon as Sylvia is free, with nothing typed', async () => {
+  const { h, owner, ask, next } = await answeredQuestion();
+  owner.busy = true;
+  const reads = owner.panelReads;
+  const asking = ask();
+  await next(asking);
+  await next(asking);
+  assert.equal(h.calls.submissions.length, 0);
+  assert.equal(owner.panelReads, reads, 'the panels are not read while they can say nothing certain');
+  assert.match(h.node('session-status-text').textContent, /Game Master goes on in a moment/);
+  owner.busy = false;
+  owner.held = true;
+  await next(asking);
+  assert.equal(h.calls.submissions.length, 0, 'a reply that is not over yet is waited for');
+  owner.held = false;
+  owner.offer = { ...owner.offer, available: false };
+  await next(asking);
+  assert.equal(h.calls.submissions.length, 0);
+  owner.offer = { ...owner.offer, available: true };
+  await next(asking);
+  assert.equal(h.calls.submissions.length, 1);
+  const [command] = h.calls.submissions;
+  assert.deepEqual([command.player_action_id, command.automatic_response, command.user_text], ['roll', true, '']);
+  h.pending.get(command.attempt_id).resolve({ status: 'completed' });
+  await asking.done;
+  assert.equal(h.calls.submissions.length, 1);
+});
+
+test('the page says that the Game Master has not gone on, and Go on asks at once', async () => {
+  const { h, owner, ask, next, story } = await answeredQuestion();
+  owner.offer = { ...owner.offer, available: false };
+  const asking = ask();
+  for (let n = 0; n < 6 && !story().includes('data-action="go-on"'); n += 1) {
+    assert.equal(h.calls.submissions.length, 0);
+    await next(asking);
+  }
+  assert.match(story(), /Your action is saved, but the Game Master hasn’t gone on yet\./);
+  assert.match(story(), /data-action="go-on">Go on</);
+  // The buttons are the player's again, and the page still asks by itself.
+  await asking.done;
+  await next(asking);
+  assert.equal(h.calls.submissions.length, 0);
+  const pressed = h.goOnNow('gm');
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 1);
+  assert.equal(h.calls.submissions[0].player_action_id, 'roll');
+  owner.offer = null;
+  h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
+  await pressed;
+  await h.renderDMSession('campaign', 'gm');
+  assert.doesNotMatch(story(), /go-on/);
+});
+
+test('a request the owner did not take gives the player the button again', async () => {
+  const { h, ask, story } = await answeredQuestion();
+  const asking = ask();
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 1);
+  h.pending.get(h.calls.submissions[0].attempt_id)
+    .reject(new Error('direct_action_in_progress: A player action is still resolving'));
+  await asking.done;
+  await h.flush();
+  assert.match(story(), /data-action="go-on">Go on</);
+  assert.equal(h.calls.submissions.length, 1, 'nothing is sent again by itself');
+});
+
+test('a typed message takes the place of the reply the page was still asking for', async () => {
+  const { h, owner, ask, next } = await answeredQuestion();
+  owner.busy = true;
+  const asking = ask();
+  await next(asking);
+  h.node('player-input').value = 'I go on.';
+  const typed = h.submitInput('I go on.');
+  await h.flush();
+  assert.deepEqual(h.calls.submissions.map((command) => command.user_text), ['I go on.']);
+  owner.busy = false;
+  await next(asking);
+  await asking.done;
+  h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
+  await typed;
+  assert.equal(h.calls.submissions.length, 1);
+});
+
 test('on-request actions wait for an explicit response without consuming typed input', async () => {
   const h = harness();
   configureGM(h);
@@ -2592,6 +2736,103 @@ test('chat appears while game controls load, then panels load once and input bec
   assert.equal(panelRequests, 1);
   assert.equal(h.node('send-btn').disabled, false);
 });
+
+test("a newer panel read that overtakes the opening's own is no failure, and the message box opens", async () => {
+  const h = harness();
+  configureGM(h);
+  const reads = [];
+  h.state.bridge.campaign_panels = () => { reads.push(deferred()); return reads.at(-1).promise; };
+  const projection = { campaign_id: 'campaign', ruleset_id: 'test', revision: 1, surfaces: [] };
+  const opening = h.openCampaign('campaign', 'gm');
+  await h.flush();
+  const newer = h.window.SylviaGamePanels.renderRulesetPanels('campaign', true);
+  await h.flush();
+  assert.equal(reads.length, 2);
+  reads[1].resolve(projection);
+  reads[0].resolve(projection);
+  assert.equal(await newer, true);
+  await opening;
+  assert.doesNotMatch(h.node('campaign-loading-status').innerHTML, /could not be loaded/);
+  assert.equal(h.node('send-btn').disabled, false);
+});
+
+for (const order of ['before', 'after'])
+  test(`panels come back by themselves when the newer read fails ${order} the opening gives way to it`, async () => {
+    const h = harness();
+    configureGM(h);
+    const projection = { campaign_id: 'campaign', ruleset_id: 'test', revision: 1, surfaces: [] };
+    let read = async () => projection;
+    h.state.bridge.campaign_panels = () => read();
+    // Nothing moves in this campaign, so only the failed read itself can ask for the next one.
+    h.state.bridge.display_changes = async () => ({ epoch: 7, campaign: 0, gated: 0, busy: false });
+    await h.openCampaign('campaign', 'gm');
+    await h.flush();
+    const reads = [];
+    read = () => { reads.push(deferred()); return reads.at(-1).promise; };
+    const opening = h.openCampaign('campaign', 'gm');
+    for (let n = 0; n < 5; n++) await h.flush();
+    const newer = h.window.SylviaGamePanels.renderRulesetPanels('campaign', true);
+    for (let n = 0; n < 5; n++) await h.flush();
+    assert.equal(reads.length, 2);
+    // The next two reads fail as well, and the one after them answers.
+    let failures = 2;
+    read = async () => { if (failures-- > 0) throw new Error('unavailable'); return projection; };
+    const steps = [() => reads[1].reject(new Error('unavailable')), () => reads[0].resolve(projection)];
+    for (const step of order === 'before' ? steps : steps.reverse()) {
+      step();
+      await h.flush();
+    }
+    assert.equal(await newer, false);
+    await opening;
+    assert.equal(h.node('send-btn').disabled, false);
+    for (let n = 0; n < 8 && !h.state.panelProjection; n++) {
+      for (const timer of [...h.timers.values()]) if (timer.ms === 500) timer.fn();
+      for (let i = 0; i < 5; i++) await h.flush();
+    }
+    assert.equal(h.state.panelProjection?.revision, 1, 'the panels are drawn again');
+    assert.equal(failures, -1, 'and are not read again after that');
+  });
+
+for (const refreshed of [false, true])
+  test(`panels unread for ten seconds say so with Retry and come back by themselves (${refreshed ? 'refreshed' : 'opened'} chat)`, async () => {
+    const h = harness();
+    configureGM(h);
+    const projection = { campaign_id: 'campaign', ruleset_id: 'test', revision: 1, surfaces: [] };
+    let answers = true;
+    let reads = 0;
+    const answer = (value) => async () => { if (!answers) throw new Error('unavailable'); return value; };
+    const panels = answer(projection);
+    h.state.bridge.campaign_panels = () => { reads++; return panels(); };
+    h.state.bridge.display_changes = answer({ epoch: 7, campaign: 0, gated: 0, busy: false });
+    await h.openCampaign('campaign', 'gm');
+    // Opening the open chat again only refreshes it, as after an action on the map.
+    if (refreshed) await h.openCampaign('campaign', 'gm');
+    assert.equal(Boolean(h.state.campaignOpening), !refreshed);
+    const pass = async (ms) => {
+      h.clock.ahead += ms;
+      for (const timer of [...h.timers.values()]) if (timer.ms === 500) timer.fn();
+      for (let n = 0; n < 5; n++) await h.flush();
+    };
+    const notice = h.node('campaign-loading-status');
+    answers = false;
+    assert.equal(await h.window.SylviaGamePanels.renderRulesetPanels('campaign', true), false);
+    for (let n = 0; n < 5; n++) await h.flush();
+    await pass(5000);
+    assert.equal(notice.hidden, true, 'a short failure says nothing');
+    await pass(5000);
+    assert.equal(notice.hidden, false);
+    assert.match(notice.innerHTML, /Some campaign data could not be loaded[\s\S]*Retry loading/);
+    assert.equal(h.state.panelProjection.loading, 'error');
+    const before = reads;
+    await pass(500);
+    assert.ok(reads > before, 'the reads go on behind the notice');
+    answers = true;
+    await pass(500);
+    await pass(500);
+    assert.equal(h.state.panelProjection.revision, 1);
+    assert.equal(notice.hidden, true);
+    assert.equal(h.node('send-btn').disabled, false);
+  });
 
 test('leaving while snapshot loads skips its remaining panel work and preserves the new selection', async () => {
   const h = harness();
@@ -2866,7 +3107,7 @@ test('a used-up allowance says when it resets, on the player’s clock', () => {
   const days = now + 3 * 86_400;
   const day = new Date(days * 1000).toLocaleString(undefined, { weekday: 'long' });
   assert.match(said(days), new RegExp(`used up\\. It resets on .*${day}.*\\. Retry then, or choose another model`));
-  assert.match(said(now + 1), /It resets (at|on) .*\d/);
+  assert.match(said(now + 60), /It resets (at|on) .*\d/);
   assert.match(said(now - 60), /It should have reset by now, so you can retry\./);
   assert.match(said(null), /didn’t say when it resets; your account page with the provider can show it\./);
   for (const at of [days, now - 60, null]) assert.doesNotMatch(said(at), /Wait a little|Invalid Date|undefined|null/);

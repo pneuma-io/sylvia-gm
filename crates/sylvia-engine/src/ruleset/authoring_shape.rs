@@ -42,6 +42,9 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
     ("increment", &["field", "amount"]),
     ("condition", &["condition", "on_true", "on_false"]),
     ("log", &["level", "message"]),
+    ("moment", &["name", "holder", "gives"]),
+    ("feature", &["action", "holder", "feature", "from", "uses"]),
+    ("period", &["name", "holder"]),
     ("table_lookup", &["table", "key", "default", "required", "exact_selector"]),
     ("spatial_query", &["scene", "operation", "query", "snapshot"]),
     ("spatial_mutation", &["scene", "map_id", "expected_revision", "target", "patch"]),
@@ -65,7 +68,8 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
         "play_effect",
         &["scene", "snapshot", "recipe", "source", "targets", "point", "area", "path", "params", "delay_ms"],
     ),
-    ("for_each", &["collection", "as", "do"]),
+    ("for_each", &["collection", "as", "do", "along_route"]),
+    ("dry_run", &["do", "on_refusal"]),
     ("sort", &["collection", "by", "direction"]),
     ("apply_ability_damage", &["target", "ability", "amount"]),
     ("count_successes", &["pool", "modifier", "threshold"]),
@@ -111,7 +115,9 @@ pub const EFFECT_BODY_FIELDS: &[(&str, &[&str])] = &[
 pub const EVALUATED_VALUE_FIELDS: &[(&str, &[&str])] = &[
     ("advance_initiative", &["skip_equals"]),
     ("create_entity", &["id", "value"]),
+    ("feature", &["uses"]),
     ("list_push", &["value"]),
+    ("moment", &["gives"]),
     ("publish", &["fields"]),
     ("set", &["value"]),
     ("set_participant", &["participant", "value"]),
@@ -135,13 +141,17 @@ pub const NEUTRAL_EFFECT_HANDLERS: &[&str] = &[
     "decrement",
     "defer",
     "dice",
+    "dry_run",
+    "feature",
     "for_each",
     "increment",
     "initiative",
     "list_pop",
     "list_push",
     "log",
+    "moment",
     "narrate",
+    "period",
     "play_effect",
     "publish",
     "random_table",
@@ -431,7 +441,7 @@ impl Collector {
                         ),
                         _ => None,
                     };
-                    for branch in ["on_true", "on_false", "do", "consequence"] {
+                    for branch in ["on_true", "on_false", "do", "consequence", "on_refusal"] {
                         if let Some(nested) = body.get_str(branch) {
                             let scoped = branch == "do" && loop_name.is_some();
                             if scoped {

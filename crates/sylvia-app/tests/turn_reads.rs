@@ -233,17 +233,20 @@ async fn private_step(handle: &StoreHandle, step: &Json) -> Json {
                     .await,
             )
         }
-        "provider_continuation" => outcome(
-            turn_reads::provider_continuation(
-                handle,
-                &text(step, "session_id"),
-                &text(step, "response_id"),
-                &text(step, "provider_id"),
-                &text(step, "model_id"),
-            )
-            .await
-            .map(|value| value.unwrap_or(Json::Null)),
-        ),
+        "provider_continuation" => {
+            let (session, response) = (text(step, "session_id"), text(step, "response_id"));
+            let (provider, model) = (text(step, "provider_id"), text(step, "model_id"));
+            let one = turn_reads::provider_continuation(handle, &session, &response, &provider, &model).await;
+            let one = outcome(one.map(|value| value.unwrap_or(Json::Null)));
+            // Read with others, it is the same; a response without one is left out.
+            let wanted = ["nothing-saved".to_owned(), response.clone(), response.clone()];
+            let read = turn_reads::provider_continuations(handle, &session, &wanted, &provider, &model).await;
+            let mut together = read.unwrap();
+            let same = together.remove(&response).unwrap_or(Ok(Json::Null));
+            assert_eq!(outcome(same), one, "{step}");
+            assert!(together.is_empty(), "{step}: {:?}", together.keys());
+            one
+        }
         _ => outcome(
             turn_reads::actor_context(
                 handle,

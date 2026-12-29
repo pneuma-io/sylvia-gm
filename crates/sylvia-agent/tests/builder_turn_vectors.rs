@@ -267,8 +267,10 @@ fn stand_in_reader() -> sylvia_agent::builder::character_tools::ParticipantReade
 /// The loader's room rule and departure D43: the Ruleset skill's scenario paragraph says scenarios
 /// run without the tool loader, each request listing the tools offered so far and which can be
 /// called. A section before [`ADVANCED`] says what a revision must keep for saved campaigns
-/// to update. 0.4.1's recorded skill text gets both, and its hash the new text's hash, wherever they
-/// appear.
+/// to update, a paragraph says what a control's `choices` list, a sentence says how what a
+/// creature does by itself never stops its turn, and another where the rules' value for a new
+/// character goes. 0.4.1's recorded skill text gets all five, and its hash the new text's hash,
+/// wherever they appear.
 fn with_later_skill_text(vectors: &mut Json) {
     const ADVANCED: &str =
         "For a deliberately small Ruleset or advanced low-level control, the guarded direct-runtime layout\n";
@@ -286,8 +288,33 @@ fn with_later_skill_text(vectors: &mut Json) {
         "tool offered so far and says which can be called. Use request expectations to check when narration\n",
         "is withheld or control returns to the player.\n",
     );
-    type Edits<'a> = [(&'a str, &'a str); 2];
-    let edits: Edits<'_> = [(OLD, NEW), (ADVANCED, &revising)];
+    const MANIFEST: &str = "manifest tool declarations, content roots, or generated content declarations.\n";
+    let by_itself = format!(
+        "{MANIFEST}{}{}",
+        "What a creature does by itself must never stop its turn: ask the rule first in a `dry_run` step,\n",
+        "whose `do` steps may only look and save nothing, then act, or take its `on_refusal` steps instead.\n",
+    );
+    const LAYOUT: &str =
+        "An optional `panel_layout` selects the Ruleset's starting arrangement. Use exactly `version: 1`,\n";
+    let choices = format!(
+        "{}{}{}{}\n{LAYOUT}",
+        "A control's `choices` list what the player can pick for an input: `from` gives the values, `label` the\n",
+        "words for each, and `where` which of them belong in the list. Leave out with `where` only what never\n",
+        "belongs there; what can't be used now stays in the list and is refused with a `reason` in the\n",
+        "action's `pre_conditions`.\n",
+    );
+    const AUTHORED: &str =
+        "authored. Missing required inputs are errors, never defaults. A Setting owns its characters and\n";
+    const REPLACES: &str = concat!(
+        "authored. Where a maker writes a value the rules know, such as a new character's most health, list it\n",
+        "under `replaces` in `initial_state_validation`: a `set` of that authored field, an optional\n",
+        "`condition`, and `from`, a text expression for what the value is made of. The Ruleset's value takes\n",
+        "the place of one that differs when a character is made, and saved characters keep theirs.\n",
+        "Missing required inputs are errors, never defaults. A Setting owns its characters and\n",
+    );
+    type Edits<'a> = [(&'a str, &'a str); 5];
+    let edits: Edits<'_> =
+        [(OLD, NEW), (ADVANCED, &revising), (MANIFEST, &by_itself), (LAYOUT, &choices), (AUTHORED, REPLACES)];
     fn hashes(value: &Json, edits: &Edits<'_>, found: &mut Vec<(String, String)>) {
         match value {
             Json::Object(map) => {

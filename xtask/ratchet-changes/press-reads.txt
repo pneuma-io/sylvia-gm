@@ -1,0 +1,4 @@
+# A panel is JSON as its package declares it. The queue now reads one panel, and its owner's port and test double pass that panel on as it is.
+json-maps crates/sylvia-app +6
+# Two tests queue a map control, and the queue's saved form names the panel a control is on `surface_id`.
+ruleset-names crates/sylvia-app +2

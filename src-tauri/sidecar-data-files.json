@@ -878,6 +878,8 @@
     "rulesets/srd-lite/runtime/ruleset.yaml",
     "rulesets/srd-lite/support/gameplay-resolution.json",
     "rulesets/srd-lite/support/private-tool-descriptions.json",
+    "rulesets/srd-lite/ui/character-corrections.json",
+    "rulesets/srd-lite/ui/player-changes.json",
     "app-data/skills/build_campaign_plan/SKILL.md",
     "app-data/skills/build_campaign_plan/references/combat-plan.json",
     "app-data/skills/build_campaign_plan/references/combat-plan.md",

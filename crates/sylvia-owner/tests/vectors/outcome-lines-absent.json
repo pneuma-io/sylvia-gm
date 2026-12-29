@@ -8,6 +8,7 @@
         "_affliction_trigger_alive": true,
         "_affliction_trigger_damage": 7,
         "_attack_adjusted_total": 19,
+        "_attack_card": "whole",
         "_attack_card_modifier": 4,
         "_attack_exhaustion_modifier": 0,
         "_attack_outcome": "hit",
@@ -24,6 +25,9 @@
         "_attack_target_fire_shield_mode": null,
         "_attack_unallocated_roll_penalty": 0,
         "_base_attack_modifier": 4,
+        "_card_attack_name": "Bite",
+        "_card_attacker": "Wolf",
+        "_card_target": "Neri Vale",
         "_condition_advantage": false,
         "_condition_critical_hit": false,
         "_condition_disadvantage": false,
@@ -32,29 +36,112 @@
         "_conjure_minor_roll": null,
         "_conjure_minor_type": "fire",
         "_created_attack_cover_bonus": 0,
+        "_creature_attack_advantage": false,
         "_creature_attack_bane_roll": null,
         "_creature_attack_bless_roll": null,
+        "_creature_attack_entry": {
+          "attack": {
+            "mode": "melee",
+            "reach": 5,
+            "to_hit": 4
+          },
+          "cost": "action",
+          "effects": [
+            {
+              "always": {
+                "conditions": [
+                  {
+                    "condition": "prone",
+                    "ends": {}
+                  }
+                ]
+              },
+              "only": {
+                "max_size_rank": 2
+              }
+            }
+          ],
+          "hit": {
+            "damage": [
+              {
+                "count": 1,
+                "damage_type": "piercing",
+                "dice": "d6",
+                "die": "6",
+                "modifier": 2
+              }
+            ]
+          },
+          "usable": true
+        },
+        "_creature_attack_entry_name": "Bite",
         "_creature_attack_lasting_modifier": 0,
+        "_creature_damage_dice": "d6",
+        "_creature_had_advantage": false,
+        "_creature_hit_texts": [
+          "Prone"
+        ],
+        "_creature_modifier_shift": 0,
+        "_creature_moved_feet": 0,
+        "_creature_same_type": 0,
+        "_creature_second": null,
+        "_creature_second_dealt": null,
         "_critical_hit": false,
         "_damage_absorbed": 0,
         "_damage_applied": 7,
-        "_damage_expression": "2d4",
+        "_damage_expression": "d6",
         "_damage_hp_lost": 7,
         "_damage_incoming": 7,
         "_damage_modifier": 2,
         "_damage_roll": {
-          "count": 2,
+          "count": 1,
           "modifier": 0,
           "results": [
-            2,
-            3
+            5
           ],
-          "sides": 4,
+          "sides": 6,
           "total": 5
         },
         "_effective_advantage": false,
         "_effective_disadvantage": false,
         "_effective_target_armor_class": 13,
+        "_entry_handed": [
+          {
+            "attack": {
+              "mode": "melee",
+              "reach": 5,
+              "to_hit": 4
+            },
+            "cost": "action",
+            "effects": [
+              {
+                "always": {
+                  "conditions": [
+                    {
+                      "condition": "prone",
+                      "ends": {}
+                    }
+                  ]
+                },
+                "only": {
+                  "max_size_rank": 2
+                }
+              }
+            ],
+            "hit": {
+              "damage": [
+                {
+                  "count": 1,
+                  "damage_type": "piercing",
+                  "dice": "d6",
+                  "die": "6",
+                  "modifier": 2
+                }
+              ]
+            },
+            "usable": true
+          }
+        ],
         "_exhaustion_penalty": 0,
         "_hand_attack_origin": "wolf-1",
         "_hand_existing_cover": 0,
@@ -62,22 +149,87 @@
         "_hit_holy_source_ids": [],
         "_lasting_state_id": "state",
         "_lite_weapon_actor_sees": true,
-        "_lite_weapon_distance": 5,
+        "_lite_weapon_distance": 0,
         "_lite_weapon_target_sees": true,
         "_lo_mockery_penalty": false,
+        "_mark_damage_text": null,
         "_mirror_dice": [],
         "_mirror_redirected": false,
         "_mirror_remaining": 0,
         "_mirror_source_id": "",
+        "_parts_handed": [
+          {
+            "attack": {
+              "mode": "melee",
+              "reach": 5,
+              "to_hit": 4
+            },
+            "cost": "action",
+            "effects": [
+              {
+                "always": {
+                  "conditions": [
+                    {
+                      "condition": "prone",
+                      "ends": {}
+                    }
+                  ]
+                },
+                "only": {
+                  "max_size_rank": 2
+                }
+              }
+            ],
+            "hit": {
+              "damage": [
+                {
+                  "count": 1,
+                  "damage_type": "piercing",
+                  "dice": "d6",
+                  "die": "6",
+                  "modifier": 2
+                }
+              ]
+            },
+            "usable": true
+          }
+        ],
+        "_parts_left_out": null,
+        "_printed_attack": {
+          "count": 1,
+          "damage_type": "piercing",
+          "dice": "d6",
+          "die": "6",
+          "far": 5,
+          "mode": "melee",
+          "modifier": 2,
+          "name": "Bite",
+          "near": 5,
+          "to_hit": 4
+        },
+        "_printed_attack_note": null,
         "_scene_can_see": true,
-        "_scene_distance": 5,
+        "_scene_distance": 0,
         "_scene_line_of_sight": true,
         "_scene_same_plane": true,
+        "_second_handed": [
+          null
+        ],
         "_steed_slam_display_modifier": null,
         "_steed_slam_original_roll": null,
         "_steed_slam_target_ac": null,
         "_target_id": "neri",
+        "_target_is_players": true,
+        "_target_unseen": false,
         "_time_stop_state_id": "state",
+        "_used_attack_mode": "melee",
+        "_used_attack_modifier": 4,
+        "_used_attack_name": "Bite",
+        "_used_damage_expression": "d6",
+        "_used_damage_modifier": 2,
+        "_used_damage_type": "piercing",
+        "_used_long_range": 5,
+        "_used_normal_range": 5,
         "_visual_original_form_damage_roll": null,
         "_weapon": "Bite",
         "_weapon_damage_type": "piercing",
@@ -90,29 +242,40 @@
             "strength": 14,
             "wisdom": 12
           },
+          "action": 0,
+          "action_surge_used": false,
           "armor_class": 12,
           "available_bonus_actions": [],
           "available_reactions": [
             "opportunity_attack"
           ],
           "bloodied": false,
-          "bonus_action_available": true,
           "challenge_rating_eighths": null,
           "conditions": [],
           "creature_kind": "monster",
           "creature_type": "beast",
+          "creatures_attacked": {
+            "ids": [
+              "neri"
+            ],
+            "turn": 1
+          },
           "damage_immunities": [],
           "damage_resistances": [],
           "damage_vulnerabilities": [],
+          "dashes_taken": 0,
           "death_failures": 0,
           "death_successes": 0,
           "dodging": false,
           "exhaustion_level": 0,
+          "feet_moved": null,
           "fighting_actor_ids": [
             "neri"
           ],
           "flurry_attacks_remaining": 0,
           "flying_speed": 0,
+          "haste_action": 0,
+          "haste_action_granted": false,
           "hp": 11,
           "initiative_modifier": 2,
           "inventory": [],
@@ -125,13 +288,17 @@
           "light_unrestricted_source_weapons": [],
           "max_hp": 11,
           "melee_reach": 5,
+          "movement_remaining": 40,
+          "movement_spent": 0,
           "multiattack": [],
+          "multiattack_remaining": [],
           "name": "Wolf",
           "prepared_spells": [],
           "proficiency_bonus": null,
           "reaction_available": true,
           "resource_maxima": {},
           "resources": {},
+          "routine_attacks": 0,
           "saving_throw_modifiers": {
             "charisma": -2,
             "constitution": 1,
@@ -155,7 +322,9 @@
           "spellcasting_profile": {},
           "stable": false,
           "stable_recovery_hours_remaining": 0,
+          "stat_block": "Wolf",
           "temp_hp": 0,
+          "turn_bonus_actions": [],
           "turns_started": 1
         },
         "lasting_state": {
@@ -358,7 +527,9 @@
           "available_bonus_actions": [],
           "bloodied": true,
           "climb_speed": 0,
-          "conditions": [],
+          "conditions": [
+            "prone"
+          ],
           "constitution_modifier": 1,
           "creature_kind": "character",
           "damage_immunities": [],
@@ -415,6 +586,7 @@
             "light",
             "healing_word"
           ],
+          "reaction_available": true,
           "resource_maxima": {
             "bardic_inspiration": 3,
             "hit_die": 1,
@@ -461,6 +633,7 @@
           "stable_recovery_hours_remaining": 0,
           "swim_speed": 0,
           "temp_hp": 0,
+          "timed_condition_unowned_prone": true,
           "weapon_sets": {
             "active_set": "melee",
             "format": 1,
@@ -682,7 +855,7 @@
         {
           "input": "attack_distance",
           "source": "map",
-          "value": 5
+          "value": 0
         },
         {
           "input": "target_can_see_actor",
@@ -729,8 +902,7 @@
             "emphasis": false,
             "label": "Damage dice",
             "value": [
-              2,
-              3
+              5
             ]
           },
           {
@@ -793,6 +965,13 @@
             "emphasis": true,
             "label": "Damage",
             "value": 7
+          },
+          {
+            "emphasis": false,
+            "label": "What the hit does",
+            "value": [
+              "Prone"
+            ]
           },
           {
             "emphasis": false,
@@ -888,10 +1067,13 @@
         "_aura_life_healed": 0,
         "_end_turn_card_title": null,
         "_end_turn_conditions": null,
+        "_end_turn_creature": "Wolf",
         "_end_turn_display_conditions": "None",
+        "_end_turn_ended": null,
         "_end_turn_rows": [],
         "_end_turn_save_count": 0,
         "_ending_turn": 1,
+        "_hazard_end_rows": [],
         "_lasting_state_id": "state",
         "_life_bond_restored": null,
         "_life_bond_steed_name": null,
@@ -902,6 +1084,7 @@
         "_lite_insect_detail_rows": [],
         "_lite_insect_summary_rows": [],
         "_otherworldly_end_rows": [],
+        "_player_cannot_see": false,
         "_self_restoration_removed": null,
         "_space_end_conditions": [],
         "_space_prone_applied": false,
@@ -909,10 +1092,15 @@
         "_time_stop_state_id": "state",
         "_timed_condition_card_title": null,
         "_timed_condition_end_turn_rolls": [],
+        "_timed_condition_ended": [],
         "_timed_condition_save_details": [],
         "_turn_effect_count": 0,
         "_turn_effect_damage_applied": 0,
         "_turn_effect_rows": [],
+        "_turn_end_features": {
+          "ends_unused": false,
+          "said": []
+        },
         "actor": {
           "ability_scores": {
             "charisma": 6,
@@ -922,29 +1110,40 @@
             "strength": 14,
             "wisdom": 12
           },
+          "action": 0,
+          "action_surge_used": false,
           "armor_class": 12,
           "available_bonus_actions": [],
           "available_reactions": [
             "opportunity_attack"
           ],
           "bloodied": false,
-          "bonus_action_available": true,
           "challenge_rating_eighths": null,
           "conditions": [],
           "creature_kind": "monster",
           "creature_type": "beast",
+          "creatures_attacked": {
+            "ids": [
+              "neri"
+            ],
+            "turn": 1
+          },
           "damage_immunities": [],
           "damage_resistances": [],
           "damage_vulnerabilities": [],
+          "dashes_taken": 0,
           "death_failures": 0,
           "death_successes": 0,
           "dodging": false,
           "exhaustion_level": 0,
+          "feet_moved": null,
           "fighting_actor_ids": [
             "neri"
           ],
           "flurry_attacks_remaining": 0,
           "flying_speed": 0,
+          "haste_action": 0,
+          "haste_action_granted": false,
           "hp": 11,
           "initiative_modifier": 2,
           "inventory": [],
@@ -957,13 +1156,17 @@
           "light_unrestricted_source_weapons": [],
           "max_hp": 11,
           "melee_reach": 5,
+          "movement_remaining": 40,
+          "movement_spent": 0,
           "multiattack": [],
+          "multiattack_remaining": [],
           "name": "Wolf",
           "prepared_spells": [],
           "proficiency_bonus": null,
           "reaction_available": true,
           "resource_maxima": {},
           "resources": {},
+          "routine_attacks": 0,
           "saving_throw_modifiers": {
             "charisma": -2,
             "constitution": 1,
@@ -987,7 +1190,9 @@
           "spellcasting_profile": {},
           "stable": false,
           "stable_recovery_hours_remaining": 0,
+          "stat_block": "Wolf",
           "temp_hp": 0,
+          "turn_bonus_actions": [],
           "turns_started": 1
         },
         "lasting_state": {
@@ -1391,32 +1596,6 @@
           "query": {
             "kind": "snapshot",
             "map_id": "field"
-          },
-          "snapshot_id": "31318a62c152b0e5bc37f79562bca21116aee82fe3cc159870865d02bc231459"
-        },
-        {
-          "algorithm_version": "sylvia.spatial.supercover.v2",
-          "geometry_revision": 1,
-          "map_id": "field",
-          "operation": "circle_overlap",
-          "ordered_result_sha256": "a6b3cfddc0c99b7c49a9c63d018728242fdec4031f21e17ae7267d1317781293",
-          "query": {
-            "destination": [
-              5.0,
-              0.0,
-              0.0
-            ],
-            "fixed_entity_id": "neri",
-            "fixed_radius": 2.5,
-            "kind": "circle_overlap",
-            "map_id": "field",
-            "moving_entity_id": "wolf-1",
-            "moving_radius": 2.5,
-            "origin": [
-              5.0,
-              0.0,
-              0.0
-            ]
           },
           "snapshot_id": "31318a62c152b0e5bc37f79562bca21116aee82fe3cc159870865d02bc231459"
         }

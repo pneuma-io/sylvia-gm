@@ -10,12 +10,14 @@ use super::actions::ActionError;
 use super::content_reads::{catalog_on, decision_scope_declaration, CatalogTool};
 use crate::common::rejected;
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::authority::{owned_payload, ActionStatus, LifecycleState, PackageRole, WriterRole};
+use sylvia_domain::authority::{
+    owned_payload, ActionStatus, CampaignState, LifecycleState, PackageLock, PackageRole, WriterRole,
+};
 use sylvia_domain::json_read::is_set;
 use sylvia_domain::json_read::same_value;
-use sylvia_domain::package_library::Renderer;
+use sylvia_domain::package_library::{Renderer, SurfaceDeclaration};
 use sylvia_domain::panel_layout::{parse_panel_layout, PANEL_LAYOUT_BYTE_LIMIT, PANEL_LAYOUT_PATH};
-use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
+use sylvia_domain::player_actions::{ControlKind, PLAYER_ACTION_ORIGIN};
 use sylvia_domain::DomainError;
 use sylvia_store::snapshots::DisplayQuery;
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
@@ -83,10 +85,27 @@ fn tactical_uncaught(error: crate::tactical_grid::TacticalGridError) -> Result<(
     }
 }
 
+/// The packages' panel declarations, and the surfaces they declare with their data now and a control
+/// for each feature a character can use.
+fn declared_surfaces(
+    store: &AuthorityStore,
+    state: &CampaignState,
+    lock: &PackageLock,
+) -> Result<(Vec<SurfaceDeclaration>, Vec<JsonMap>), ActionError> {
+    let capabilities: Vec<String> =
+        lock.entries().iter().flat_map(|entry| entry.capabilities().iter().cloned()).collect();
+    let (prompts, ui) = store.package_surfaces_for_current_lock(&state.campaign_id)?;
+    let surfaces = crate::package_library::project_surfaces(&prompts, &ui, &capabilities)?.ui_surfaces;
+    let surfaces = crate::launch_compatibility::player_ui_surfaces(&surfaces, lock)?;
+    let surfaces = super::feature_controls::expanded(store, &state.campaign_id, surfaces)?;
+    let linked = project_surface_data(store, state, surfaces)?;
+    Ok((ui, linked))
+}
+
 /// The surfaces as `campaign_panels` projects them, before the controls are added.
 fn project_surface_data(
     store: &AuthorityStore,
-    state: &sylvia_domain::authority::CampaignState,
+    state: &CampaignState,
     surfaces: Vec<JsonMap>,
 ) -> Result<Vec<JsonMap>, ActionError> {
     let mut projected: Vec<JsonMap> = Vec::new();
@@ -247,6 +266,21 @@ fn project_control(
     Ok(owned_payload(&Json::Object(projected))?)
 }
 
+/// Whether an action's Ruleset asked for a response as soon as it was taken.
+fn answers_by_itself(origin: &JsonMap) -> bool {
+    let policy = origin.get("policy").and_then(Json::as_object);
+    policy.and_then(|policy| policy.get("response")).is_some_and(|response| response == "automatic")
+}
+
+/// Whether the player can have an action of theirs answered: one from any control, but one taken on
+/// a character's own card only when its Ruleset asked for that. A level or a choice made there is
+/// finished, and the Game Master reads it with the next message.
+fn asks_for_a_response(marker: &JsonMap) -> bool {
+    let Some(origin) = marker.get("origin").and_then(Json::as_object) else { return false };
+    let on_a_card = origin.get("control").is_some_and(|control| control == ControlKind::LevelUp.as_str());
+    !on_a_card || answers_by_itself(origin)
+}
+
 /// The campaign's panels as they are now: what the GM, the engine and the action sequences read.
 pub async fn campaign_panels(
     store: &StoreHandle,
@@ -259,6 +293,31 @@ pub async fn campaign_panels(
     let (campaign, after) = (campaign_id.to_owned(), after_revision.cloned());
     let answer: StoreResult<Result<JsonMap, ActionError>> =
         store.call(move |store| Ok(panels_on(store, &campaign, after.as_ref(), &live, transitioning))).await;
+    answer?
+}
+
+/// One panel a package declares, with its data now but without its controls' availability; `None`
+/// when the campaign has no such panel. A press reads it, so it reads none of the history that
+/// [`campaign_panels`] looks through for a player action still waiting for its response.
+pub(super) async fn declared_panel(
+    store: &StoreHandle,
+    campaign_id: &str,
+    wanted: &Json,
+) -> Result<Option<JsonMap>, ActionError> {
+    let _operation = store.operation()?;
+    store.lanes().work.ensure_not_transitioning(campaign_id)?;
+    let (campaign, wanted) = (campaign_id.to_owned(), wanted.clone());
+    let answer: StoreResult<Result<Option<JsonMap>, ActionError>> = store
+        .call(move |store| {
+            let state = store.campaign_now(&campaign)?.state;
+            let lock = store.current_package_lock(&campaign)?.package_lock;
+            Ok(declared_surfaces(store, &state, &lock).map(|(_, surfaces)| {
+                surfaces
+                    .into_iter()
+                    .find(|surface| surface.get("id").is_some_and(|id| same_value(id, &wanted)))
+            }))
+        })
+        .await;
     answer?
 }
 
@@ -302,12 +361,7 @@ fn panels_on(
         Some(_) => return Err(rejected("Shot presentation revision is invalid")),
     };
     let lock = store.current_package_lock(campaign_id)?.package_lock;
-    let capabilities: Vec<String> =
-        lock.entries().iter().flat_map(|entry| entry.capabilities().iter().cloned()).collect();
-    let (prompts, ui) = store.package_surfaces_for_current_lock(campaign_id)?;
-    let surfaces = crate::package_library::project_surfaces(&prompts, &ui, &capabilities)?.ui_surfaces;
-    let surfaces = crate::launch_compatibility::player_ui_surfaces(&surfaces, &lock)?;
-    let mut linked = project_surface_data(store, &snapshot.state, surfaces)?;
+    let (ui, mut linked) = declared_surfaces(store, &snapshot.state, &lock)?;
     let actions_available = !live.busy
         && snapshot.state.writer == WriterRole::Dm
         && snapshot.state.lifecycle == LifecycleState::Active
@@ -351,17 +405,12 @@ fn panels_on(
     let unreserved: Vec<&str> =
         recent.iter().filter(|key| !reserved.contains(*key)).map(String::as_str).collect();
     let markers = store.player_action_markers(campaign_id, &unreserved, PLAYER_ACTION_ORIGIN)?;
-    let pending: Vec<&JsonMap> =
-        markers.iter().filter(|item| !item.get("origin").is_none_or(Json::is_null)).collect();
+    let pending: Vec<&JsonMap> = markers.iter().filter(|item| asks_for_a_response(item)).collect();
     let response_action = match pending.last() {
         None => Json::Null,
         Some(record) => {
             let origin = record.get("origin").and_then(Json::as_object).cloned().unwrap_or_default();
-            let automatic = origin
-                .get("policy")
-                .and_then(Json::as_object)
-                .and_then(|policy| policy.get("response"))
-                .is_some_and(|response| response == "automatic");
+            let automatic = answers_by_itself(&origin);
             serde_json::json!({
                 "action_id": record.get("action_id").cloned().ok_or_else(|| key_error("action_id"))?,
                 "pending_count": pending.len(),

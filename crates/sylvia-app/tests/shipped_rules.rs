@@ -38,7 +38,7 @@ fn plays((id, version, sha256): (&str, &str, &str), rule: &str, effects: Json) -
         writers: vec!["dm".into()],
     };
     let mechanic =
-        materialize_package_mechanic(id, version, sha256, &declaration, runtime.to_string().as_bytes())
+        materialize_package_mechanic(id, version, sha256, &declaration, runtime.to_string().as_bytes(), &[])
             .expect("the rule is ready");
     let state = ["state", "entities", "combat"].map(|key| (format!("{id}.{key}"), json!({})));
     let context = MechanicContext {
@@ -50,6 +50,7 @@ fn plays((id, version, sha256): (&str, &str, &str), rule: &str, effects: Json) -
         parameters: JsonMap::new(),
         participants: JsonMap::new(),
         choice_resolution: None,
+        by_player: false,
     };
     mechanic.execute(&context).expect("the action goes ahead")
 }

@@ -238,6 +238,14 @@ enum Found<'a> {
 }
 
 impl Shape {
+    /// The declaration of the field at `field`; `None` when it has none, or its shape is left open.
+    pub fn at(&self, field: &[String]) -> Option<&Self> {
+        match self.find(field) {
+            Found::Declared(shape) => Some(shape),
+            Found::Open | Found::Missing => None,
+        }
+    }
+
     fn find(&self, field: &[String]) -> Found<'_> {
         let Some((first, rest)) = field.split_first() else { return Found::Declared(self) };
         let next = if first == ELEMENT {
@@ -781,7 +789,8 @@ pub fn check_with_writes(
         }
     }
     // A resource's field is the engine's to write: spending, refilling and refreshing it.
-    let engine_written = super::resources::engine_written(raw);
+    let mut engine_written = super::resources::engine_written(raw);
+    engine_written.extend(super::character_features::engine_written(raw));
     for (name, shape) in &kinds {
         let mut fields = Vec::new();
         shape.named(Vec::new(), &format!("$.{STATE_KINDS}.{name}"), &mut fields);
@@ -1062,6 +1071,8 @@ pub enum Root {
     Kind(String),
     /// A participant's record: the host's fields and the sheet.
     ParticipantRecord,
+    /// A value with these fields and no others.
+    Of(Vec<String>),
     /// A value whose fields this check doesn't declare (`definitions`, a bound value).
     Unchecked,
 }
@@ -1143,6 +1154,18 @@ impl Declarations {
         }
     }
 
+    /// The declaration of the field a name of `root` reads, when one describes it.
+    pub fn shape_at(&self, root: &Root, field: &[String]) -> Option<&Shape> {
+        match root {
+            Root::Unchecked | Root::Of(_) => None,
+            Root::Kind(kind) => self.kinds.get(kind)?.at(field),
+            Root::ParticipantRecord => match field.split_first()? {
+                (top, rest) if top == "data" => self.participant_data.as_ref()?.at(rest),
+                _ => None,
+            },
+        }
+    }
+
     /// The fields `text` reads through a root in `scope` that the root's kind doesn't declare,
     /// found at `path`, and the roots it reads that `scope` doesn't name (in order, once each).
     pub fn reads(
@@ -1166,6 +1189,12 @@ impl Declarations {
                     continue;
                 }
                 Some(Root::Unchecked) => continue,
+                Some(Root::Of(fields)) => {
+                    if field.is_empty() || fields.iter().any(|known| known == top) {
+                        continue;
+                    }
+                    (format!("'{root}', which has {},", fields.join(", ")), Found::Missing)
+                }
                 Some(Root::Kind(kind)) => {
                     if field.is_empty() || kept(kind).contains(&top) {
                         continue;
@@ -1205,6 +1234,56 @@ pub fn writes_to(access: &Access, field: &[String]) -> bool {
         && access.write.as_ref().is_some_and(|kinds| {
             kinds.is_empty() || kinds.iter().any(|kind| matches!(kind, FieldType::Object | FieldType::List))
         })
+}
+
+/// The runtime with its state declarations taken out: no `state_kinds`, and no `kind` on a
+/// parameter (a tool's own or a pooled declaration) or a `create_entity` step. Play reads neither,
+/// so a runtime and this one play alike.
+pub fn without_state_declarations(raw: &Data) -> Data {
+    fn drop_kind(item: &mut Data) {
+        if let Data::Dict(pairs) = item {
+            pairs.retain(|(key, _)| key.as_str() != Some("kind"));
+        }
+    }
+    fn steps(value: &mut Data) {
+        match value {
+            Data::Dict(pairs) => {
+                for (key, item) in pairs.iter_mut() {
+                    if key.as_str() == Some("create_entity") {
+                        drop_kind(item);
+                    }
+                    steps(item);
+                }
+            }
+            Data::List(items) | Data::Tuple(items) => items.iter_mut().for_each(steps),
+            _ => {}
+        }
+    }
+    let mut runtime = raw.clone();
+    let Data::Dict(sections) = &mut runtime else { return runtime };
+    sections.retain(|(key, _)| key.as_str() != Some(STATE_KINDS));
+    for (key, section) in sections.iter_mut() {
+        match (key.as_str(), section) {
+            (Some("tools"), Data::Dict(tools)) => {
+                for (_, tool) in tools.iter_mut() {
+                    let Data::Dict(parts) = tool else { continue };
+                    for (part, value) in parts.iter_mut() {
+                        match (part.as_str(), value) {
+                            (Some("parameters"), Data::List(parameters)) => {
+                                parameters.iter_mut().for_each(drop_kind)
+                            }
+                            (_, value) => steps(value),
+                        }
+                    }
+                }
+            }
+            (Some("parameter_declarations"), Data::Dict(pool)) => {
+                pool.iter_mut().for_each(|(_, declaration)| drop_kind(declaration))
+            }
+            (_, section) => steps(section),
+        }
+    }
+    runtime
 }
 
 #[cfg(test)]
@@ -1406,6 +1485,18 @@ mod tests {
                 (KIND_SCHEMA_INVALID, "$.state_kinds.Lantern.required".to_owned()),
             ]
         );
+    }
+
+    #[test]
+    fn taking_out_the_declarations_leaves_every_other_kind_key() {
+        let declared = data(
+            "state_kinds:\n  lantern:\n    properties:\n      glow: {type: integer}\ntools:\n  light:\n    parameters:\n    - {name: lamp, resolve: entity, kind: lantern}\n    - param_wick\n    effects:\n    - create_entity: {id: spark, kind: lantern, value: {glow: 1}}\n    - set: {field: shown, value: {kind: literal, value: 1}}\nparameter_declarations:\n  param_wick: {name: wick, resolve: entity, kind: lantern}\nui_surfaces:\n  glow: {kind: state, path: glow}\n",
+        );
+        let plain = data(
+            "tools:\n  light:\n    parameters:\n    - {name: lamp, resolve: entity}\n    - param_wick\n    effects:\n    - create_entity: {id: spark, value: {glow: 1}}\n    - set: {field: shown, value: {kind: literal, value: 1}}\nparameter_declarations:\n  param_wick: {name: wick, resolve: entity}\nui_surfaces:\n  glow: {kind: state, path: glow}\n",
+        );
+        assert_eq!(without_state_declarations(&declared), plain);
+        assert_eq!(without_state_declarations(&plain), plain);
     }
 
     const LANTERN: &str = "tools:\n  shine:\n    parameters:\n    - {name: lamp, resolve: entity, kind: lantern}\n    effects:\n    - set: {field: lamp.glow, value: '3'}\n    - set: {field: lamp.wick.length, value: '2'}\n    - set: {field: lamp.tags, value: \"['a']\"}\n    - set: {field: lamp.wax, value: '1'}\nstate_kinds:\n  lantern:\n    type: object\n    properties:\n      glow: {type: integer}\n      wick: {type: object, properties: {length: {type: number}}}\n      tags: {type: array, items: {type: string}}\n      soot: {type: integer}\n      wax: {type: integer}\n    required: [glow, soot, wax]\n";

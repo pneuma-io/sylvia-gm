@@ -1,0 +1,259 @@
+{
+ "participant": {
+  "id": "hero",
+  "kind": "player_character",
+  "schema_id": "sylvia.srd-lite.bg3.player-character",
+  "data": {
+   "abilities": {
+    "charisma": 8,
+    "constitution": 13,
+    "dexterity": 14,
+    "intelligence": 11,
+    "strength": 12,
+    "wisdom": 17
+   },
+   "background": "Acolyte",
+   "classes": [
+    {
+     "id": "cleric",
+     "level": 1
+    }
+   ],
+   "cleric_order": "protector",
+   "level": 1,
+   "name": "Oren Reed",
+   "origin_feats": [
+    "magic_initiate",
+    "skilled"
+   ],
+   "party_role": "player_character",
+   "saving_throw_proficiencies": [
+    "wisdom",
+    "charisma"
+   ],
+   "size_rank": 1,
+   "skill_proficiencies": [
+    "insight",
+    "religion",
+    "medicine",
+    "persuasion",
+    "perception",
+    "history",
+    "survival",
+    "athletics"
+   ],
+   "species": "Human",
+   "speed": 30,
+   "spellcasting_grants": [
+    {
+     "ability": "wisdom",
+     "source": "cleric",
+     "spells": [
+      "guidance",
+      "sacred_flame",
+      "light",
+      "bless",
+      "cure_wounds",
+      "guiding_bolt",
+      "healing_word"
+     ]
+    },
+    {
+     "ability": "wisdom",
+     "source": "magic_initiate_cleric",
+     "spells": [
+      "spare_the_dying",
+      "mending",
+      "command"
+     ]
+    }
+   ],
+   "tool_proficiencies": [
+    "calligraphers_supplies"
+   ],
+   "weapon_proficiencies": [
+    "simple_weapons",
+    "martial_weapons"
+   ]
+  }
+ },
+ "initial_state": [
+  {
+   "key": "combat",
+   "value": {
+    "action_available": false,
+    "active_actor": null,
+    "current_actor": "hero",
+    "encounter_active": false,
+    "movement_remaining": 30,
+    "movement_spent": 0,
+    "normal_action_spent": false,
+    "phase": "exploration",
+    "turn_active": false
+   }
+  },
+  {
+   "key": "entities",
+   "value": {
+    "guard": {
+     "armor_class": 12,
+     "conditions": [],
+     "creature_kind": "monster",
+     "hp": 7,
+     "is_alive": true,
+     "max_hp": 9,
+     "name": "Guard",
+     "prepared_spells": [],
+     "resource_maxima": {},
+     "resources": {},
+     "size_rank": 1
+    },
+    "hero": {
+     "armor_class": 17,
+     "armor_speed_penalty": 0,
+     "armor_stealth_disadvantage": false,
+     "armor_untrained": false,
+     "available_bonus_actions": [],
+     "bloodied": false,
+     "climb_speed": 0,
+     "conditions": [],
+     "constitution_modifier": 1,
+     "creature_kind": "character",
+     "damage_immunities": [],
+     "damage_resistances": [],
+     "damage_vulnerabilities": [],
+     "death_failures": 0,
+     "death_successes": 0,
+     "exhaustion_level": 0,
+     "fighter_level": 0,
+     "hit_die_size": 8,
+     "hp": 4,
+     "initiative_modifier": 2,
+     "inventory": [
+      "chain_shirt",
+      "shield",
+      "mace",
+      "holy_symbol",
+      "priests_pack",
+      "gp",
+      "calligraphers_supplies",
+      "book_prayers",
+      "parchment",
+      "robe",
+      "lodestones"
+     ],
+     "inventory_quantities": {
+      "book_prayers": 1,
+      "calligraphers_supplies": 1,
+      "chain_shirt": 1,
+      "gp": 15,
+      "holy_symbol": 2,
+      "lodestones": 2,
+      "mace": 1,
+      "parchment": 10,
+      "priests_pack": 1,
+      "robe": 1,
+      "shield": 1
+     },
+     "is_alive": true,
+     "max_hp": 9,
+     "melee_reach": 5,
+     "name": "Oren Reed",
+     "prepared_spells": [
+      "guidance",
+      "sacred_flame",
+      "light",
+      "bless",
+      "cure_wounds",
+      "guiding_bolt",
+      "healing_word",
+      "spare_the_dying",
+      "mending",
+      "command"
+     ],
+     "resource_maxima": {
+      "hit_die": 1,
+      "second_wind": 0,
+      "spell_slot_1": 2
+     },
+     "resources": {
+      "hit_die": 1,
+      "second_wind": 0,
+      "spell_slot_1": 2
+     },
+     "saving_throw_modifiers": {
+      "charisma": 1,
+      "constitution": 1,
+      "dexterity": 2,
+      "intelligence": 0,
+      "strength": 1,
+      "wisdom": 5
+     },
+     "size_rank": 1,
+     "speed": 30,
+     "spell_materials": [
+      {
+       "components": [
+        "bless.1"
+       ],
+       "id": "holy_symbol",
+       "inventory_item": "holy_symbol",
+       "kind": "holy_symbol",
+       "quantity": 1,
+       "value_cp": 500
+      },
+      {
+       "components": [
+        "mending.1"
+       ],
+       "id": "lodestones",
+       "inventory_item": "lodestones",
+       "kind": "specific",
+       "quantity": 1,
+       "value_cp": 0
+      }
+     ],
+     "stable": false,
+     "stable_recovery_hours_remaining": 0,
+     "swim_speed": 0,
+     "temp_hp": 0,
+     "weapon_sets": {
+      "active_set": "melee",
+      "format": 1,
+      "melee": {
+       "main_hand": "mace",
+       "off_hand": "shield"
+      },
+      "ranged": {
+       "main_hand": null,
+       "off_hand": null
+      }
+     },
+     "worn_armor": {
+      "armor_type": "chain_shirt",
+      "inventory_item": "chain_shirt",
+      "magic_bonus": 0
+     },
+     "worn_shield": {
+      "armor_type": "shield",
+      "inventory_item": "shield",
+      "magic_bonus": 0
+     }
+    }
+   }
+  },
+  {
+   "key": "state",
+   "value": {
+    "advancement": {
+     "allocation": "No advancement awards.",
+     "maximum_level": 1,
+     "method": "fixed",
+     "recipients": "whole_party",
+     "starting_level": 1,
+     "timing": "No advancement awards."
+    }
+   }
+  }
+ ]
+}

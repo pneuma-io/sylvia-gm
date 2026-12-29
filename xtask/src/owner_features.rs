@@ -10,8 +10,9 @@ use std::process::Command;
 use crate::util::{capture, Result};
 
 /// `(crate, feature)`: test-only features of the owner's dependencies.
-const DEPENDENCY_TEST_FEATURES: [(&str, &str); 4] = [
+const DEPENDENCY_TEST_FEATURES: [(&str, &str); 5] = [
     ("sylvia-engine", "vector-hooks"),
+    ("sylvia-store", "read-meter"),
     ("sylvia-provider", "test-trust"),
     ("sylvia-agent", "replay-041"),
     ("ed25519-dalek", "pkcs8"),

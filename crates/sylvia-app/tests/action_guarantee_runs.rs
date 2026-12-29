@@ -150,6 +150,7 @@ tools:
       - {name: fall, type: object, from_state: state.fall}
     effects:
       - require: {condition: fall.lands == true, error: The fall has nowhere to land.}
+      - require: {condition: fall.clear_ground != true or state.shots == null, error: Arrows lie where it would land.}
       - condition: fall.feather == true
         on_true:
           - request_choice:
@@ -177,6 +178,7 @@ tools:
     parameters:
       - {name: drop, type: string, required: false, default: ''}
       - {name: feather, type: boolean, required: false, default: false}
+      - {name: clear_ground, type: boolean, required: false, default: false}
       - {name: volley, type: integer, required: false, default: 0}
     effects:
       - set: {field: state.turn_ended, value: true}
@@ -187,7 +189,8 @@ tools:
               value: {kind: '''volley''', status: '''open''', arrows: volley, waits_for: '''''', stuck: false}
       - condition: drop != ''
         on_true:
-          - set: {field: state.fall, value: {kind: '''fall''', who: drop, lands: true, feather: feather}}
+          - set: {field: state.fall, value: {kind: '''fall''', who: drop, lands: true, feather: feather,
+                                          clear_ground: clear_ground}}
   end_fight:
     parameters: []
     effects:
@@ -222,9 +225,12 @@ fn mechanic(name: &str) -> PackageMechanic {
         "begin_volley" => {
             &[("pending_id", "string", true), ("arrows", "integer", true), ("waits_for", "string", false)]
         }
-        "end_turn" => {
-            &[("drop", "string", false), ("feather", "boolean", false), ("volley", "integer", false)]
-        }
+        "end_turn" => &[
+            ("drop", "string", false),
+            ("feather", "boolean", false),
+            ("clear_ground", "boolean", false),
+            ("volley", "integer", false),
+        ],
         "end_fight" => &[],
         _ => &[("pending_id", "string", true)],
     };
@@ -234,6 +240,7 @@ fn mechanic(name: &str) -> PackageMechanic {
         &"a".repeat(64),
         &declaration(name, inputs),
         RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap_or_else(|error| panic!("{name} materializes: {error:?}"))
 }
@@ -250,6 +257,7 @@ fn context(state: &Json, parameters: Json) -> MechanicContext {
         parameters: parameters.as_object().unwrap().clone(),
         participants: JsonMap::new(),
         choice_resolution: None,
+        by_player: false,
     }
 }
 
@@ -508,6 +516,24 @@ fn a_fall_the_turn_end_opens_that_needs_a_choice_is_left_open() {
         (&json!("fall"), &json!("wolf"), &json!("land_fall"))
     );
     assert!(left["reason"].as_str().unwrap().contains("player's choice"), "{left}");
+    assert_eq!(left["waits_for_choice"], true);
+}
+
+/// A fall that could land when the turn end opened it, and can't after the arrow the same call looses,
+/// stays open too. It waits for nothing of the player's, and the result says so.
+#[test]
+fn a_fall_the_turn_end_opens_that_is_refused_waits_for_no_choice() {
+    let ends = json!({"drop": "wolf", "clear_ground": true, "volley": 1});
+    let outcome = call("end_turn", &json!({}), ends).unwrap();
+    let after = state_after(&json!({}), &outcome);
+    assert_eq!(after["turn_ended"], true);
+    assert_eq!(after["fall"]["who"], "wolf");
+    assert_eq!(outcome.result["resolved_after"][0]["tool"], "loose_arrow");
+    assert_eq!(
+        outcome.result["left_open"],
+        json!([{"kind": "fall", "id": "wolf", "exit": "land_fall",
+                "reason": "Arrows lie where it would land.", "waits_for_choice": false}])
+    );
 }
 
 /// Openers the declaration doesn't name still run; the outcome reports the gap.
@@ -527,7 +553,7 @@ fn a_runtime_without_the_section_is_unchanged() {
     let declaration =
         declaration("begin_cast", &[("pending_id", "string", true), ("valid", "boolean", false)]);
     let mechanic =
-        materialize_package_mechanic(NAMESPACE, "1.0.0", &"b".repeat(64), &declaration, bare.as_bytes())
+        materialize_package_mechanic(NAMESPACE, "1.0.0", &"b".repeat(64), &declaration, bare.as_bytes(), &[])
             .unwrap();
     let outcome = mechanic.execute(&context(&json!({}), json!({"pending_id": "a", "valid": false}))).unwrap();
     assert_eq!(state_after(&json!({}), &outcome)["pending"]["a"]["valid"], false);
@@ -602,6 +628,7 @@ fn measured(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>), Mech
         &"c".repeat(64),
         &declaration("throw", &inputs),
         FACTS_RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap();
     sylvia_app::action_guarantees::measure_facts(&mechanic, &throw_schema(), &context(state, parameters))
@@ -666,6 +693,7 @@ fn measured_listed(state: &Json, parameters: Json) -> Result<(JsonMap, Vec<Json>
         &"c".repeat(64),
         &declaration("throw_either", &inputs),
         FACTS_RUNTIME.as_bytes(),
+        &[],
     )
     .unwrap();
     sylvia_app::action_guarantees::measure_facts(&mechanic, &listed_schema(), &context(state, parameters))
@@ -739,6 +767,7 @@ fn a_failed_measurement_keeps_the_gm_values_and_says_so() {
         &"c".repeat(64),
         &declaration("throw", &inputs),
         broken.as_bytes(),
+        &[],
     )
     .unwrap();
     let mapped = json!({"spots": {"bard": 0, "wolf": 25}});
@@ -785,6 +814,24 @@ fn the_package_check_names_each_problem() {
             "throw.thrower has no role: mark it x-sylvia-gm-fact, or x-sylvia-gm-role choice or ruling",
             "throw.target_distance is the fact 'sight', which the facts tool doesn't list",
             "throw.target_distance's fact to 'victim' is not an input of throw",
+            "throw.gear is a bare object; give its shape",
+        ]
+    );
+    // The answers to a level's choices are checked against what is on offer, so the action that takes
+    // the level may leave their shape open. No other input or tool may.
+    let answers = json!({"type": "object", "x-sylvia-gm-role": "choice"});
+    let with_answers = |name: &str| {
+        let mut tool = declaration(name, &[]);
+        tool.input_schema["properties"] = json!({"picks": answers, "gear": answers});
+        tool
+    };
+    let level = [with_answers("take_rank"), with_answers("throw")];
+    let declared = format!("{FACTS_RUNTIME}character_building: {{advancement: {{action: take_rank}}}}\n");
+    assert_eq!(
+        sylvia_app::action_guarantees::package_problems(NAMESPACE, &level, declared.as_bytes()),
+        [
+            "take_rank.gear is a bare object; give its shape",
+            "throw.picks is a bare object; give its shape",
             "throw.gear is a bare object; give its shape",
         ]
     );

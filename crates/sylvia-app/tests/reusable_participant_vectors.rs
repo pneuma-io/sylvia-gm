@@ -214,12 +214,12 @@ impl Scenario {
                         None,
                         None,
                     );
-                    return self.outcome(result, |(profile, participant, state, setting)| {
+                    return self.outcome(result, |draft| {
                         json!([
-                            sha256_hex(profile.as_bytes()),
-                            digest(&participant),
-                            digest(&state),
-                            digest(&setting)
+                            sha256_hex(draft.authored_profile.as_bytes()),
+                            digest(&draft.participant),
+                            digest(&draft.entity_state),
+                            digest(&draft.setting_data)
                         ])
                     });
                 }

@@ -101,6 +101,30 @@
     });
     refreshSessionInputAdmission();
   }
+  /**
+   * Say that the open campaign's panels can't be read, with Retry, as an opening that fails does. A chat that
+   * was only refreshed has no opening, so it gets one here. False when no campaign's chat is open.
+   */
+  function panelsUnread() {
+    if (window.__sylviaPanelContext || state.view !== 'session' || state.activeSessionRole !== 'dm') return false;
+    if (!selectedCampaignOpening())
+      state.campaignOpening = {
+        id: crypto.randomUUID(),
+        campaignId: state.activeCampaignId,
+        sessionId: state.activeSessionId,
+        history: 'ready',
+        snapshot: 'ready',
+        panels: 'ready',
+      };
+    const opening = selectedCampaignOpening();
+    if (opening?.panels !== 'error') updateCampaignOpening(opening, 'panels', 'error');
+    return true;
+  }
+  /** The panels that couldn't be read are drawn after all. */
+  function panelsReadAgain() {
+    const opening = selectedCampaignOpening();
+    if (opening?.panels === 'error') updateCampaignOpening(opening, 'panels', 'ready');
+  }
   // ---- Open a campaign session and render its authoritative projection ----
   /** @param {string} campaignId @param {string | null} [sessionId] */
   async function openCampaign(campaignId, sessionId = null, { restoreOnly = false } = {}) {
@@ -223,9 +247,9 @@
       if (state.activeSessionRole === 'dm') {
         const loaded = await renderRulesetPanels(campaignId, true, opening?.id);
         if (!stillSelected()) return;
-        updateCampaignOpening(opening, 'panels', loaded ? 'ready' : 'error');
-        if (!loaded && opening)
-          renderRulesetPanelProjection(gamePanels().loading(campaignId, openingSessionId, 'error'));
+        // No answer means a newer read overtook this one and draws the panels itself: nothing failed.
+        // A read that failed has said so already.
+        if (loaded !== false) updateCampaignOpening(opening, 'panels', 'ready');
       }
     };
     await Promise.all([
@@ -719,6 +743,13 @@
           if (syncActivityRow(currentCard, nextCard)) return;
         }
         if (currentCard.className !== nextCard.className) currentCard.className = nextCard.className;
+        // What a card says about itself, such as whether a reply is running, is on its root.
+        for (const { name, value } of nextCard.attributes) {
+          if (name !== 'class' && currentCard.getAttribute(name) !== value) currentCard.setAttribute(name, value);
+        }
+        for (const name of currentCard.getAttributeNames()) {
+          if (!nextCard.hasAttribute(name)) currentCard.removeAttribute(name);
+        }
         if ((drawnFrom.get(currentCard) ?? currentCard.innerHTML) !== nextCard.innerHTML) {
           currentCard.innerHTML = nextCard.innerHTML;
         }
@@ -1101,6 +1132,8 @@
     readStoryFrom,
     forgetDrawnMarkup,
     openCampaign,
+    panelsReadAgain,
+    panelsUnread,
     participantRejectionDetail,
     readableToolName,
     renderSessionModelState,

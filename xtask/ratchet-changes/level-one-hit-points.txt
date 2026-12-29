@@ -1,0 +1,6 @@
+# `replaces` is a word of the ruleset format, for any Ruleset: a character validation lists the values the rules work out
+# themselves. A character's state, and what the rules worked out for it, hold the fields its Ruleset declares, so they
+# pass through as JSON maps. Its tests use a made-up ruleset of sailors, and one reads two tables of SRD Lite.
+json-maps crates/sylvia-agent +1
+json-maps crates/sylvia-app +20
+ruleset-names crates/sylvia-app +2

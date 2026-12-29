@@ -223,6 +223,10 @@
     saveSidebar(width, false, mode);
     renderShellNavigation();
   }
+  /** Bring the story back beside the panels, or in front of them in a narrow window. */
+  function revealStory() {
+    if (currentViewMode() === 'board') selectViewMode('balanced');
+  }
   // Open the most recently active campaign, or Home when there is nothing to continue.
   function playLatestCampaign() {
     if (state.view === 'session' && state.activeCampaignId && state.activeSessionRole === 'dm') return;
@@ -477,6 +481,7 @@
     playLatestCampaign,
     renderSidebarState,
     revealQueuedActions,
+    revealStory,
     selectViewMode,
     setSidebarCollapsed,
     toggleNarrowDrawer,

@@ -15,6 +15,7 @@
     currentPanelRenderContext,
     entityTone,
     gamePanels,
+    mapSaidDistance,
     mapActionGroup,
     mapLegendMarkup,
     mapStatusMarkup,
@@ -331,6 +332,7 @@
   // sends `target`; Guidance needs the skill it helps with (`selected_skill`), which no map cast
   // asks for. They are left to the GM, as the spells the map doesn't offer are, while their
   // offered cast lacks the input; this list goes when the Ruleset offers them on a cast that has it.
+  // A choice that gives its area's size needs no list: that Ruleset finds the area's creatures itself.
   /** @type {Record<string, string[]>} */
   const MAP_CAST_NEEDS = { ice_knife: ['targets'], guidance: ['selected_skill'] };
   /**
@@ -342,7 +344,7 @@
     if (!Array.isArray(entity?.castable_spells)) return [];
     return entity.castable_spells.filter((/** @type {JsonRecord} */ choice) => {
       const needs = Object.hasOwn(MAP_CAST_NEEDS, choice?.spell) ? MAP_CAST_NEEDS[choice.spell] : [];
-      if (!needs.length) return true;
+      if (!needs.length || (needs[0] === 'targets' && choice.targeting?.size > 0)) return true;
       const route = (surface?.actions || []).find(
         (/** @type {JsonRecord} */ action) => action.id === choice.targeting?.action,
       );
@@ -380,6 +382,13 @@
     const length = Math.hypot(x, y);
     return length > 0 && Number.isFinite(length) ? [x / length, y / length] : null;
   }
+  // Whether the aimed area lies around a creature the spell is thrown at, not at a point or a direction.
+  /** @param {JsonRecord} surface */
+  function castAreaAroundTarget(surface) {
+    const aim = selectedCastAim(surface);
+    const action = surface.actions.find((/** @type {JsonRecord} */ item) => item.id === aim?.action);
+    return Boolean(aim?.shape) && Object.values(action?.bindings || {}).includes('target');
+  }
   // How wide the aimed area is when the chosen point is its middle, in the map's unit. An area aimed in a
   // direction from the caster has no such width.
   /** @param {JsonRecord} surface */
@@ -399,6 +408,13 @@
     const size = aim.size * scale;
     const style =
       'fill="rgba(90, 205, 239, .21)" stroke="#83e4ff" stroke-width="2" stroke-dasharray="6 3" pointer-events="none"';
+    // An area around a creature runs from the edge of the circle it controls.
+    if (castAreaAroundTarget(surface)) {
+      const target = surface.data.entities.find((/** @type {JsonRecord} */ item) => item.id === selection.target);
+      if (!target) return '';
+      const [x, y] = [0, 1].map((axis) => (target.position[axis] - dimensions.lower[axis]) * scale);
+      return `<circle data-cast-area="around" cx="${x}" cy="${y}" r="${tacticalBodyHalf(target, dimensions) + size}" ${style}/>`;
+    }
     // Seen from above, a cylinder's footprint is its circle, and a cube's is its square.
     const width = castAreaWidth(surface) * scale;
     if (width) {
@@ -589,11 +605,11 @@
     if (contacts.length) lines.push(`Firing line meets: ${names(contacts)}.`);
     return lines.map((line) => `<div>${escapeHtml(line)}</div>`).join('');
   }
-  // A route's length as the player reads it: whole feet on a map measured in feet, else its cost.
+  // A route's length as the player reads it: to a tenth on a map measured in feet, else its cost.
   /** @param {number} cost @param {JsonRecord} data */
   function tacticalRouteText(cost, data) {
     const unit = typeof data?.map?.grid?.unit === 'string' ? data.map.grid.unit : '';
-    return unit === 'ft' ? `Route ${Math.round(cost)} ft` : `Route cost ${Number(cost.toFixed(2))}`;
+    return unit === 'ft' ? `Route ${Math.round(cost * 10) / 10} ft` : `Route cost ${Number(cost.toFixed(2))}`;
   }
   /** @param {JsonRecord} surface @param {JsonRecord} view */
   function tacticalPreviewMarkup(surface, view) {
@@ -652,9 +668,19 @@
     }
     if (Array.isArray(preview.crossed_zones) && preview.crossed_zones.length)
       parts.push(`Crosses ${preview.crossed_zones.length} ${preview.crossed_zones.length === 1 ? 'zone' : 'zones'}`);
-    const card = rulesetCardMarkup(selected.check.preview, '');
+    // The commit strip's line gives the distance already, so a row with that same one is left out.
+    const said = Number.parseFloat(mapSaidDistance(surface, selected.action) ?? '');
+    const { summary = [], details = [] } = selected.check.preview || {};
+    const rows = summary.filter(
+      (/** @type {JsonRecord} */ row) =>
+        row.label !== 'Distance' || Math.round(Number.parseFloat(row.value) * 10) / 10 !== said,
+    );
+    const repeats = rows.length < summary.length && !rows.length && !details.length;
+    const card = repeats
+      ? ''
+      : rulesetCardMarkup(selected.check.preview && { ...selected.check.preview, summary: rows }, '');
     // The preview area holds two lines, so the drawing is announced only when nothing else is said.
-    const facts = parts.map(escapeHtml).join(' · ') || (card ? '' : 'Map preview available.');
+    const facts = parts.map(escapeHtml).join(' · ') || (card || repeats ? '' : 'Map preview available.');
     return (
       unavailable +
       (card || '') +
@@ -1115,6 +1141,14 @@
       : `<div class="tactical-geometry-inspection" aria-live="polite">` +
         `Select map geometry to inspect its physical height${continuous ? '' : ' and grid occupancy'}.</div>`;
     const selectedText = selection.target ? `Target: ${selectedEntityLabel(selection.target)}` : '';
+    let aimText = '';
+    if (aim?.shape) {
+      const size = `${aim.size} ${data.map.grid.unit}`;
+      if (castAreaAroundTarget(surface))
+        aimText = `${selection.target ? `Target: ${entityLabel(selection.target)}` : 'Choose a target'} · ${size} around it`;
+      else
+        aimText = `${castAreaWidth(surface) ? 'Choose a center' : 'Choose a direction'} · ${size} ${aim.shape} preview`;
+    }
     const networkReturns = Array.isArray(data.entities)
       ? data.entities
           .flatMap((entity) =>
@@ -1174,7 +1208,7 @@
       (limit
         ? `<div class="tactical-selection-summary" aria-live="polite">Targets · ${chosenTargets.length} of ${limit} · ${escapeHtml(chosenTargets.map(entityLabel).join(', ') || 'Choose creatures on the map')}. Select again to remove.</div>`
         : aim?.shape
-          ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml(castAreaWidth(surface) ? 'Choose a center' : 'Choose a direction')} · ${escapeHtml(aim.size)} ${escapeHtml(data.map.grid.unit)} ${escapeHtml(aim.shape)} preview</div>`
+          ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml(aimText)}</div>`
           : selectedText
             ? `<div class="tactical-selection-summary" aria-live="polite">${escapeHtml('Target: ' + entityLabel(selection.target))}</div>`
             : '') +

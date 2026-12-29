@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{text, CodedError, CodedResult, JsonMap};
-use sylvia_domain::authority::{CanonicalEventType, EventVisibility, Participant, WriterRole};
+use sylvia_domain::authority::{EventVisibility, Participant, WriterRole};
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::session::SessionMessageKind;
 use sylvia_provider::config::env::Environment;
@@ -489,10 +489,9 @@ pub(crate) async fn canonical_player_narration(
     reads: &dyn OpeningReads,
     campaign_id: &str,
 ) -> CodedResult<Vec<JsonMap>> {
-    let replay = reads.canonical_replay(campaign_id, 0).await?;
     let mut narration = Vec::new();
-    for event in &replay.canonical {
-        if event.event_type != CanonicalEventType::Talk || event.visibility != EventVisibility::PlayerSafe {
+    for event in &reads.campaign_talk(campaign_id).await? {
+        if event.visibility != EventVisibility::PlayerSafe {
             continue;
         }
         let Some(Json::String(text)) = event.safe_payload.get("text") else { continue };

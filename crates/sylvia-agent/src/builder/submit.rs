@@ -9,7 +9,8 @@
 //! holds the owner's operation.
 
 use super::character_tools::{
-    ParticipantInput, ParticipantPublisher, ParticipantReader, SourceProfileResolver,
+    tell_values_put_right, ParticipantInput, ParticipantPublisher, ParticipantReader, SourceProfileResolver,
+    SAVED_NOTE,
 };
 use super::plan_tools::{import_repair_tools, OwnerCheck, PlanAuthority, PlanAuthoritySource, PlanPublisher};
 use super::ruleset_tools::RulesetPublisher;
@@ -1282,7 +1283,9 @@ fn publish_participant(
     if turn.campaign_id.is_none() {
         turn.rename(&chat_name(&format!("{} · {}", saved.name, character_label(&input.role))))?;
     }
-    participant_catalog_payload(&turn.store, &saved).map_err(domain_error)
+    let mut answer = participant_catalog_payload(&turn.store, &saved).map_err(domain_error)?;
+    tell_values_put_right(&mut answer, &saved.rules_values, SAVED_NOTE);
+    Ok(answer)
 }
 
 /// The library character for this chat's role.

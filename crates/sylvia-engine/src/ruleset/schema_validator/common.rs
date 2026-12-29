@@ -64,6 +64,8 @@ effect_kinds! {
     Decrement = "decrement",
     Defer = "defer",
     Dice = "dice",
+    DryRun = "dry_run",
+    Feature = "feature",
     ForEach = "for_each",
     Heal = "heal",
     HungerDice = "hunger_dice",
@@ -72,7 +74,9 @@ effect_kinds! {
     ListPop = "list_pop",
     ListPush = "list_push",
     Log = "log",
+    Moment = "moment",
     Narrate = "narrate",
+    Period = "period",
     PlayEffect = "play_effect",
     Publish = "publish",
     RandomTable = "random_table",
@@ -98,6 +102,28 @@ effect_kinds! {
 impl EffectKind {
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+
+    /// Whether a look may run the step: a check before an action (a deterministic preflight), or the
+    /// `do` steps of a `dry_run`. The latter keep the map's evidence, so none may move a body.
+    pub fn only_looks(self) -> bool {
+        matches!(
+            self,
+            Self::Set
+                | Self::Require
+                | Self::Call
+                | Self::Condition
+                | Self::DryRun
+                | Self::ForEach
+                | Self::Sort
+                | Self::ListPush
+                | Self::ListPop
+                | Self::TableLookup
+                | Self::SpatialQuery
+                | Self::Moment
+                | Self::Feature
+                | Self::Period
+        )
     }
 }
 
@@ -132,7 +158,7 @@ pub const VALID_TRIGGERS: &[&str] = &[
     "on_death",
 ];
 
-pub(super) const BRANCHES: [&str; 4] = ["on_true", "on_false", "do", "consequence"];
+pub(super) const BRANCHES: [&str; 5] = ["on_true", "on_false", "do", "consequence", "on_refusal"];
 
 pub(super) fn is_effect_key(key: &Data) -> bool {
     matches!(key, Data::Str(text) if VALID_EFFECT_KEYS.contains(&text.as_str()))

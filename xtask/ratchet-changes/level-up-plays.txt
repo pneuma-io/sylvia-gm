@@ -1,0 +1,7 @@
+# The scenarios level each class through its real picks, by the ruleset's own names, and the tests read its
+# recommended spells and options.
+ruleset-names crates/sylvia-app +9
+ruleset-names crates/sylvia-owner +79
+# The offers of everyone with a level waiting are JSON the page reads.
+json-maps crates/sylvia-app +3
+json-maps crates/sylvia-commands +1

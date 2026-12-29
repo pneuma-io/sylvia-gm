@@ -1,0 +1,139 @@
+{
+  "warlock.magical_cunning/two-slots": {
+    "hero": {"level": 5, "pools": {"spell_slot_3": [0, 2]}},
+    "steps": [
+      {
+        "press": "magical_cunning",
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.spell_slot_3", "above": 0, "book": "regained"}
+        ]
+      }
+    ]
+  },
+  "warlock.magical_cunning/three-slots": {
+    "hero": {"level": 11, "pools": {"spell_slot_5": [0, 3]}},
+    "steps": [
+      {
+        "do": [{"use": "magical_cunning"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.spell_slot_5", "above": 0, "book": "regained"}
+        ]
+      }
+    ]
+  },
+  "warlock.magical_cunning/one-spent": {
+    "hero": {"level": 17, "pools": {"spell_slot_5": [3, 4]}},
+    "steps": [
+      {
+        "do": [{"use": "magical_cunning"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.spell_slot_5", "above": 3, "book": "regained"}
+        ]
+      }
+    ]
+  },
+  "warlock.magical_cunning/again": {
+    "hero": {"level": 5, "pools": {"spell_slot_3": [0, 2]}},
+    "steps": [
+      {
+        "do": [{"use": "magical_cunning"}, {"use": "magical_cunning"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.resources.spell_slot_3", "equals": 1}
+        ]
+      },
+      {
+        "do": [{"rest": "short"}, {"use": "magical_cunning"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected", "book": "can_use"}
+        ]
+      }
+    ]
+  },
+  "warlock.magical_cunning/interrupted": {
+    "hero": {"level": 5, "pools": {"spell_slot_3": [0, 2]}},
+    "steps": [
+      {
+        "do": [{"rounds": 5}],
+        "shows": [{"at": "hero.resources.spell_slot_3", "above": 0, "book": "regained"}]
+      },
+      {
+        "do": [{"use": "magical_cunning"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.spell_slot_3", "equals": 1}
+        ]
+      }
+    ]
+  },
+  "warlock.eldritch_master/all": {
+    "hero": {"level": 20, "pools": {"spell_slot_5": [0, 4]}},
+    "steps": [{"press": "magical_cunning", "shows": [
+      {"at": "answered.status", "equals": "committed"},
+      {"at": "hero.resources.spell_slot_5", "above": 0, "book": "regained"}
+    ]}]
+  },
+  "warlock.eldritch_master/again": {
+    "hero": {"level": 20, "pools": {"spell_slot_5": [0, 4]}},
+    "steps": [{"do": [{"use": "magical_cunning"}, {"use": "magical_cunning"}], "shows": [
+      {"at": "did.0.status", "equals": "action_committed"},
+      {"at": "did.1.status", "equals": "rejected", "book": "allowed"},
+      {"at": "hero.feature_uses.magical_cunning", "equals": 1}
+    ]}]
+  },
+  "warlock.fiend_patron.fiendish_resilience/slashing": {
+    "hero": {"level": 10, "max_hp": 100, "state": {"hp": 100, "fiendish_resilience": "slashing"}},
+    "fight": true,
+    "rolls": [[20, 15], [4, 1]],
+    "steps": [
+      {"do": [{"ends_the_turn": true}, {"resolve_adjudicated_creature_attack": {"target": "hero", "attack_mode": "melee", "normal_range": 5, "long_range": 5, "target_is_charmer": false, "fear_source_in_sight": false, "attack_name": "Gore", "attack_modifier": 20, "damage_expression": "d4", "damage_modifier": 12, "damage_type": "slashing", "advantage": false, "disadvantage": false}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"},
+        {"at": "hero.hp", "from": 100, "book": "taken"}
+      ]}
+    ]
+  },
+  "warlock.fiend_patron.fiendish_resilience/force": {
+    "hero": {"level": 10, "max_hp": 100, "state": {"hp": 100}},
+    "steps": [
+      {"do": [{"rest": "short"}, {"use": {"fiendish_resilience": {"resistance_to": "force"}}}], "shows": [
+        {"at": "did.1.status", "equals": "rejected", "book": "allowed"}
+      ]}
+    ]
+  },
+  "warlock.fiend_patron.fiendish_resilience/keeps": {
+    "hero": {"level": 10, "max_hp": 100, "pools": {"spell_slot_5": [2, 2]}, "state": {"hp": 100}},
+    "steps": [
+      {"do": [{"rest": "short"}, {"use": {"fiendish_resilience": {"resistance_to": "fire"}}}], "shows": [
+        {"at": "did.1.status", "equals": "action_committed"}
+      ]},
+      {"do": [{"rest": "short"}], "shows": [
+        {"at": "hero.damage_resistances", "equals": ["fire"], "book": "keeps_old_choice"}
+      ]}
+    ]
+  },
+  "warlock.fiend_patron.fiendish_resilience/short-rest": {
+    "hero": {"level": 10, "max_hp": 100, "pools": {"spell_slot_5": [2, 2]}, "state": {"hp": 100}},
+    "steps": [
+      {"do": [{"rest": "short"}, {"use": {"fiendish_resilience": {"resistance_to": "fire"}}}], "shows": [
+        {"at": "hero.damage_resistances", "equals": ["fire"]}
+      ]},
+      {"do": [{"rest": "short"}], "shows": [
+        {"at": "did.0.status", "equals": "action_committed"}
+      ]},
+      {"press": "fiendish_resilience", "picks": {"resistance_to": "cold"}, "shows": [
+        {"at": "answered.status", "equals": "committed"},
+        {"at": "hero.damage_resistances", "equals": ["cold"], "book": "resistance"},
+        {"at": "hero.fiendish_resilience", "equals": "cold", "book": "fire"}
+      ]}
+    ]
+  },
+  "warlock.pact_magic/short-rest": {
+    "hero": {"level": 5, "pools": {"spell_slot_3": [0, 2]}},
+    "steps": [{"do": [{"rest": "short"}], "shows": [{"at": "hero.resources.spell_slot_3", "book": "slots"}]}]
+  }
+}

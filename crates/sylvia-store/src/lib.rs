@@ -41,6 +41,7 @@ pub mod guided_advance;
 pub mod guided_finalize;
 pub mod guided_start;
 pub mod handle;
+mod history_reads;
 pub mod interruptions;
 pub mod interview_navigation;
 mod json_text;
@@ -62,6 +63,8 @@ pub mod plans;
 mod player_reads;
 pub mod private_records;
 pub mod purge;
+#[cfg(feature = "read-meter")]
+pub mod read_meter;
 pub mod reasoning;
 pub mod recovery;
 pub mod recovery_graph;

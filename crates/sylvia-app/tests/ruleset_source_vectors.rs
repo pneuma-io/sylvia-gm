@@ -1,6 +1,6 @@
 //! Compare sylvia_app::ruleset_source with 0.4.1's `compile_ruleset_source`.
 //!
-//! The shipped Riichi Mahjong source is read from the repository.
+//! The Riichi Mahjong source is the one 0.4.1 shipped, read from its frozen copy.
 
 use serde_json::json;
 use sylvia_app::ruleset_source::compile_ruleset_source;
@@ -69,6 +69,38 @@ fn error_outcome(error: &DomainError) -> Json {
     let diagnostics: Vec<Json> =
         error.diagnostics().iter().map(|item| Json::Object(item.as_payload())).collect();
     json!([error.python_class(), error.message(), diagnostics, error.code()])
+}
+
+/// How a Ruleset makes and levels characters is written in its source as in its runtime.
+#[test]
+fn character_building_reaches_the_runtime_as_written() {
+    let mut source = json::loads(VECTORS).unwrap()["small"].clone();
+    let building = serde_json::json!({
+        "participant_kind": "sailor",
+        "creation": {"choices": [{"id": "name", "label": "Name", "pick": "text", "into": "name"}], "apply": "sign_on"},
+    });
+    source["character_building"] = building.clone();
+    let compiled = compile_ruleset_source(json::dumps(&source, Dump::DEFAULT).as_bytes()).unwrap();
+    let mut payloads = compiled.draft.payloads.iter();
+    let (_, runtime) = payloads.find(|(path, _)| path == "runtime/ruleset.yaml").unwrap();
+    let runtime = yaml::safe_load(std::str::from_utf8(runtime).unwrap()).unwrap().to_json().unwrap();
+    assert_eq!(runtime["character_building"], building);
+}
+
+/// An author never writes the feature: a source with the section compiles to a package that
+/// requires it, and one without the section to a package that doesn't.
+#[test]
+fn a_source_that_builds_characters_requires_the_feature() {
+    let requires = |source: &Json| {
+        let compiled = compile_ruleset_source(json::dumps(source, Dump::DEFAULT).as_bytes()).unwrap();
+        let features = compiled.draft.record["compatibility"]["requires"].as_array().unwrap().clone();
+        features.contains(&Json::from("character_building.v1"))
+    };
+    let mut source = json::loads(VECTORS).unwrap()["small"].clone();
+    assert!(!requires(&source));
+    source["character_building"] =
+        serde_json::json!({"participant_kind": "sailor", "creation": {"choices": [], "apply": "sign_on"}});
+    assert!(requires(&source));
 }
 
 #[test]

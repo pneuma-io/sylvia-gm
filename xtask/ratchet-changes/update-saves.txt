@@ -1,0 +1,3 @@
+# The saves for the update test: one line casts the Bard's spell that is left open, one ends a creature's turn, and
+# one is the creature's field whose deliberate removal the update must refuse.
+ruleset-names crates/sylvia-owner +3

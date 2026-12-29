@@ -86,12 +86,22 @@ pub(super) async fn take_next_reply_leftover(
     Ok(NextReply { fields, model_applied: model.is_some() })
 }
 
+/// The session without its messages, which a long campaign takes long to load.
+pub(super) async fn session_only(
+    ctx: &DispatchContext,
+    session_id: &str,
+) -> CodedResult<sylvia_domain::session::SessionRecord> {
+    let read = async {
+        let _operation = ctx.store.operation()?;
+        ctx.store.session_record(session_id).await
+    };
+    read.await.map_err(crate::commands::params::store_error)
+}
+
 /// The session's saved fields.
 pub(super) async fn session_fields(
     ctx: &DispatchContext,
     session_id: &str,
 ) -> CodedResult<SessionRecordFields> {
-    let context =
-        ctx.store.session_context(session_id).await.map_err(crate::commands::params::store_error)?;
-    Ok(context.session.fields().clone())
+    Ok(session_only(ctx, session_id).await?.fields().clone())
 }

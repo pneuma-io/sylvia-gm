@@ -1207,13 +1207,15 @@ impl WorkingContextProvider {
         options: &JsonMap,
     ) -> ProviderResult<ProviderRequest> {
         let wire = self.wire(projected, tools).await?;
-        // The server's count of this request calibrates the next plans.
+        let sent = self.sent_tools(tools);
+        // The server's count of this request calibrates the next plans. It counts the tools it is sent,
+        // which can be far fewer than are offered, so the size it is held against has only those.
         if let Some(model) = self.model() {
-            let planned = Json::Array(vec![Self::messages_json(projected), Self::tools_json(tools)]);
+            let planned =
+                Json::Array(vec![Self::messages_json(projected), Self::tools_json(sent.as_deref())]);
             let bytes = sylvia_base::json::dump_bytes(&planned, sylvia_base::json::Dump::CANONICAL).len();
             self.token_estimator.hook().record_planned(bytes, model);
         }
-        let sent = self.sent_tools(tools);
         let mut options = options.clone();
         if self.calls_nothing(tools, sent.as_deref()) {
             options.insert("tool_choice".into(), "none".into());

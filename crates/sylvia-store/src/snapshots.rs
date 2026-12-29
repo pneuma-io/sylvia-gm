@@ -2,12 +2,13 @@
 //! participants and turns, its continuity at schema 12, and its history. A complete snapshot has
 //! every action, event, mutation and consequence; a display snapshot has only the actions and
 //! events a [`DisplayQuery`] asks for, and never mutations or consequences. A campaign head is the
-//! same read without any history, plus the last event's sequence.
+//! same read without any history, plus the last event's sequence. [`CampaignNow`] is less again: a
+//! player's press reads it several times, so nothing in it may grow with the campaign's history.
 
 use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
 use crate::json_text::{load_json, load_payload};
-use crate::rows::{named_rows, parse, stored_text, Named};
+use crate::rows::{named_rows, parse, stored_int, stored_text, Named};
 use crate::schema::CAMPAIGN_SCHEMA_VERSION;
 use rusqlite::types::Value;
 use rusqlite::Connection;
@@ -32,6 +33,14 @@ pub struct DisplayQuery {
     pub include_continuity: bool,
 }
 
+/// The campaign as it stands: its state and its last event's sequence (0 before any), without its
+/// turns, continuity or history.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CampaignNow {
+    pub state: CampaignState,
+    pub last_event_sequence: i64,
+}
+
 /// What a snapshot read.
 struct Read {
     state: CampaignState,
@@ -52,7 +61,7 @@ fn rows(
 }
 
 /// Each row of `query` by column name, through `build`.
-fn each<T>(
+pub(crate) fn each<T>(
     connection: &Connection,
     query: &str,
     values: &[&dyn rusqlite::ToSql],
@@ -107,7 +116,7 @@ pub(crate) fn participant(row: &Named<'_>, has_f5: bool) -> StoreResult<Particip
     })?)
 }
 
-fn action(row: &Named<'_>) -> StoreResult<ActionRecord> {
+pub(crate) fn action(row: &Named<'_>) -> StoreResult<ActionRecord> {
     Ok(ActionRecord {
         action_id: row.text("action_id")?,
         turn_id: row.text("turn_id")?,
@@ -138,8 +147,12 @@ pub(crate) fn event(row: &Named<'_>) -> StoreResult<CanonicalEvent> {
 }
 
 impl AuthorityStore {
-    /// The complete campaign snapshot the engine runs on.
+    /// The campaign with its whole history. It takes longer as the campaign grows, so nothing a
+    /// player waits for in play may ask for it (`read_meter::whole_histories` counts it in tests).
+    #[cfg_attr(feature = "read-meter", track_caller)]
     pub fn snapshot(&self, campaign_id: &str) -> StoreResult<CampaignSnapshot> {
+        #[cfg(feature = "read-meter")]
+        crate::read_meter::whole_history(std::panic::Location::caller());
         let read = self.read_snapshot(campaign_id, None)?;
         Ok(CampaignSnapshot {
             state: read.state,
@@ -180,11 +193,7 @@ impl AuthorityStore {
         connection.execute_batch("BEGIN")?;
         let result = (|| {
             let head = read_head_on(&connection, campaign_id, true)?;
-            let last_event_sequence: i64 = connection.query_row(
-                "SELECT COALESCE(MAX(sequence), 0) FROM canonical_events WHERE campaign_id = ?",
-                [campaign_id],
-                |row| row.get(0),
-            )?;
+            let last_event_sequence = last_event_sequence(&connection, campaign_id)?;
             let events = each(
                 &connection,
                 "SELECT * FROM canonical_events WHERE campaign_id = ? AND sequence > ? ORDER BY sequence",
@@ -209,11 +218,7 @@ impl AuthorityStore {
         let connection = self.connect()?;
         connection.execute_batch("BEGIN")?;
         let head = read_head_on(&connection, campaign_id, true)?;
-        let last_event_sequence: i64 = connection.query_row(
-            "SELECT COALESCE(MAX(sequence), 0) FROM canonical_events WHERE campaign_id = ?",
-            [campaign_id],
-            |row| row.get(0),
-        )?;
+        let last_event_sequence = last_event_sequence(&connection, campaign_id)?;
         connection.execute_batch("COMMIT")?;
         Ok(CampaignHead {
             state: head.state,
@@ -221,6 +226,59 @@ impl AuthorityStore {
             continuity: head.continuity,
             last_event_sequence,
         })
+    }
+
+    /// The campaign as it stands, in one transaction: a complete snapshot's state and its last
+    /// event's sequence.
+    pub fn campaign_now(&self, campaign_id: &str) -> StoreResult<CampaignNow> {
+        let connection = self.connect()?;
+        connection.execute_batch("BEGIN")?;
+        let state = read_campaign_on(&connection, campaign_id)?;
+        let last_event_sequence = last_event_sequence(&connection, campaign_id)?;
+        connection.execute_batch("COMMIT")?;
+        Ok(CampaignNow { state, last_event_sequence })
+    }
+
+    /// The event that committed this action, by sequence; 0 when none did. Read from the newest
+    /// event back: no index names an event's action, and the actions asked about are recent.
+    pub fn action_commit_sequence(&self, campaign_id: &str, action_id: &str) -> StoreResult<i64> {
+        let connection = self.connect()?;
+        let found = rows(
+            &connection,
+            "SELECT sequence FROM canonical_events WHERE campaign_id = ? AND action_id = ? \
+             AND event_type = 'action_committed' ORDER BY sequence DESC LIMIT 1",
+            &[&campaign_id, &action_id],
+        )?;
+        found.first().map_or(Ok(0), |row| stored_int(&row[0]))
+    }
+
+    /// An action's tool call and its result, in sequence order. Every action saves exactly one of
+    /// each, with its commit, so the read goes from the newest event back and stops at the pair.
+    pub fn action_call_events(&self, campaign_id: &str, action_id: &str) -> StoreResult<Vec<CanonicalEvent>> {
+        let connection = self.connect()?;
+        let mut events = each(
+            &connection,
+            "SELECT * FROM canonical_events WHERE campaign_id = ? AND action_id = ? \
+             AND event_type IN ('tool_call', 'tool_result') ORDER BY sequence DESC LIMIT 2",
+            &[&campaign_id, &action_id],
+            event,
+        )?;
+        events.reverse();
+        Ok(events)
+    }
+
+    /// Of these actions, the one the campaign committed last.
+    pub fn latest_action(&self, campaign_id: &str, action_ids: &[String]) -> StoreResult<Option<String>> {
+        let ids = Json::Array(action_ids.iter().map(|id| Json::from(id.as_str())).collect());
+        let ids = json::dumps(&ids, Dump::DEFAULT);
+        let connection = self.connect()?;
+        let found = rows(
+            &connection,
+            "SELECT action_id FROM actions WHERE campaign_id = ? \
+             AND action_id IN (SELECT value FROM json_each(?)) ORDER BY resulting_revision DESC LIMIT 1",
+            &[&campaign_id, &ids],
+        )?;
+        found.first().map(|row| stored_text(&row[0])).transpose()
     }
 
     /// One of the campaign's actions, built as a complete snapshot builds it; `None` when the
@@ -248,11 +306,7 @@ impl AuthorityStore {
         connection.execute_batch("BEGIN")?;
         let result = (|| {
             let head = read_head_on(&connection, campaign_id, true)?;
-            let last_event_sequence: i64 = connection.query_row(
-                "SELECT COALESCE(MAX(sequence), 0) FROM canonical_events WHERE campaign_id = ?",
-                [campaign_id],
-                |row| row.get(0),
-            )?;
+            let last_event_sequence = last_event_sequence(&connection, campaign_id)?;
             let events = each(
                 &connection,
                 "SELECT * FROM canonical_events WHERE campaign_id = ? AND action_id = ? ORDER BY sequence",
@@ -288,9 +342,22 @@ struct Head {
     continuity: CampaignContinuityView,
 }
 
-/// The campaign, its participants, turns, lock and state, and its continuity (at schema 12, when
-/// asked for).
-fn read_head_on(connection: &Connection, campaign_id: &str, include_continuity: bool) -> StoreResult<Head> {
+/// The campaign's last event, by sequence; 0 before any.
+fn last_event_sequence(connection: &Connection, campaign_id: &str) -> StoreResult<i64> {
+    Ok(connection.query_row(
+        "SELECT COALESCE(MAX(sequence), 0) FROM canonical_events WHERE campaign_id = ?",
+        [campaign_id],
+        |row| row.get(0),
+    )?)
+}
+
+fn has_f5(connection: &Connection) -> StoreResult<bool> {
+    let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    Ok(version == CAMPAIGN_SCHEMA_VERSION)
+}
+
+/// The campaign, its participants, lock and state.
+fn read_campaign_on(connection: &Connection, campaign_id: &str) -> StoreResult<CampaignState> {
     let campaign =
         each(connection, "SELECT * FROM campaigns WHERE campaign_id = ?", &[&campaign_id], |row| {
             crate::guided::campaign_record(row)
@@ -300,14 +367,30 @@ fn read_head_on(connection: &Connection, campaign_id: &str, include_continuity: 
         .ok_or_else(|| {
             crate::error::rejected("Campaign is unavailable: missing or purged", "command_rejected")
         })?;
-    let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    let has_f5 = version == CAMPAIGN_SCHEMA_VERSION;
+    let has_f5 = has_f5(connection)?;
     let participants = each(
         connection,
         "SELECT * FROM participants WHERE campaign_id = ? ORDER BY participant_id",
         &[&campaign_id],
         |row| participant(row, has_f5),
     )?;
+    let package_lock = crate::stored::read_lock(connection, campaign_id)?;
+    let state = read_state(connection, campaign_id)?;
+    Ok(CampaignState {
+        campaign_id: campaign.campaign_id,
+        display_name: campaign.display_name,
+        lifecycle: campaign.lifecycle,
+        writer: campaign.writer,
+        revision: campaign.revision,
+        package_lock,
+        state,
+        participants,
+    })
+}
+
+/// The campaign with its turns, and its continuity (at schema 12, when asked for).
+fn read_head_on(connection: &Connection, campaign_id: &str, include_continuity: bool) -> StoreResult<Head> {
+    let state = read_campaign_on(connection, campaign_id)?;
     // `MappingProxyType({...})`: a repeated turn identity keeps its first position, last value.
     let mut turns: Vec<(String, TurnStatus)> = Vec::new();
     for row in rows(
@@ -322,27 +405,12 @@ fn read_head_on(connection: &Connection, campaign_id: &str, include_continuity: 
             None => turns.push((turn_id, status)),
         }
     }
-    let package_lock = crate::stored::read_lock(connection, campaign_id)?;
-    let state = read_state(connection, campaign_id)?;
-    let continuity = if include_continuity && has_f5 {
+    let continuity = if include_continuity && has_f5(connection)? {
         crate::continuity::read_view(connection, campaign_id)?
     } else {
         CampaignContinuityView::default()
     };
-    Ok(Head {
-        state: CampaignState {
-            campaign_id: campaign.campaign_id,
-            display_name: campaign.display_name,
-            lifecycle: campaign.lifecycle,
-            writer: campaign.writer,
-            revision: campaign.revision,
-            package_lock,
-            state,
-            participants,
-        },
-        turns,
-        continuity,
-    })
+    Ok(Head { state, turns, continuity })
 }
 
 fn read_snapshot_on(

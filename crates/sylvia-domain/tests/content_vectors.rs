@@ -137,36 +137,51 @@ fn catalogue_matches_python_bytes() {
         ),
         (
             "package_runtime",
-            "d1afa0852bd443f4b455acabda5617a2d0f386f574f7b9777416d1f5752b4972",
+            "9272cdc0a6b850f943f59dd5acce0259620065848e5a9d68677ad3b3ecb5670e",
             "VD11: a runtime may declare action_guarantees (#291); VD16: the play_effect step (#917); \
              VD18: a runtime may declare character_building (#1158); VD19: state kinds and a parameter's kind (#1152); \
              VD20: a precondition's reason (#1152); \
              VD21: resources and what a tool spends (#1152); VD22: when a payment applies, a list of refills (#1152); \
              VD23: the turn starts (#1152); VD24: a tool may say it costs nothing (#1152); \
+             a rule asked first (docs/rust-port/differences/a-rule-can-be-asked-first.md); \
+             what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
+             features that are used (docs/rust-port/differences/features-can-be-used.md); \
              a tool may be refused whole, and value_or (docs/rust-port/differences/action-refused-whole.md, \
-             formula-never-shown-as-text.md); 32 MiB and 1,200,000 values (larger-rulesets-install.md)",
+             formula-never-shown-as-text.md); \
+             a loop may price or walk a route (docs/rust-port/differences/a-crowd-is-walked-through.md); \
+             32 MiB and 1,200,000 values (larger-rulesets-install.md)",
         ),
         (
             "package_archive",
-            "9cde47a6aa6736a25ad57d2c741bcf221c65921a1065ceff8de7170a140afdf5",
+            "355703849ca0756cae2c87aacadc074b94b1e9e0d045f275f0b6cb37f5d24240",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
+             a-new-character-has-the-rules-hit-points: a starting state may say which of a maker's values the rules replace (#1158); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
+             up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md)",
         ),
         (
             "package_draft_record",
-            "a4ea7c5e72e34c8e64a15023276ca87958aca863b4e1c8d69060985a1acdc59f",
+            "0d6f87a7871cd7b653f47627b194fd53002d26ba84c3962fb4144060b305a044",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from, a participant's entity kind (#1152)",
+             VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
+             a-new-character-has-the-rules-hit-points: a starting state may say which of a maker's values the rules replace (#1158); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
+             up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md)",
         ),
         (
             "panel_declaration",
-            "219ab08a639b0cf25338c97ef71629166b1b8c7172a02838aad7acfec5727045",
+            "6433767bed87e5b964e9ebce02ce19f361ec30f5e25337f555bd216d14bef740",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
-             VD20: who has a control, where its choices come from (#1152)",
+             VD20: who has a control, where its choices come from (#1152); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
+             up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md)",
         ),
         (
             "ruleset_source",
-            "0daf3ac76d6419e929f76c775d497fad5b0881d9f0366105d500a98e35809fcc",
+            "355f50d4c6927a41904887d96c201a9d42a619df32428125908f6e6d53b4bfe2",
             "VD12, VD13, VD14: spell, slot, recipients and direction on a coordinate map (#607, #1089); a panel action may carry a cost or a message; \
              VD16: the play_effect step (#917); VD17: the effects section (#917); VD19: state kinds and a parameter's kind (#1152); \
              VD20: who has a control, where its choices come from, a participant's entity kind (#1152); \
@@ -174,8 +189,16 @@ fn catalogue_matches_python_bytes() {
              VD23: a source may declare the action guarantees, among them the turn starts (#1152); \
              VD24: a tool may say it costs nothing (#1152); \
              what a version changes for the player (docs/rust-port/differences/update-says-what-changes.md); \
+             a rule asked first (docs/rust-port/differences/a-rule-can-be-asked-first.md); \
+             what characters have (docs/rust-port/differences/features-are-declared-as-data.md); \
+             features that are used (docs/rust-port/differences/features-can-be-used.md); \
+             a control asks for its picks (docs/rust-port/differences/a-button-asks-for-its-picks.md); \
              a tool may be refused whole (docs/rust-port/differences/action-refused-whole.md); \
-             values a version corrects on shipped characters (docs/rust-port/differences/update-corrects-shipped-characters.md)",
+             values a version corrects on shipped characters (docs/rust-port/differences/update-corrects-shipped-characters.md); \
+             up to 32 controls on a panel (docs/rust-port/differences/a-panel-holds-32-controls.md); \
+             ruleset-says-what-an-award-leaves: a starting state may carry an example (#1158); \
+             a-new-character-has-the-rules-hit-points: a starting state may say which of a maker's values the rules replace (#1158); \
+             ruleset-source-makes-characters: the section on how characters are made (#1158)",
         ),
     ];
     for (name, expected) in hashes {

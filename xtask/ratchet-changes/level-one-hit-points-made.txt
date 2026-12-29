@@ -1,0 +1,4 @@
+# The test that a new character gets the Hit Points the rules work out reads and sets that field of a character's
+# state, `max_hp`, in four lines, and names the two tables of SRD Lite the number comes from in one. Two of the five
+# are counted in level-one-hit-points.txt.
+ruleset-names crates/sylvia-app +3

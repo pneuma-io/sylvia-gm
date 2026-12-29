@@ -8,7 +8,7 @@ use super::tools::{ToolHandler, ToolSpec, ToolsetName};
 use crate::json_map::object;
 use crate::tool_reply::Reply;
 use std::sync::Arc;
-use sylvia_app::initial_character_state::initial_character_input_schema;
+use sylvia_app::initial_character_state::{initial_character_input_schema, replaced_fields};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{json, text, CodedResult, Json, JsonMap};
 use sylvia_domain::content::catalog::{get_content_definition, list_content_definitions};
@@ -26,6 +26,7 @@ fn character_creation(
     setting_character_schema: Option<&JsonMap>,
 ) -> Result<Json, String> {
     let mut entries = Vec::new();
+    let mut replaced = false;
     for declaration in declarations {
         let complete = declaration.entity_state_schema.is_some();
         let calculations: Vec<Json> =
@@ -42,6 +43,12 @@ fn character_creation(
             // A validation without a description fails as `KeyError`.
             let description = validation.get("description").ok_or_else(|| "'description'".to_owned())?;
             entry.insert("validation_requirements".into(), description.clone());
+            // The fields only: the rules' own reading of when each applies means nothing to a maker.
+            let fields = replaced_fields(validation);
+            if !fields.is_empty() {
+                entry.insert("replaced_by_rules".into(), Json::from(fields));
+                replaced = true;
+            }
         }
         entry.insert("creation_available".into(), Json::Bool(complete));
         let authored = match &declaration.entity_state_schema {
@@ -58,13 +65,19 @@ fn character_creation(
         Some(schema) => Json::Object(schema.clone()),
         None => serde_json::json!({"type": "object", "properties": {}, "additionalProperties": false}),
     };
-    let requirements = [
+    let mut requirements = vec![
         "Requirements come from this chat's saved Setting and contained Ruleset.",
         "Supply authored choices and facts; omit calculated output fields.",
         "Supply Setting-specific fields separately in setting_data; both apply.",
         "Sylvia evaluates the ordered formulas and validates the complete result.",
         "Report missing declarations or choices; do not assume defaults.",
     ];
+    if replaced {
+        requirements.push(
+            "Supply each field in replaced_by_rules too. Where the Ruleset has its own value for it, that one is \
+             used, and the answer says what it was and what it is now.",
+        );
+    }
     Ok(Json::from(Reply::done(vec![(
         "definition",
         Json::Object(object(vec![

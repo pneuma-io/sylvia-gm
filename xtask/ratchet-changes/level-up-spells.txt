@@ -1,0 +1,6 @@
+# Played level-ups from a 0.4.2 save, and the level-up card, name SRD Lite actions and spells.
+ruleset-names crates/sylvia-owner +11
+# The page already reads `spellbook`; the rules data now uses that word too.
+ruleset-names src-tauri/frontend +1
+# The spell questions fixed four of the names the rules read and nothing sets.
+ruleset-check sylvia.srd-lite.bg3:runtime_expression_name_unknown -4

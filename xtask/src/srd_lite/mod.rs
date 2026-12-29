@@ -7,6 +7,7 @@
 //!     cargo xtask srd-lite check
 //!     cargo xtask srd-lite inventory [--check]
 //!     cargo xtask srd-lite contracts [--check]
+//!     cargo xtask srd-lite creatures [--check]
 //!
 //! A package bump is: edit the runtime, `tools` for every tool whose parameters changed,
 //! `version X.Y.Z` (which also runs `record`), then `rebind`. After that come the steps no tool
@@ -58,8 +59,12 @@
 //! `contracts` writes the argument contracts of the spell tools that take theirs from the two
 //! hand-kept casting contracts ([`DERIVED_CONTRACTS`]), then runs `record`; `--check` (also part
 //! of `check`) fails when one would change.
+//!
+//! `creatures` writes what the book's creatures can do into the runtime ([`creatures`]), then the
+//! list of what isn't built; run `record` after it.
 
 mod characters;
+mod creatures;
 mod inventory;
 mod pin;
 mod plans;
@@ -638,9 +643,11 @@ pub(crate) fn main(root: &Path, arguments: &[String]) -> i32 {
         ["inventory", "--check"] => inventory::inventory(root, true),
         ["contracts"] => derive_contracts(root, false),
         ["contracts", "--check"] => derive_contracts(root, true),
+        ["creatures"] => creatures::creatures(root, false),
+        ["creatures", "--check"] => creatures::creatures(root, true),
         _ => {
             eprintln!(
-                "usage: cargo xtask srd-lite record [--check] | tools NAME... | tools --all | version X.Y.Z                  | rebind [--check] | check | inventory [--check] | contracts [--check]"
+                "usage: cargo xtask srd-lite record [--check] | tools NAME... | tools --all | version X.Y.Z                  | rebind [--check] | check | inventory [--check] | contracts [--check] | creatures [--check]"
             );
             return 2;
         }

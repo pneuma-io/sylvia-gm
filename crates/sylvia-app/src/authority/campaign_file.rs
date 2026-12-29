@@ -15,7 +15,7 @@ use sylvia_base::hash::sha256_hex;
 use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{
     owned_payload, validate_authority_identity, validate_authority_identity_value, ActionCommand,
-    ActionStatus, CampaignContinuityCommand, CampaignSnapshot, TurnStatus, WriterRole,
+    ActionStatus, CampaignContinuityCommand, CampaignHead, TurnStatus, WriterRole,
 };
 use sylvia_domain::campaign_ending::{check_ending_progress, ending_progress_id, intended_endings};
 use sylvia_domain::inventory::{INVENTORY_ENTITY_KIND, INVENTORY_RECORD_ID};
@@ -170,7 +170,7 @@ pub async fn update_campaign_file(
 }
 
 /// The one open TURN a continuity admission belongs to.
-fn continuity_turn(snapshot: &CampaignSnapshot, requested: Option<&str>) -> Result<String, DomainError> {
+fn continuity_turn(snapshot: &CampaignHead, requested: Option<&str>) -> Result<String, DomainError> {
     if let Some(requested) = requested {
         validate_authority_identity(requested, "Campaign continuity turn", false)?;
         let open =
@@ -268,8 +268,8 @@ fn prepare(
     owner_id: &str,
     request: &CampaignFileUpdate,
 ) -> Result<Stage, Failure> {
-    let context = super::content_reads::active_dm_context(store, &request.session_id)?;
-    let plan = super::content_reads::accepted_structured_plan(store, &context.session)?;
+    let session = super::content_reads::active_dm_session(store, &request.session_id)?;
+    let plan = super::content_reads::accepted_structured_plan(store, &session)?;
     let all_updates = &request.updates;
     let operation = |item: &JsonMap| item.get("operation").and_then(Json::as_str).map(str::to_owned);
     let character_updates: Vec<&JsonMap> =
@@ -296,15 +296,15 @@ fn prepare(
     for message_id in &request.basis_message_ids {
         validate_authority_identity(message_id, "Campaign File provenance", false).map_err(|_| invalid())?;
     }
-    let known: BTreeSet<&str> = context.messages.iter().map(|message| message.message_id()).collect();
-    if !request.basis_message_ids.iter().all(|id| known.contains(id.as_str())) {
+    let basis: Vec<&str> = request.basis_message_ids.iter().map(String::as_str).collect();
+    if !store.session_has_messages(&request.session_id, &basis)? {
         return Err(rejected_with(
             "Campaign File provenance is unavailable",
             "campaign_file_provenance_unavailable",
         ));
     }
-    let campaign_id = context.session.campaign_id().expect("an active DM session has a campaign").to_owned();
-    let snapshot = store.snapshot(&campaign_id)?;
+    let campaign_id = session.campaign_id().expect("an active DM session has a campaign").to_owned();
+    let snapshot = store.campaign_head(&campaign_id)?;
     let resolved_turn_id = continuity_turn(&snapshot, request.turn_id.as_deref())?;
     let mut inventory_revision = snapshot.state.revision;
     let all_json = Json::Array(all_updates.iter().cloned().map(Json::Object).collect());
@@ -616,7 +616,7 @@ type EditableFields<'a> = dyn Fn(&AuthorityStore) -> Result<Option<BTreeSet<Stri
 fn note(
     store: &AuthorityStore,
     update: &JsonMap,
-    snapshot: &CampaignSnapshot,
+    snapshot: &CampaignHead,
     secrets: &[(String, JsonMap)],
     revealed_to_player: &BTreeSet<String>,
     protected_facts: &BTreeMap<String, String>,

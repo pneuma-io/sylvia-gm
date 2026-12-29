@@ -1,0 +1,77 @@
+{
+  "bard.superior_inspiration/none": {
+    "hero": {"level": 18, "pools": {"bardic_inspiration": [0, 3]}},
+    "fight": true,
+    "steps": [{"shows": [{"at": "hero.resources.bardic_inspiration", "book": "uses_left"}]}]
+  },
+  "bard.superior_inspiration/one": {
+    "hero": {"level": 18, "pools": {"bardic_inspiration": [1, 3]}},
+    "fight": true,
+    "steps": [{"shows": [{"at": "hero.resources.bardic_inspiration", "book": "uses_left"}]}]
+  },
+  "bard.superior_inspiration/three": {
+    "hero": {"level": 18, "pools": {"bardic_inspiration": [3, 3]}},
+    "fight": true,
+    "steps": [{"shows": [{"at": "hero.resources.bardic_inspiration", "book": "uses_left"}]}]
+  },
+  "bard.font_of_inspiration/short-rest": {
+    "hero": {"level": 5, "pools": {"bardic_inspiration": [0, 4]}, "abilities": {"charisma": 18}},
+    "steps": [
+      {
+        "do": [{"rest": "short"}],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.resources.bardic_inspiration", "book": "uses_left"}
+        ]
+      }
+    ]
+  },
+  "bard.font_of_inspiration/slot": {
+    "hero": {"level": 5, "pools": {"bardic_inspiration": [0, 3], "spell_slot_3": [2, 2]}},
+    "steps": [
+      {
+        "press": "font_of_inspiration",
+        "picks": {"slot_level": 3},
+        "shows": [
+          {"at": "answered.status", "equals": "committed"},
+          {"at": "hero.resources.bardic_inspiration", "above": 0, "book": "uses_regained"},
+          {"at": "hero.resources.spell_slot_3", "equals": 1}
+        ]
+      },
+      {
+        "do": [
+          {"use": {"font_of_inspiration": {"slot_level": 1}}},
+          {"use": {"font_of_inspiration": {"slot_level": 4}}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "did.1.status", "equals": "rejected"},
+          {"at": "hero.resources.bardic_inspiration", "equals": 2}
+        ]
+      }
+    ]
+  },
+  "bard.font_of_inspiration/no-action": {
+    "hero": {
+      "level": 5,
+      "pools": {"bardic_inspiration": [0, 3], "spell_slot_1": [4, 4]},
+      "state": {"spell_slow": true}
+    },
+    "fight": true,
+    "steps": [
+      {
+        "do": [
+          {"take_dodge_action": {"actor": "hero"}},
+          {"use": {"font_of_inspiration": {"slot_level": 1}}}
+        ],
+        "shows": [
+          {"at": "did.0.status", "equals": "action_committed"},
+          {"at": "hero.action", "equals": 0},
+          {"at": "hero.bonus_action", "equals": 0},
+          {"at": "did.1.status", "equals": "action_committed", "book": "allowed"},
+          {"at": "hero.resources.bardic_inspiration", "above": 0, "book": "uses_regained"}
+        ]
+      }
+    ]
+  }
+}

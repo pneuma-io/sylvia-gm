@@ -1,7 +1,7 @@
 //! Running a session: submitting input, starting the DM, steering, stopping and retrying a turn,
 //! and the narration stream commands.
 
-use super::common::{config_json, take_next_reply_leftover, MAX_USER_TEXT_CHARS};
+use super::common::{config_json, session_only, take_next_reply_leftover, MAX_USER_TEXT_CHARS};
 use super::model_settings::{selection_from_reference, switch_session_model};
 use crate::commands::params::{field, params, protocol, store_error, Later, Param};
 use crate::dispatch_types::DispatchContext;
@@ -196,25 +196,6 @@ fn ending_choice(params: &JsonMap) -> CodedResult<Option<JsonMap>> {
     Ok(value.as_object().cloned())
 }
 
-/// The submit shell's level-up card choices: absent, or an object naming its character. The
-/// owner checks the rest against the character's offer.
-pub(crate) fn level_up_choice(params: &JsonMap) -> CodedResult<Option<JsonMap>> {
-    let Some(value) = params.get("level_up_choice").filter(|value| !value.is_null()) else {
-        return Ok(None);
-    };
-    let valid = match value {
-        Json::Object(choice) => {
-            matches!(choice.get("character"), Some(Json::String(id)) if !id.is_empty())
-                && sylvia_domain::package_library::canonical_json_bytes(value).len() <= 16 * 1024
-        }
-        _ => false,
-    };
-    if !valid {
-        return Err(protocol("Level-up choice is invalid"));
-    }
-    Ok(value.as_object().cloned())
-}
-
 /// One player input to a DM session or a Builder chat. Its parameters are read as its checks
 /// reach them, before the loop runs. A provider failure keeps the provider-error reply.
 pub(crate) async fn handle_submit_session_input(
@@ -224,7 +205,6 @@ pub(crate) async fn handle_submit_session_input(
     use crate::dispatch_types::Failure;
     use sylvia_domain::authority::WriterRole;
     let ending = ending_choice(params)?;
-    let level_up = level_up_choice(params)?;
     let builder_start: bool = field(params, "builder_start")?;
     let player_action_id: Option<String> = field(params, "player_action_id")?;
     let automatic_response: bool = field(params, "automatic_response")?;
@@ -247,13 +227,7 @@ pub(crate) async fn handle_submit_session_input(
         Some(_) => return Err(protocol("ooc_text must be text").into()),
     };
     let blank = sylvia_base::text::strip(&user_text).is_empty();
-    if blank
-        && ooc_text.is_none()
-        && !builder_start
-        && player_action_id.is_none()
-        && ending.is_none()
-        && level_up.is_none()
-    {
+    if blank && ooc_text.is_none() && !builder_start && player_action_id.is_none() && ending.is_none() {
         return Err(protocol("user_text or ooc_text must be nonempty").into());
     }
     if player_action_id.is_some() && (!user_text.is_empty() || ooc_text.is_some()) {
@@ -270,21 +244,27 @@ pub(crate) async fn handle_submit_session_input(
     }
     let session_id: String = field(params, "session_id")?;
     let question_answers = params.get("builder_question_answers").filter(|value| !value.is_null());
-    let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
+    // A reply loads a Game Master's chat once, when it takes the campaign's work.
+    let session = session_only(ctx, &session_id).await?;
+    let mut context = None;
+    if question_answers.is_some() || session.role() == WriterRole::Builder {
+        context = Some(ctx.store.session_context(&session_id).await.map_err(store_error)?);
+    }
     let redirect_given = redirect_requested(params.get("redirect_interruption_id"));
     if let Some(answers) = question_answers {
         if builder_start
             || player_action_id.is_some()
             || ending.is_some()
-            || level_up.is_some()
             || ooc_text.is_some()
             || redirect_given
         {
             return Err(protocol("Question answers cannot be combined with other input").into());
         }
-        sylvia_agent::builder::question_answers::builder_question_answer_content(
-            &context, answers, &user_text,
-        )?;
+        if let Some(context) = &context {
+            sylvia_agent::builder::question_answers::builder_question_answer_content(
+                context, answers, &user_text,
+            )?;
+        }
     }
     let model_command = if ooc_text.is_none() {
         crate::commands::sessions::model_settings::model_slash_command(&user_text)?
@@ -312,7 +292,7 @@ pub(crate) async fn handle_submit_session_input(
         )
         .await?);
     }
-    let role = context.session.role();
+    let role = session.role();
     if ending.is_some()
         && (role != WriterRole::Dm
             || builder_start
@@ -323,24 +303,13 @@ pub(crate) async fn handle_submit_session_input(
     {
         return Err(protocol("Ending choices require an idle GM ending without other input").into());
     }
-    if level_up.is_some()
-        && (role != WriterRole::Dm
-            || ending.is_some()
-            || builder_start
-            || player_action_id.is_some()
-            || !user_text.is_empty()
-            || ooc_text.is_some()
-            || redirect_given)
-    {
-        return Err(protocol("Level-up choices require an idle GM session without other input").into());
-    }
     if builder_start && role != WriterRole::Builder {
         return Err(protocol("builder_start is available only to Builder sessions").into());
     }
     if role == WriterRole::Builder && ooc_text.is_some() {
         return Err(protocol("ooc_text is available only to DM sessions").into());
     }
-    let turn_id = match context.session.campaign_id() {
+    let turn_id = match session.campaign_id() {
         Some(_) => field(params, "turn_id")?,
         None => field::<Option<String>>(params, "turn_id")?
             .unwrap_or_else(|| format!("builder-chat-{session_id}")),
@@ -361,7 +330,7 @@ pub(crate) async fn handle_submit_session_input(
     }
     let path = crate::commands::provider_config::config_path(ctx);
     let session_key = Data::Str(session_id.clone());
-    let next_reply = take_next_reply_leftover(ctx, context.session.fields(), true).await?;
+    let next_reply = take_next_reply_leftover(ctx, session.fields(), true).await?;
     let effective_fields = next_reply.fields;
     let effective_session = sylvia_domain::session::SessionRecord::new(effective_fields.clone())
         .map_err(|error| sylvia_app::authority::actions::ActionError::Domain(error).into_coded())?;
@@ -400,7 +369,7 @@ pub(crate) async fn handle_submit_session_input(
         Arc::new(sylvia_provider::context_fit::context_fitted_provider(Arc::new(bound)));
     if sylvia_base::text::strip(&user_text) == "/compact" && ooc_text.is_none() {
         if role == WriterRole::Builder {
-            if let Some(campaign_id) = context.session.campaign_id() {
+            if let Some(campaign_id) = session.campaign_id() {
                 let basis =
                     sylvia_app::authority::guided::campaign_construction_basis(&ctx.store, campaign_id)
                         .await
@@ -443,6 +412,10 @@ pub(crate) async fn handle_submit_session_input(
     }
     if role == WriterRole::Builder {
         // The rest of the Builder branch.
+        let context = match context {
+            Some(context) => context,
+            None => ctx.store.session_context(&session_id).await.map_err(store_error)?,
+        };
         let owner: Arc<dyn sylvia_agent::builder::turn::BuilderOwner> =
             Arc::new(crate::builder_owner::DispatchBuilderOwner::new(ctx));
         let answers = question_answers.map(|answers| {
@@ -484,7 +457,7 @@ pub(crate) async fn handle_submit_session_input(
     if field::<bool>(params, "allow_public_web")? {
         return Err(protocol("allow_public_web is available only to Builder sessions").into());
     }
-    let Some(campaign_id) = context.session.campaign_id() else {
+    let Some(campaign_id) = session.campaign_id() else {
         return Err(protocol("DM sessions require campaign authority").into());
     };
     let (plan_text, plan) = admitted_dm_campaign_plan(ctx, campaign_id, &session_id).await?;
@@ -518,7 +491,6 @@ pub(crate) async fn handle_submit_session_input(
     );
     request.ooc_text = ooc_text.clone();
     request.campaign_ending_choice = ending.clone();
-    request.level_up_choice = level_up.clone();
     request.input_kind = if player_action_id.is_some() {
         sylvia_agent::session_loop::SessionInputKind::PlayerActionResponse
     } else {
@@ -528,9 +500,9 @@ pub(crate) async fn handle_submit_session_input(
     request.automatic_response = automatic_response;
     request.redirect_interruption_id = field(params, "redirect_interruption_id")?;
     request.discard_interruption = field(params, "discard_interruption")?;
-    let result = ctx.campaign_loop.run(request, adapter.for_turn(&turn_id)).await;
-    if result.is_ok() {
-        compact_between_turns(ctx, &session_id, turn_provider);
+    let mut result = ctx.campaign_loop.run(request, adapter.for_turn(&turn_id)).await;
+    if let Ok(reply) = &mut result {
+        compact_between_turns(ctx, &session_id, turn_provider, reply.chat.take());
     }
     session_run_reply(result)
 }
@@ -568,6 +540,7 @@ fn compact_between_turns(
     ctx: &DispatchContext,
     session_id: &str,
     provider: Arc<dyn sylvia_provider::provider::Provider>,
+    chat: Option<Arc<sylvia_domain::session::SessionContext>>,
 ) {
     let messages = dm_compact_messages(ctx, &provider);
     let compact = sylvia_agent::working_context::compact_ahead_provider(provider, messages);
@@ -576,7 +549,7 @@ fn compact_between_turns(
     let session_id = session_id.to_owned();
     let attempt_id = format!("compact-ahead-{}", sylvia_agent::working_context::uuid4_hex());
     tokio::spawn(async move {
-        if let Err(failure) = campaign_loop.run_maintenance(&session_id, &attempt_id, compact).await {
+        if let Err(failure) = campaign_loop.run_maintenance(&session_id, &attempt_id, compact, chat).await {
             let reason = match failure {
                 sylvia_agent::session_loop::SessionFailure::Turn(
                     sylvia_agent::provider_turn::TurnFailure::Provider(error),
@@ -709,14 +682,9 @@ params! {
 
 /// The campaign's opening GM turn, once. A session whose start event and opening narration are
 /// both saved answers `already_started`; otherwise the opening runs through the loop.
-///
-/// A `level_up_choice` from the level-up card before the start goes to the GM with the opening's
-/// application event once the card's own check admits it. A refused choice leaves the opening as
-/// it would be without one, and the reply's `level_up_choice_refused` says why.
 pub(crate) async fn handle_start_dm_session(
     ctx: &DispatchContext,
     p: StartDmSession,
-    level_up: Option<Json>,
 ) -> crate::dispatch_types::DispatchResult {
     use sylvia_domain::authority::WriterRole;
     use sylvia_domain::session::SessionMessageKind;
@@ -756,24 +724,8 @@ pub(crate) async fn handle_start_dm_session(
     let adapter = dm_adapter(ctx, provider, plan_text, plan)?;
     let suffix = &sylvia_base::hash::sha256_hex(campaign_id.as_bytes())[..24];
     let message_id = format!("message-campaign-start-{suffix}");
-    let (starting_level_choice, refused) = match has_start_event {
-        // A start already saved keeps the choices it was saved with.
-        true => (saved_starting_level_choice(&context.messages, &message_id), None),
-        false => match level_up.as_ref().and_then(Json::as_object) {
-            Some(fields) => {
-                let checked = sylvia_app::authority::advancement::level_up_choice_text(
-                    &ctx.store,
-                    &session_id,
-                    &message_id,
-                    fields,
-                )
-                .await
-                .map_err(sylvia_app::authority::actions::ActionError::into_coded);
-                checked_starting_level(level_up.clone().unwrap_or_default(), checked)
-            }
-            None => (None, None),
-        },
-    };
+    // A start already saved keeps the choices it was saved with.
+    let starting_level_choice = saved_starting_level_choice(&context.messages, &message_id);
     let mut request = sylvia_agent::session_loop::SessionRunRequest::new(
         session_id,
         turn_id.clone(),
@@ -783,24 +735,7 @@ pub(crate) async fn handle_start_dm_session(
     );
     request.input_kind = sylvia_agent::session_loop::SessionInputKind::CampaignStart;
     request.starting_level_choice = starting_level_choice;
-    let mut reply = session_run_reply(ctx.campaign_loop.run(request, adapter.for_turn(&turn_id)).await)?;
-    if let (Some(reason), Some(fields)) = (refused, reply.as_object_mut()) {
-        fields.insert("level_up_choice_refused".into(), reason.into());
-    }
-    Ok(reply)
-}
-
-/// The card's choices with their request once checked; refused, no choices and the reason the
-/// player is shown. Only a refusal's own words reach the player.
-fn checked_starting_level(
-    choice: Json,
-    checked: Result<String, CodedError>,
-) -> (Option<StartingLevelChoice>, Option<String>) {
-    match checked {
-        Ok(text) => (Some(StartingLevelChoice { choice, text }), None),
-        Err(error) if error.code == "command_rejected" => (None, Some(error.message)),
-        Err(_) => (None, Some("The level-up choices could not be checked".to_owned())),
-    }
+    session_run_reply(ctx.campaign_loop.run(request, adapter.for_turn(&turn_id)).await)
 }
 
 /// The level-up choices a saved campaign start carries, so the same start is appended again.
@@ -826,10 +761,10 @@ params! {
 pub(crate) async fn handle_stop_agent_session(ctx: &DispatchContext, p: SessionId) -> CodedResult<Json> {
     use sylvia_domain::authority::WriterRole;
     let session_id = p.session_id;
-    let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
+    let session = session_only(ctx, &session_id).await?;
     let stopped = ctx.campaign_loop.stop_agent_session(&session_id).await?;
-    if context.session.role() == WriterRole::Dm {
-        let Some(campaign_id) = context.session.campaign_id() else {
+    if session.role() == WriterRole::Dm {
+        let Some(campaign_id) = session.campaign_id() else {
             return Err(protocol("DM sessions require campaign authority"));
         };
         let open_turn = sylvia_app::authority::turns::current_open_turn(&ctx.store, campaign_id)
@@ -1006,26 +941,6 @@ mod tests {
         for value in [json!(0), json!(false), json!([]), json!({})] {
             assert!(redirect_requested(Some(&value)), "{value}");
         }
-    }
-
-    #[test]
-    fn a_refused_starting_level_leaves_the_start_without_choices_and_says_why() {
-        let choice = json!({"character": "wren", "level": 2});
-        let request = "Level-up choices for Wren, character level 2:".to_owned();
-        assert_eq!(
-            checked_starting_level(choice.clone(), Ok(request.clone())),
-            (Some(StartingLevelChoice { choice: choice.clone(), text: request }), None)
-        );
-        let stale = CodedError::new("command_rejected", "This level-up card is out of date");
-        assert_eq!(
-            checked_starting_level(choice.clone(), Err(stale)),
-            (None, Some("This level-up card is out of date".to_owned()))
-        );
-        let broken = CodedError::new("internal_error", "database is locked");
-        assert_eq!(
-            checked_starting_level(choice, Err(broken)),
-            (None, Some("The level-up choices could not be checked".to_owned()))
-        );
     }
 
     #[test]

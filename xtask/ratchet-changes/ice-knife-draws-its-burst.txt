@@ -1,0 +1,2 @@
+# The new play casts Ice Knife from the map: one line marks it as a long scenario, the other names an input or a value of the ruleset.
+ruleset-names crates/sylvia-owner +2

@@ -1,0 +1,4 @@
+# Seven scenarios play a counted pack: Tavin's own, a Healer's Kit nobody counted, purchases and change.
+ruleset-names crates/sylvia-owner +31
+# A recorded-copy test lets an item's name differ only where it holds a count.
+ruleset-names crates/sylvia-app +2

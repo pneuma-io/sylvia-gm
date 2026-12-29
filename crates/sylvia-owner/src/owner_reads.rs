@@ -14,9 +14,9 @@ use sylvia_domain::authority::{
     CampaignConstructionBasis, CampaignDisplaySnapshot, CampaignHead, CampaignIndexEntry, CampaignSnapshot,
     CanonicalEvent, CanonicalReplay, ModelDecisionBoundary,
 };
-use sylvia_domain::session::{SessionContext, SessionMessage};
+use sylvia_domain::session::{SessionContext, SessionMessage, SessionRecord};
 use sylvia_provider::BoxFuture;
-use sylvia_store::{StoreError, StoreHandle};
+use sylvia_store::{AuthorityStore, StoreError, StoreHandle, StoreResult};
 
 fn coded(error: StoreError) -> CodedError {
     crate::commands::params::store_error(error)
@@ -49,6 +49,18 @@ impl OwnerReads {
     /// The store handle the reads go to (for the GM turn's `TurnOwner` delegation).
     pub(crate) fn store(&self) -> &StoreHandle {
         &self.store
+    }
+
+    /// One read on the store thread, refused once the owner is closing. Two reads in one `work` see
+    /// the same saved campaign.
+    fn read<'a, T: Send + 'static>(
+        &'a self,
+        work: impl FnOnce(&AuthorityStore) -> StoreResult<T> + Send + 'static,
+    ) -> BoxFuture<'a, CodedResult<T>> {
+        Box::pin(async move {
+            let _operation = self.store.operation().map_err(coded)?;
+            self.store.call(move |store| work(store)).await.map_err(coded)
+        })
     }
 
     /// The campaign rail's entries, refused once the owner is closing.
@@ -108,6 +120,20 @@ pub fn model_tool(tool: content_reads::CatalogTool) -> ModelMechanicsTool {
 impl OpeningReads for OwnerReads {
     fn session_context<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionContext>> {
         Box::pin(async move { self.store.session_context(session_id).await.map_err(coded) })
+    }
+
+    fn session_record<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionRecord>> {
+        Box::pin(async move {
+            let _operation = self.store.operation().map_err(coded)?;
+            self.store.session_record(session_id).await.map_err(coded)
+        })
+    }
+
+    fn session_context_since<'a>(
+        &'a self,
+        earlier: SessionContext,
+    ) -> BoxFuture<'a, CodedResult<SessionContext>> {
+        Box::pin(async move { self.store.session_context_since(earlier).await.map_err(coded) })
     }
 
     fn session_evidence<'a>(
@@ -230,6 +256,45 @@ impl OpeningReads for OwnerReads {
         Box::pin(async move {
             snapshots::campaign_action_events(&self.store, campaign_id, action_id).await.map_err(coded)
         })
+    }
+
+    fn campaign_talk<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Vec<CanonicalEvent>>> {
+        let campaign = campaign_id.to_owned();
+        self.read(move |store| store.campaign_talk(&campaign))
+    }
+
+    fn campaign_head_and_talk<'a>(
+        &'a self,
+        campaign_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<(CampaignHead, Vec<CanonicalEvent>)>> {
+        let campaign = campaign_id.to_owned();
+        self.read(move |store| Ok((store.campaign_head(&campaign)?, store.campaign_talk(&campaign)?)))
+    }
+
+    fn events_of_actions<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        action_ids: &'a [&'a str],
+    ) -> BoxFuture<'a, CodedResult<Vec<CanonicalEvent>>> {
+        let campaign = campaign_id.to_owned();
+        let ids: Vec<String> = action_ids.iter().map(|id| (*id).to_owned()).collect();
+        self.read(move |store| {
+            store.events_of_actions(&campaign, &ids.iter().map(String::as_str).collect::<Vec<_>>())
+        })
+    }
+
+    fn results_committed_after<'a>(
+        &'a self,
+        campaign_id: &'a str,
+        sequence: i64,
+    ) -> BoxFuture<'a, CodedResult<Vec<CanonicalEvent>>> {
+        let campaign = campaign_id.to_owned();
+        self.read(move |store| store.results_committed_after(&campaign, sequence))
+    }
+
+    fn committed_action_ids<'a>(&'a self, campaign_id: &'a str) -> BoxFuture<'a, CodedResult<Vec<String>>> {
+        let campaign = campaign_id.to_owned();
+        self.read(move |store| store.committed_action_ids(&campaign))
     }
 
     fn campaign_construction_basis<'a>(

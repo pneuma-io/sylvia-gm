@@ -11,15 +11,15 @@ use sylvia_domain::authority::{
     WriterRole,
 };
 
-/// `parameters`: absent is empty; anything else must be an object.
+/// `parameters` or `picks`: absent is empty; anything else must be an object.
 pub struct ActionParameters(JsonMap);
 
 impl Param for ActionParameters {
-    fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
+    fn read(value: Option<&Json>, key: &str) -> CodedResult<Self> {
         match value {
             None => Ok(Self(JsonMap::new())),
             Some(Json::Object(parameters)) => Ok(Self(parameters.clone())),
-            Some(_) => Err(protocol("parameters must be an object")),
+            Some(_) => Err(protocol(&format!("{key} must be an object"))),
         }
     }
 }
@@ -403,6 +403,30 @@ impl Param for QueuedSteps {
     fn read(value: Option<&Json>, _: &str) -> CodedResult<Self> {
         Ok(Self(value.cloned().unwrap_or_else(|| Json::Array(Vec::new()))))
     }
+}
+
+params! {
+    pub struct CharacterOffer {
+        campaign_id: String, character: String, picks: ActionParameters, recommended: bool,
+        between_levels: bool,
+    }
+}
+
+/// A level-up card with the answers so far or, when `recommended`, every level waiting for the
+/// character with the choices the Ruleset recommends, where `picks` holds the player's own answers by
+/// level. `between_levels` asks for the card of the choices open outside a level. A read, which
+/// changes nothing.
+pub async fn handle_character_offer(ctx: &CommandHost, p: CharacterOffer) -> CodedResult<Json> {
+    use sylvia_app::authority::advancement::{character_offer, recommended_levels};
+    use sylvia_app::character_building::Stage;
+    let stage = if p.between_levels { Stage::BetweenLevels } else { Stage::Advancement };
+    let picks = Json::Object(p.picks.0);
+    let offer = if p.recommended {
+        recommended_levels(&ctx.store, &p.campaign_id, &p.character, picks).await
+    } else {
+        character_offer(&ctx.store, &p.campaign_id, &p.character, stage, picks).await
+    };
+    crate::owner_json::json_value(&Json::Object(offer.map_err(action_error)?))
 }
 
 params! {

@@ -16,6 +16,7 @@ use indexmap::IndexMap;
 use std::io::Read;
 use std::path::Path;
 use std::sync::Arc;
+use sylvia_app::initial_character_state::RulesValue;
 use sylvia_app::path_guardrail::{platform, PathGuardrail};
 use sylvia_app::reusable_participants::validate_reusable_participant_draft;
 use sylvia_app::workspace_files::{content_version, write_text};
@@ -369,6 +370,24 @@ fn command_rejected(message: &str) -> DomainError {
     DomainError::command_rejected_with(message, "command_rejected", Vec::new())
 }
 
+const CHECKED_NOTE: &str =
+    "The Ruleset works these values out itself, and complete_entity_state has its values. \
+    Correct any summary or authored_profile text that names a written one before saving.";
+pub(super) const SAVED_NOTE: &str = "The Ruleset works these values out itself, and the character was saved with \
+    its values. If the summary or profile names a written one, tell the player what the character has and offer \
+    to save a corrected copy.";
+
+/// Tell the maker each value the rules put right: what it wrote, what it is now, and what that is
+/// made of.
+pub(super) fn tell_values_put_right(answer: &mut JsonMap, values: &[RulesValue], note: &str) {
+    let put_right: Vec<Json> =
+        values.iter().filter(|value| value.differs()).map(RulesValue::as_payload).collect();
+    if !put_right.is_empty() {
+        answer.insert("values_put_right".into(), Json::Array(put_right));
+        answer.insert("values_put_right_note".into(), note.into());
+    }
+}
+
 /// The shared validation path, with no storage or publication.
 pub fn participant_draft_check_tool(
     role: Option<&str>,
@@ -395,7 +414,7 @@ pub fn participant_draft_check_tool(
             return Err(command_rejected("Choose one of this Ruleset's participant schema IDs"));
         };
         let setting_data = input.setting_data.clone().map(Json::Object);
-        let (_profile, _participant, state, world_data) = validate_reusable_participant_draft(
+        let draft = validate_reusable_participant_draft(
             &input.role,
             &input.summary,
             &Json::from(input.authored_profile.as_str()),
@@ -405,12 +424,14 @@ pub fn participant_draft_check_tool(
             setting_data.as_ref(),
             setting_character_schema.as_ref(),
         )?;
-        Ok(object(vec![
+        let mut answer = object(vec![
             ("published", Json::Bool(false)),
             ("state_changed", Json::Bool(false)),
-            ("complete_entity_state", Json::Object(state)),
-            ("setting_data", Json::Object(world_data)),
-        ]))
+            ("complete_entity_state", Json::Object(draft.entity_state)),
+            ("setting_data", Json::Object(draft.setting_data)),
+        ]);
+        tell_values_put_right(&mut answer, &draft.rules_values, CHECKED_NOTE);
+        Ok(answer)
     });
     // `{declaration.schema_id: declaration.schema for declaration in declarations}`.
     let mut schemas: IndexMap<String, JsonMap> = IndexMap::new();
