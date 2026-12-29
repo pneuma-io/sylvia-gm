@@ -11,6 +11,7 @@
 //! it depends only on the session loop's failure type.
 
 use crate::session_loop::SessionFailure;
+use std::collections::HashMap;
 use std::sync::Arc;
 use sylvia_base::{CodedError, CodedResult, Json, JsonMap};
 use sylvia_domain::authority::{
@@ -23,6 +24,10 @@ use sylvia_domain::package_library::PackageLockRecord;
 use sylvia_domain::provider_records::ProviderPrivateRecord;
 use sylvia_domain::session::{SessionContext, SessionMessage, SessionMessageKind, SessionRecord};
 use sylvia_provider::BoxFuture;
+
+/// The private continuations a request's earlier exchanges refer to, by response, or why one can't be
+/// read. A response without one is left out.
+pub type SavedReplies = HashMap<String, CodedResult<Arc<Json>>>;
 
 /// The reads the request assembly makes.
 pub trait OpeningReads: Send + Sync {
@@ -282,6 +287,18 @@ pub trait TurnOwner: OpeningReads {
         provider_id: &'a str,
         model_id: &'a str,
     ) -> BoxFuture<'a, CodedResult<Option<Json>>>;
+
+    /// The private continuations of the given responses, as [`Self::provider_continuation`] reads
+    /// each, in one read. By default `None`: they are read one at a time.
+    fn provider_continuations<'a>(
+        &'a self,
+        _session_id: &'a str,
+        _response_ids: &'a [String],
+        _provider_id: &'a str,
+        _model_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<SavedReplies>>> {
+        Box::pin(async { Ok(None) })
+    }
 
     fn package_record<'a>(
         &'a self,

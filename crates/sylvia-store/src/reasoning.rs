@@ -10,6 +10,7 @@ use crate::error::{authority_coded, command_rejected, json_error, StoreError, St
 use crate::rows::{named_rows, stored_text};
 use rusqlite::types::Value;
 use rusqlite::Connection;
+use std::collections::HashMap;
 use sylvia_base::json;
 use sylvia_base::{Json, JsonMap};
 
@@ -212,9 +213,44 @@ pub fn read_continuation(
     .1;
     match rows.as_slice() {
         [] => Ok(None),
-        [row] => json::loads(&stored_text(&row[0])?).map(Some).map_err(json_error),
-        _ => Err(command_rejected("Native continuation identity is ambiguous")),
+        [row] => continuation(&row[0]).map(Some),
+        _ => Err(ambiguous_continuation()),
     }
+}
+
+fn continuation(payload: &Value) -> StoreResult<Json> {
+    json::loads(&stored_text(payload)?).map_err(json_error)
+}
+
+fn ambiguous_continuation() -> StoreError {
+    command_rejected("Native continuation identity is ambiguous")
+}
+
+/// [`read_continuation`] of each given response that has one, in one pass over the chat's private
+/// records. Only a wanted record's payload is loaded.
+pub fn read_continuations(
+    connection: &Connection,
+    session_id: &str,
+    response_ids: &[String],
+    provider_id: &str,
+    model_id: &str,
+) -> StoreResult<HashMap<String, StoreResult<Json>>> {
+    let wanted = Json::from(response_ids).to_string();
+    let rows = named_rows(
+        connection,
+        "SELECT response_id, payload FROM provider_private_records WHERE session_id = ? \
+         AND provider_id = ? AND model_id = ? AND kind = 'continuation' \
+         AND response_id IN (SELECT value FROM json_each(?))",
+        &[&session_id, &provider_id, &model_id, &wanted],
+    )?
+    .1;
+    let mut read = HashMap::with_capacity(rows.len());
+    for row in &rows {
+        read.entry(stored_text(&row[0])?)
+            .and_modify(|found| *found = Err(ambiguous_continuation()))
+            .or_insert_with(|| continuation(&row[1]));
+    }
+    Ok(read)
 }
 
 /// One private participant's stored exchanges assembled, the last record's context carrying every
@@ -358,6 +394,21 @@ impl AuthorityStore {
             return Ok(None);
         }
         read_continuation(&connection, session_id, response_id, provider_id, model_id)
+    }
+
+    /// [`Self::provider_continuation`] of each given response that has one, in one read.
+    pub fn provider_continuations(
+        &self,
+        session_id: &str,
+        response_ids: &[String],
+        provider_id: &str,
+        model_id: &str,
+    ) -> StoreResult<HashMap<String, StoreResult<Json>>> {
+        let connection = self.connect_read_only()?;
+        if !has_private_records(&connection)? {
+            return Ok(HashMap::new());
+        }
+        read_continuations(&connection, session_id, response_ids, provider_id, model_id)
     }
 
     pub fn actor_context(

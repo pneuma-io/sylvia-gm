@@ -7,7 +7,7 @@ use crate::commands::params::{rejected, store_error};
 use crate::owner_reads::OwnerReads;
 use sylvia_agent::owner_port::{
     AttemptStarted, HeldWork, LoopRetryNarration, ManualRetryCall, NarrationAttemptStart, RetryRefusal,
-    TurnOwner,
+    SavedReplies, TurnOwner,
 };
 use sylvia_agent::session_loop::campaign::NarrationStream;
 use sylvia_agent::session_loop::SessionFailure;
@@ -200,6 +200,23 @@ impl TurnOwner for OwnerReads {
             turn_reads::provider_continuation(self.store(), session_id, response_id, provider_id, model_id)
                 .await
                 .map_err(store_error)
+        })
+    }
+
+    fn provider_continuations<'a>(
+        &'a self,
+        session_id: &'a str,
+        response_ids: &'a [String],
+        provider_id: &'a str,
+        model_id: &'a str,
+    ) -> BoxFuture<'a, CodedResult<Option<SavedReplies>>> {
+        Box::pin(async move {
+            let store = self.store();
+            let read =
+                turn_reads::provider_continuations(store, session_id, response_ids, provider_id, model_id);
+            let saved = read.await.map_err(store_error)?;
+            let coded = |reply: Result<Json, _>| reply.map(std::sync::Arc::new).map_err(store_error);
+            Ok(Some(saved.into_iter().map(|(id, reply)| (id, coded(reply))).collect()))
         })
     }
 

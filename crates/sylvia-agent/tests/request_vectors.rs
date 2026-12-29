@@ -182,6 +182,66 @@ async fn native_continuation_matches_python() {
     }
 }
 
+/// A request's messages after `case`'s exchange attaches its saved replies, read by `owner`.
+async fn attached(case: &J, messages: &J, owner: Arc<Recorded>) -> J {
+    let adapter = adapter(&case["model"], owner);
+    let has_tools = case["has_tools"].as_bool().unwrap();
+    coded_outcome(adapter.attach_native_continuation(maps(messages), &provider_input(), has_tools).await)
+}
+
+/// The recorded exchanges again, from an owner that reads a request's saved replies at once.
+#[tokio::test]
+async fn replies_read_at_once_give_the_recorded_requests() {
+    for case in vectors()["native"].as_array().unwrap() {
+        let owner = Recorded::new(case["calls"].as_array().unwrap()).with_replies_at_once();
+        let got = attached(case, &case["messages"], Arc::new(owner)).await;
+        assert_eq!(text(&got), text(&case["outcome"]), "{}", case["name"]);
+    }
+}
+
+/// However many earlier exchanges a request has, on each kind of route: one read for all their saved
+/// replies and one for the chat's context, and the request that reading them one at a time gives.
+#[tokio::test]
+async fn a_long_requests_saved_replies_and_context_are_each_read_once() {
+    let vectors = vectors();
+    let recorded = vectors["native"].as_array().unwrap();
+    let mut cases: Vec<J> =
+        recorded.iter().filter(|case| case["outcome"].get("result").is_some()).cloned().collect();
+    let anthropic = cases.iter().find(|case| case["model"]["transport"] == "anthropic_messages");
+    let mut claude_code = anthropic.expect("a recorded Anthropic exchange").clone();
+    claude_code["model"]["transport"] = "claude_code".into();
+    claude_code["name"] = "Claude Code tool exchange".into();
+    cases.push(claude_code);
+    for case in &cases {
+        for exchanges in [1, 5, 50] {
+            let (mut messages, mut calls) = (vec![case["messages"][0].clone()], Vec::new());
+            for exchange in 0..exchanges {
+                let named = |value: &J| -> J {
+                    serde_json::from_str(&value.to_string().replace("resp-1", &format!("resp-{exchange}")))
+                        .unwrap()
+                };
+                messages.extend(case["messages"].as_array().unwrap()[1..].iter().map(named));
+                calls.extend(case["calls"].as_array().unwrap().iter().map(named));
+            }
+            let messages = J::Array(messages);
+            let one_at_a_time = Arc::new(Recorded::new(&calls));
+            let expected = attached(case, &messages, Arc::clone(&one_at_a_time)).await;
+            let name = format!("{}, {exchanges} exchanges", case["name"]);
+            one_at_a_time.check(&name);
+            assert!(expected.get("result").is_some(), "{name}: {expected}");
+
+            let at_once = Arc::new(Recorded::new(&calls).with_replies_at_once());
+            assert_eq!(
+                text(&attached(case, &messages, Arc::clone(&at_once)).await),
+                text(&expected),
+                "{name}"
+            );
+            let reads = at_once.trail.lock().unwrap().clone();
+            assert_eq!(reads, ["provider_continuations", "model_context_owner"], "{name}");
+        }
+    }
+}
+
 // Departure D43: `adoption` tested the legacy assembly's saved-history adoption, gone with it.
 
 /// #220 (differences row 72), beyond Python's cases: on Claude Code a tool-call exchange is
