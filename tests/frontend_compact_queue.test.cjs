@@ -127,3 +127,39 @@ test('single-actor cards reserve their secondary line for target and declared di
   assert.doesNotMatch(html,/Pilot · Target/);
   assert.match(html,/aria-label="Step 1: Pending"/);
 });
+
+// The line under the map says what waits in the queue, never the words of an older press,
+// such as "End turn", when the step came from another panel or a tile.
+const noteHarness=(steps,queueNote)=>{
+  const context={window:{},document:{addEventListener(){}}};
+  runFrontend(context,{expose:{queueNoteQA:['state','queueNoteMarkup']}});
+  const api=context.window.queueNoteQA;
+  Object.assign(api.state,{activeSessionId:'gm',activeSessionRole:'dm',actionSequence:queue(steps),queueNote});
+  return api;
+};
+const line=(api,surface)=>/<span>([^<]*)<\/span>/.exec(api.queueNoteMarkup(surface))?.[1]??'';
+const map={id:'map',renderer:'coordinate_map'},inventory={id:'inventory',renderer:'inventory'};
+const ended={operationId:'end',surfaceId:'map',text:'Queued End turn'};
+
+test('the map names the step that waits, never the last turn\'s final press',()=>{
+  const ran=step('end','End combat turn',{status:'committed'});
+  assert.equal(line(noteHarness([ran,step('a','Melee (Str)')],ended),map),'Queued Melee (Str) · 1 waiting in the queue.');
+  assert.equal(line(noteHarness([step('a','Cast',{selection:{spell:'spark_bolt'}})],ended),map),
+    'Queued Cast Spark Bolt · 1 waiting in the queue.');
+  assert.equal(line(noteHarness([step('a','Melee (Str)')],null),map),'Queued Melee (Str) · 1 waiting in the queue.');
+  assert.equal(line(noteHarness([ran],ended),map),'');
+});
+test('a press in another panel is named there and on the map, in its own words',()=>{
+  const press={operationId:'set',surfaceId:'inventory',text:'Queued a switch to the Ranged set'};
+  const api=noteHarness([step('set','Use ranged'),step('b','Dash')],press);
+  for(const surface of [map,inventory]) assert.equal(line(api,surface),'Queued a switch to the Ranged set · 2 waiting in the queue.');
+  assert.equal(line(api,{id:'party',renderer:'party'}),'');
+  api.state.actionSequence.steps[0].status='committed';
+  assert.equal(line(api,inventory),'');
+  assert.equal(line(api,map),'Queued Dash · 1 waiting in the queue.');
+});
+test('another session\'s queue is never named',()=>{
+  const api=noteHarness([step('a','Dash')],null);
+  api.state.activeSessionId='other';
+  assert.equal(line(api,map),'');
+});
