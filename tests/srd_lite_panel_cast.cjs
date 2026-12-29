@@ -15,6 +15,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { choiceShows, isAnswerTo, turnShows } = require('./turn_budget.cjs');
 
 const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
 const campaignId = process.env.SYLVIA_TEST_CAMPAIGN_ID;
@@ -122,7 +123,7 @@ async function say(page, text, refusal) {
   const done = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === '/api/command' &&
-      response.request().postDataJSON()?.method === 'submit_session_input',
+      isAnswerTo(response.request().postDataJSON(), text),
     { timeout: 120000 },
   );
   await page.locator('#send-btn').click();
@@ -231,23 +232,6 @@ async function tab(page, title) {
   await page.locator('[role="tab"]', { hasText: title }).first().click();
 }
 
-/** Polls the encounter until `field` holds `value`. @param {import('playwright').Page} page @param {string} field @param {unknown} value */
-async function combatUntil(page, field, value) {
-  await page.waitForFunction(
-    async ({ campaignId, field, value }) => {
-      const response = await fetch('/api/command', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Sylvia-WebUI': '1' },
-        body: JSON.stringify({ id: 'poll', method: 'campaign_panels', params: { campaign_id: campaignId } }),
-      });
-      const combat = (await response.json()).result?.surfaces?.find((s) => s.renderer === 'encounter')?.data?.combat;
-      return Boolean(combat) && combat[field] === value;
-    },
-    { campaignId, field, value },
-    { timeout: 120000, polling: 1000 },
-  );
-}
-
 test('casting from the Character panel and moving then attacking from the map, on an SRD Lite fight', async () => {
   const browser = await chromium.launch({
     headless: true,
@@ -331,15 +315,13 @@ test('casting from the Character panel and moving then attacking from the map, o
     await queueSettles(page, false);
     probes.moveWithoutDestination = await queueState(page);
     assert.equal(probes.moveWithoutDestination.reason, 'Choose a destination on the map.');
-    // Neri has no Fly or Climb Speed and nothing in her ranged pair: these choices are off and say why.
-    for (const [id, reason] of [
-      ['move-fly', 'No Fly Speed.'],
-      ['move-climb', 'No Climb Speed.'],
-      ['attack-ranged-dexterity', 'No ranged weapon ready.'],
-    ]) {
-      const choice = map.locator(`[data-tactical-action="${id}"]`);
-      assert.equal(await choice.isDisabled(), true, `${id} is off`);
-      assert.equal(await choice.getAttribute('aria-description'), reason);
+    // Neri has no Fly or Climb Speed and nothing in her ranged pair: these choices look off and say why.
+    for (const [id, reason] of /** @type {[string, RegExp][]} */ ([
+      ['move-fly', /^No Fly Speed\.$/],
+      ['move-climb', /^No Climb Speed\.$/],
+      ['attack-ranged-dexterity', /^The weapon in your hand isn't a ranged weapon\.$/],
+    ])) {
+      await choiceShows(page, id, 'off', reason);
     }
     for (const id of ['attack-melee-strength', 'attack-melee-dexterity']) {
       const choice = map.locator(`[data-tactical-action="${id}"]`);
@@ -359,8 +341,7 @@ test('casting from the Character panel and moving then attacking from the map, o
     await queueSettles(page, true);
     assert.match((await queueState(page)).text, /Queue|Commit/);
     await shot(page, '3-cast-ready');
-    const before = await combat(page);
-    assert.ok(before.action_available, 'the action is free before the cast');
+    await turnShows(page, 'action', 'on', 'the action to be free before the cast');
     await queue.click();
     await tab(page, 'Queued actions');
     await page.waitForFunction(() => document.querySelectorAll('.action-sequence .sequence-step').length >= 1);
@@ -369,16 +350,16 @@ test('casting from the Character panel and moving then attacking from the map, o
 
     // A second cast can't be queued behind the first: the cards and Queue say the action is taken.
     await page.waitForFunction(() =>
-      /already queued/.test(
+      /after the steps already queued/.test(
         document
           .querySelector('.grim-spell[data-grimoire-spell="vicious_mockery"]')
           ?.getAttribute('aria-description') || '',
       ),
     );
     assert.equal(await card.getAttribute('aria-disabled'), 'true');
-    assert.match(await card.getAttribute('aria-description'), /^Your action is already queued \(Cast /);
+    assert.match(await card.getAttribute('aria-description'), /^No Action left after the steps already queued\.$/);
     await card.click({ force: true });
-    await queueSays(page, '^Your action is already queued');
+    await queueSays(page, '^No Action left after the steps already queued');
     await shot(page, '4-second-cast-off');
 
     // Execute resolves the cast.
@@ -390,7 +371,7 @@ test('casting from the Character panel and moving then attacking from the map, o
     });
     await execute.click();
     await queueRuns(page);
-    await combatUntil(page, 'action_available', false);
+    await turnShows(page, 'action', 'off', 'the cast to spend the action');
     await settled(page);
     await shot(page, '5-cast-resolved');
 
@@ -398,7 +379,7 @@ test('casting from the Character panel and moving then attacking from the map, o
     await tab(page, 'Character');
     await card.click({ force: true });
     await map.locator(`[data-tactical-entity="${WOLF}"]`).click();
-    await queueSays(page, 'Your action is spent');
+    await queueSays(page, 'No Action left');
     await page.waitForFunction(() =>
       Boolean(document.querySelector('.grim-spell[data-grimoire-spell="vicious_mockery"][aria-disabled="true"]')),
     );
@@ -443,8 +424,9 @@ test('casting from the Character panel and moving then attacking from the map, o
     await shot(page, '7-move-then-attack-queued');
     await tab(page, 'Character');
     await card.click({ force: true });
-    await queueSays(page, '^Your action is already queued');
+    await queueSays(page, '^No Attack left after the steps already queued');
     assert.equal(await card.getAttribute('aria-disabled'), 'true');
+    assert.match(await card.getAttribute('aria-description'), /^No Action left after the steps already queued\.$/);
     await shot(page, '7b-cast-off-behind-attack');
     await tab(page, 'Queued actions');
 
@@ -462,7 +444,7 @@ test('casting from the Character panel and moving then attacking from the map, o
     assert.match(await map.innerText(), /Acting: Neri Vale/);
     await shot(page, '8-execute-refusal-shown');
     if (shots) fs.writeFileSync(path.join(shots, 'refusal.txt'), refusal);
-    assert.equal((await combat(page)).action_available, true, 'the refused attack spent nothing');
+    await turnShows(page, 'action', 'on', 'the refused attack to spend nothing');
 
     // The refused attack is already gone. The move stays committed and the player can try again.
     assert.equal(await page.locator('[data-sequence-remove]').count(), 0);
@@ -482,11 +464,11 @@ test('casting from the Character panel and moving then attacking from the map, o
     });
     await execute.click();
     await queueRuns(page);
-    await combatUntil(page, 'action_available', false);
+    await turnShows(page, 'action', 'off', 'the attack to spend the action');
     await settled(page);
     await shot(page, '9-attack-resolved');
     // With the action spent, the attack is off in player words, never the owner's internal wording.
-    await queueSays(page, 'No attacks left|action is spent');
+    await queueSays(page, 'No Attack left');
     assert.doesNotMatch(await page.locator('body').innerText(), /Panel (mechanic|action) is/);
     assert.deepEqual(errors, []);
   } catch (error) {

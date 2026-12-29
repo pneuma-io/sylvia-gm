@@ -14,6 +14,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { choiceShows, isAnswerTo, turnShows } = require('./turn_budget.cjs');
 
 const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
 const cartId = process.env.SYLVIA_TEST_CART_CAMPAIGN_ID;
@@ -157,7 +158,7 @@ async function say(page, text, wolfMayAct = '') {
   const done = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === '/api/command' &&
-      response.request().postDataJSON()?.method === 'submit_session_input',
+      isAnswerTo(response.request().postDataJSON(), text),
     { timeout: 120000 },
   );
   await page.locator('#send-btn').click();
@@ -387,7 +388,7 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
     await confirmAndRun(page);
     await untilPanels(page, cartId, (p) => entityOf(p, fighter).resources?.second_wind === 0, 'Second Wind used twice');
     await settled(page);
-    await offWith(page, 'second-wind', /No uses left/);
+    await offWith(page, 'second-wind', /no remaining Second Wind use/);
     // Action Surge needs a turn in a fight.
     await offWith(page, 'action-surge', /Only in a fight/);
     await shot(page, 'cart-2-second-wind-spent');
@@ -430,16 +431,7 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
     await shot(page, 'cart-5-fighter-turn');
 
     // The fighter has no Bardic Inspiration: the map's choice is off and says so.
-    await page.waitForFunction(
-      () =>
-        document
-          .querySelector('.ruleset-map-panel [data-tactical-action="bardic-inspiration"]')
-          ?.getAttribute('aria-description') === 'No Bardic Inspiration.',
-    );
-    assert.equal(
-      await page.locator('.ruleset-map-panel [data-tactical-action="bardic-inspiration"]').isDisabled(),
-      true,
-    );
+    await choiceShows(page, 'bardic-inspiration', 'off', /no Bardic Inspiration use left/);
 
     // No rest in a fight.
     await offWith(page, 'long-rest', /Not during a fight/);
@@ -466,18 +458,13 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
       'Second Wind in the fight',
     );
     await settled(page);
-    const wound = entityOf(await panels(page, cartId), fighter);
-    assert.equal(
-      wound.bonus_action_available,
-      false,
-      `Second Wind spends the Bonus Action: ${JSON.stringify({ bonus: wound.bonus_action_available, last: wound.last_bonus_action })}`,
-    );
-    await offWith(page, 'second-wind', /Bonus action used/);
+    await turnShows(page, 'bonus', 'off', 'Second Wind to spend the Bonus Action');
+    await offWith(page, 'second-wind', /No Bonus Action left/);
 
     // Dodge spends the Action; Disengage then can't be committed, and says why.
     await mapAction(page, 'dodge', null);
     await commitMapAction(page);
-    await untilPanels(page, cartId, (p) => combatOf(p).action_available === false, 'the Dodge');
+    await turnShows(page, 'action', 'off', 'the Dodge');
     await settled(page);
     await mapAction(page, 'disengage', null);
     await commitRefused(page, /action/i);
@@ -486,11 +473,11 @@ test("a fighter's features, the rests, the standard actions and a companion's fe
     // Action Surge gives another Action; Disengage goes through.
     await feature(page, 'action-surge').click();
     await confirmAndRun(page);
-    await untilPanels(page, cartId, (p) => combatOf(p).action_available === true, 'the Action Surge');
+    await turnShows(page, 'action', 'on', 'the Action Surge');
     await settled(page);
     await mapAction(page, 'disengage', null);
     await commitMapAction(page);
-    await untilPanels(page, cartId, (p) => combatOf(p).action_available === false, 'the Disengage');
+    await turnShows(page, 'action', 'off', 'the Disengage');
     await settled(page);
     await shot(page, 'cart-8-surge-and-disengage');
 
@@ -547,12 +534,7 @@ test("a companion's features, a bard's Bardic Inspiration on an ally, and Help a
     await page.keyboard.press('Escape');
 
     // The bard has Bardic Inspiration: the map's choice is not off for want of it.
-    assert.notEqual(
-      await page
-        .locator('.ruleset-map-panel [data-tactical-action="bardic-inspiration"]')
-        .getAttribute('aria-description'),
-      'No Bardic Inspiration.',
-    );
+    await choiceShows(page, 'bardic-inspiration', 'on');
 
     // In the fight the tile readies the feature on the map; the fighter is chosen there.
     await feature(page, 'bardic-inspiration').click();
@@ -566,13 +548,13 @@ test("a companion's features, a bard's Bardic Inspiration on an ally, and Help a
       'the inspiration',
     );
     await settled(page);
-    await offWith(page, 'bardic-inspiration', /Bonus action used/);
+    await offWith(page, 'bardic-inspiration', /No Bonus Action left/);
     await shot(page, 'rift-2-bonus-action-spent');
 
     // Help against the wolf, no ally named: the Action is spent.
     await mapAction(page, 'help', WOLF);
     await commitMapAction(page);
-    await untilPanels(page, riftId, (p) => combatOf(p).action_available === false, 'the Help');
+    await turnShows(page, 'action', 'off', 'the Help');
     await settled(page);
     await mapAction(page, 'help', WOLF);
     await commitRefused(page, /action/i);
@@ -597,7 +579,7 @@ test("a rogue's Cunning Action from the Character panel", async () => {
 
     // Outside a fight Cunning Action is off, and says why.
     await inspect(page, rogue);
-    await offWith(page, 'cunning-dash', /Only in a fight|Not your turn/);
+    await offWith(page, 'cunning-dash', /only by the active creature on its turn/);
     await shot(page, 'wake-0-cunning-off');
 
     const fight =
@@ -620,10 +602,10 @@ test("a rogue's Cunning Action from the Character panel", async () => {
     assert.equal(await feature(page, 'cunning-disengage').count(), 1, 'Cunning Disengage is one tile');
     await feature(page, 'cunning-dash').click();
     await confirmAndRun(page);
-    await untilPanels(page, wakeId, (p) => combatOf(p).movement_remaining === 60, 'the Dash');
+    await turnShows(page, 'move', 'on', 'the Dash', '60 ft');
     await settled(page);
     // With the Bonus Action spent, Disengage is off and says why.
-    await offWith(page, 'cunning-disengage', /Bonus action used/);
+    await offWith(page, 'cunning-disengage', /No Bonus Action left/);
     await shot(page, 'wake-1-cunning-dash');
     assert.deepEqual(errors, []);
   } finally {

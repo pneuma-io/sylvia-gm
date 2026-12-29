@@ -13,6 +13,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { choiceShows, isAnswerTo, turnShows } = require('./turn_budget.cjs');
 
 const origin = process.env.SYLVIA_TEST_WEBUI_ORIGIN;
 const shots = process.env.SYLVIA_WEBUI_QA_OUTPUT;
@@ -110,8 +111,8 @@ const reactionMarkers = () =>
     take_reaction: false,
   })}] [call:complete_srd_coordinate_movement ${JSON.stringify({ continue_movement: true })}]`;
 
-/** @param {import('playwright').Page} page */
-async function combat(page, campaignId) {
+/** The campaign's panels now, from the app itself. @param {import('playwright').Page} page */
+async function surfaces(page, campaignId) {
   return page.evaluate(async (campaignId) => {
     const response = await fetch('/api/command', {
       method: 'POST',
@@ -122,9 +123,14 @@ async function combat(page, campaignId) {
         params: { campaign_id: campaignId },
       }),
     });
-    const surfaces = (await response.json()).result?.surfaces || [];
-    return surfaces.find((surface) => surface.renderer === 'encounter')?.data?.combat || null;
+    return (await response.json()).result?.surfaces || [];
   }, campaignId);
+}
+
+/** @param {import('playwright').Page} page */
+async function combat(page, campaignId) {
+  const shown = await surfaces(page, campaignId);
+  return shown.find((surface) => surface.renderer === 'encounter')?.data?.combat || null;
 }
 
 /** The reply has ended and the page has drawn the panels it read afterwards. @param {import('playwright').Page} page */
@@ -161,7 +167,7 @@ async function gm(page, text) {
   const done = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === '/api/command' &&
-      response.request().postDataJSON()?.method === 'submit_session_input',
+      isAnswerTo(response.request().postDataJSON(), text),
     { timeout: 120000 },
   );
   await page.locator('#send-btn').click();
@@ -299,7 +305,7 @@ async function castAtWolf(page, hero, spell, name) {
   await token(page, WOLF).click();
   await comes(() => stripReady(page), new RegExp(name), 'the commit strip names the spell');
   await commit(page);
-  await until(page, hero, (state) => state.action_available === false, `${name} to spend the action`);
+  await turnShows(page, 'action', 'off', `${name} to spend the action`);
   await settled(page);
   await page.waitForFunction(
     ([count, title]) =>
@@ -369,6 +375,14 @@ async function clickMap(page, hero, place) {
   return at.ground;
 }
 
+/** The feet the hero has left this turn, unrounded; Rulesets keep them with the creature or with the fight. */
+async function feetLeft(page, hero) {
+  const shown = await surfaces(page, hero.campaign);
+  const own = shown.map((surface) => surface.data?.entities?.[hero.id]?.movement_remaining);
+  const fight = shown.map((surface) => surface.data?.combat?.movement_remaining);
+  return [...own, ...fight].find(Number.isFinite);
+}
+
 /** Where the hero's body stands on the saved map. */
 async function standsAt(page, hero) {
   const bodies = JSON.parse(await mapBodies(page, hero.campaign)).flatMap((map) => map.bodies);
@@ -378,13 +392,13 @@ async function standsAt(page, hero) {
 /** Choose Move, click the place [x, y] and commit: the hero then stands on that very place, and the feet
  * spent are the feet to there. The queued row's text. */
 async function moveTo(page, hero, place) {
-  const movement = async () => (await combat(page, hero.campaign)).movement_remaining;
+  const movement = () => feetLeft(page, hero);
   const [before, from] = [await movement(), await standsAt(page, hero)];
   await mapPanel(page).locator('[data-tactical-action="move-walk"]').click();
   const ground = await clickMap(page, hero, place);
   await stripReady(page);
   const row = await commit(page);
-  await until(page, hero, (state) => state.movement_remaining < before, `the move to ${place}`);
+  await comes(movement, (left) => left < before, `the move to ${place}`);
   await settled(page);
   const stands = await standsAt(page, hero);
   const off = Math.hypot(stands[0] - ground[0], stands[1] - ground[1]);
@@ -612,7 +626,7 @@ test('click-through basic play: a caster and a martial character each play a who
       assert.match(castRow, /Vicious Mockery/, 'the queued row names the spell');
       assert.match(castRow, /Grey Wolf/, 'the queued row names the target');
     }
-    await until(page, caster, (state) => state.action_available === false, 'the cast to spend the action');
+    await turnShows(page, 'action', 'off', 'the cast to spend the action');
     await settled(page);
     await shot(page, 'caster-cast');
 
@@ -693,16 +707,7 @@ test('click-through basic play: a caster and a martial character each play a who
     );
     await comes(() => useRanged.getAttribute('aria-description'), /Already in the queue/, 'the set says why it is off');
     // Bram's ranged pair holds a shortbow: with the switch to it queued, Ranged is a choice.
-    const ranged = mapPanel(page).locator('[data-tactical-action="attack-ranged-dexterity"]');
-    await page
-      .waitForFunction(
-        () => document.querySelector('[data-tactical-action="attack-ranged-dexterity"]')?.disabled === false,
-        null,
-        { timeout: 120000 },
-      )
-      .catch(async () =>
-        assert.fail(`Ranged is a choice once the switch is queued (${await ranged.getAttribute('aria-description')})`),
-      );
+    await choiceShows(page, 'attack-ranged-dexterity', 'on');
     await shot(page, 'martial-set-queued');
     await note.getByRole('button', { name: 'Show queue' }).click();
     await page.locator('[data-sequence-remove]').first().click();
@@ -713,14 +718,9 @@ test('click-through basic play: a caster and a martial character each play a who
           ?.disabled,
     );
 
-    // With the melee set in hand and no switch queued, Ranged is off and says what to do; he has
+    // With the melee set in hand and no switch queued, Ranged is off and says why; he has
     // no Fly Speed, so Fly is off.
-    await page.waitForFunction(() => document.querySelector('[data-tactical-action="attack-ranged-dexterity"]')?.disabled);
-    await comes(
-      () => ranged.getAttribute('aria-description'),
-      /^Shortbow isn’t in hand\. Use its weapon set first\.$/,
-      'Ranged says what to do',
-    );
+    await choiceShows(page, 'attack-ranged-dexterity', 'off', /^The weapon in your hand isn't a ranged weapon\.$/);
     const fly = mapPanel(page).locator('[data-tactical-action="move-fly"]');
     await comes(() => fly.isDisabled(), (off) => off, 'Fly is off without a Fly Speed');
     await comes(() => fly.getAttribute('aria-description'), /^No Fly Speed\.$/, 'Fly says why it is off');
@@ -733,7 +733,7 @@ test('click-through basic play: a caster and a martial character each play a who
     await token(page, WOLF).click();
     await comes(() => stripReady(page), /Greatsword/i, 'the commit strip names the weapon');
     await commit(page);
-    await until(page, martial, (state) => state.action_available === false, 'the attack to spend the action');
+    await turnShows(page, 'action', 'off', 'the attack to spend the action');
     await settled(page);
     await shot(page, 'martial-attacked');
 
