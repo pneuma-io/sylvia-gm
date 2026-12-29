@@ -1,0 +1,3 @@
+# The played scenarios of an attack's and a Reaction's card, by what the player can see, name the SRD Lite tools,
+# fields and creatures they play.
+ruleset-names crates/sylvia-owner +34

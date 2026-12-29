@@ -20,6 +20,8 @@ use sylvia_base::JsonMap;
 use sylvia_domain::package_library::manifest_from_record;
 use sylvia_owner::ruleset_test_worker::scenario_owner;
 
+#[path = "srd_lite_scenarios/attack_cards.rs"]
+mod attack_cards;
 #[path = "srd_lite_features/mod.rs"]
 mod features;
 #[path = "magic_items/plus_armor.rs"]
@@ -20208,7 +20210,7 @@ fn a_jump_into_mud_may_end_prone() {
 }
 
 /// The wolf snaps as Bram jumps out of its reach. The jump goes on to where it was going, or he stops and is on
-/// the ground at the edge of the reach, not in the air.
+/// the ground at the edge of the reach, not in the air, and the card says that he comes down.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_jump_out_of_reach_goes_on_or_ends_on_the_ground() {
@@ -20232,6 +20234,9 @@ fn a_jump_out_of_reach_goes_on_or_ends_on_the_ground() {
                     (bram["movement_remaining"].as_f64().unwrap() - (30.0 - at[0])).abs() < 1e-6,
                     "{at:?}"
                 );
+                let end = attack_cards::on_the_finished_moves_card(directory, "Movement");
+                let comes_down = json!("Stops here, and the jump comes down");
+                assert_eq!(end, if goes_on { J::Null } else { comes_down });
             },
         );
         assert!(passed(&result), "{}", serde_json::to_string_pretty(&result).unwrap());
