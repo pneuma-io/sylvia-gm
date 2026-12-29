@@ -21964,15 +21964,17 @@ fn she_goes_on() -> J {
     tool("complete_srd_coordinate_movement", json!({"continue_movement": true}))
 }
 
-/// Two wolves could bite the bard as she walks away. The first lets her go, the second misses, and she
-/// gets there. No card says that a wolf could still strike; her move has its card once she has made it.
+/// Two wolves could bite the bard as she walks away. The first lets her go. She gets a little farther, out
+/// of the second one's reach, and it misses. No card says that a wolf could still strike; each part of her
+/// move has its card once she has made it.
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn a_move_two_wolves_could_stop_has_its_card_once_it_is_made() {
     let mut settled = vec![lets_her_go("wolf-1"), she_goes_on()];
     settled.extend(the_wolf_snaps(true));
     settled[2]["arguments"]["reactor_state"] = json!("wolf-2");
-    let mut cards = vec![no_card(6), no_card(7), no_card(8)];
+    let mut cards = vec![no_card(6), no_card(8)];
+    cards.extend(the_rest_of_her_move(7, "Distance (feet)"));
     cards.extend(the_rest_of_her_move(10, "Distance (feet)"));
     walks_away_from_two("move-cards", [0.0, 5.0, 0.0], &[15, 5, 4, 1], settled, cards);
 }

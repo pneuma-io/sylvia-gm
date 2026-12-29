@@ -121,18 +121,19 @@ fn list(items: Vec<JsonMap>) -> Json {
 /// sentence (178 characters): scenarios run without the tool loader, each request listing the tools
 /// offered so far and which can be called. It also has a section (4,645 characters) on
 /// what a revision must keep for saved campaigns to update and what it tells the player, a paragraph
-/// (325 characters) on a control's lists, one sentence (196 characters) on what a creature does by itself, and 347
-/// characters on what an update does with saved characters. 0.4.1
+/// (325 characters) on a control's lists, one sentence (196 characters) on what a creature does by itself, 347
+/// characters on what an update does with saved characters, and 374 on the values the rules know better
+/// than a new character's maker. 0.4.1
 /// recorded only the hashes and lengths of that skill and of the Ruleset Builder prompt that includes
 /// it, so their new values are named here, replacing only Python's old ones.
 fn row_74(python: &Json) -> Json {
     const SKILL: (&str, &str) = (
         "4efb46ab4919d3942b63c91ab8d5a940b5eb38afc4ead2e01e091e187665c5c2",
-        "0b057d70eafb342cafd99e06f6571513d99f0fef3694bad66c825589550b805a",
+        "4350068741a70ea8a054803d96cf3097e98d023fe806efc604539fdb870610cb",
     );
     const PROMPT: (&str, &str) = (
         "8a1ebb75c80d936009abde42e32711ba367be71f652be60851e11116f3209b72",
-        "b63ec71cc33ec10cbf2695c7493d8888e2fb2b63009cfbf4abbffd86d170365c",
+        "8d1fa3424ba4b28c12c3ca90c0513e0b8d8d1ce35b226adcdd0fdf573c2e3192",
     );
     let mut value = python.clone();
     if value == json!(["ok", SKILL.0]) {
@@ -140,7 +141,7 @@ fn row_74(python: &Json) -> Json {
     }
     if value["sha256"] == PROMPT.0 && value["length"] == 19_018 {
         value["sha256"] = json!(PROMPT.1);
-        value["length"] = json!(24_710);
+        value["length"] = json!(25_084);
     }
     value
 }

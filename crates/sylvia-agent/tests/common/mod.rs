@@ -722,7 +722,16 @@ impl Recorded {
         let Some(position) = position else {
             panic!("Rust made an extra call: {name} {args} (caller {actor:?})")
         };
-        let read = reads.remove(position);
+        let mut read = reads.remove(position);
+        // docs/rust-port/differences/replies-stay-quick.md: where Python loaded a chat twice in a row, Rust
+        // loads it once and goes on from Python's later answer.
+        while name == "session_context" && read.get("callbacks").is_none() {
+            let again = reads.iter().position(&mine);
+            let Some(at) = again.filter(|at| session_read(&reads[*at]) && reads[*at]["args"] == args) else {
+                break;
+            };
+            read = reads.remove(at);
+        }
         self.answered.lock().unwrap().push(read.clone());
         if read["name"] == "session_context" {
             self.session_answers.lock().unwrap().push((read["args"].clone(), read.clone()));

@@ -1,7 +1,7 @@
 {
   "cleric.channel_divinity/spark-heal": {
     "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 20, "state": {"hp": 5}},
     "rolls": [[8, 6]],
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
@@ -63,7 +63,7 @@
   },
   "cleric.channel_divinity/spark-unseen": {
     "hero": {"level": 2, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5, "conditions": ["invisible"]}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 20, "state": {"hp": 5, "conditions": ["invisible"]}},
     "fight": true,
     "initiative": [19, 1, 2],
     "steps": [
@@ -134,7 +134,7 @@
   },
   "cleric.channel_divinity/level-1": {
     "hero": {"level": 1, "abilities": {"wisdom": 16}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 20, "state": {"hp": 5}},
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
         {"at": "did.0.status", "equals": "rejected"},
@@ -144,7 +144,7 @@
   },
   "cleric.channel_divinity/spark-level-6": {
     "hero": {"level": 6, "abilities": {"wisdom": 16}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 20, "state": {"hp": 1}},
     "rolls": [[8, 1]],
     "steps": [
       {"do": [{"rest": "long"}], "shows": []},
@@ -157,7 +157,7 @@
   },
   "cleric.channel_divinity/spark-level-7": {
     "hero": {"level": 7, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [3, 3]}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 20, "state": {"hp": 1}},
     "rolls": [[8, 1], [8, 1]],
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
@@ -168,7 +168,7 @@
   },
   "cleric.channel_divinity/spark-level-13": {
     "hero": {"level": 13, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [3, 3]}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 20, "state": {"hp": 1}},
     "rolls": [[8, 1], [8, 1], [8, 1]],
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
@@ -179,7 +179,7 @@
   },
   "cleric.channel_divinity/spark-level-18": {
     "hero": {"level": 18, "abilities": {"wisdom": 16}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 20, "state": {"hp": 1}},
     "rolls": [],
     "steps": [
       {"do": [{"rest": "long"}], "shows": []},
@@ -519,7 +519,7 @@
   },
   "cleric.life_domain.disciple_of_life/slot-1": {
     "hero": {"level": 3, "abilities": {"wisdom": 16}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 60, "state": {"hp": 1}},
     "rolls": [[8, 2], [8, 4]],
     "steps": [
       {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
@@ -530,7 +530,7 @@
   },
   "cleric.life_domain.disciple_of_life/slot-3": {
     "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"spell_slot_3": [2, 2]}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 60, "state": {"hp": 1}},
     "rolls": [[8, 3], [8, 3], [8, 3], [8, 3], [8, 3], [8, 2]],
     "steps": [
       {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_3", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
@@ -541,7 +541,7 @@
   },
   "cleric.life_domain.disciple_of_life/several": {
     "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"spell_slot_3": [2, 2]}, "max_hp": 60, "state": {"hp": 10}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 60, "state": {"hp": 1}},
     "fight": true,
     "others": [{"creature_id": "friend-1", "name": "Villager", "creature_type": "humanoid", "at": [0, 10]}, {"creature_id": "friend-2", "name": "Villager", "creature_type": "humanoid", "at": [0, -10]}, {"creature_id": "friend-3", "name": "Villager", "creature_type": "humanoid", "at": [10, 10]}, {"creature_id": "friend-4", "name": "Villager", "creature_type": "humanoid", "at": [10, -10]}],
     "rolls": [[4, 3], [4, 2]],
@@ -555,7 +555,7 @@
   },
   "cleric.life_domain.disciple_of_life/channel-divinity": {
     "hero": {"level": 3, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [2, 2]}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 60, "state": {"hp": 1}},
     "rolls": [[8, 5]],
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
@@ -566,7 +566,7 @@
   },
   "cleric.life_domain.blessed_healer/one-other": {
     "hero": {"level": 6, "abilities": {"wisdom": 16}, "pools": {"spell_slot_2": [3, 3]}, "max_hp": 60, "state": {"hp": 10}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 60, "state": {"hp": 1}},
     "rolls": [[8, 1], [8, 1], [8, 1], [8, 1]],
     "steps": [
       {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_2", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
@@ -578,7 +578,7 @@
   },
   "cleric.life_domain.blessed_healer/several-others": {
     "hero": {"level": 6, "abilities": {"wisdom": 16}, "pools": {"spell_slot_3": [3, 3]}, "max_hp": 60, "state": {"hp": 10}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 60, "state": {"hp": 1}},
     "fight": true,
     "others": [{"creature_id": "friend-1", "name": "Villager", "creature_type": "humanoid", "at": [0, 10]}, {"creature_id": "friend-2", "name": "Villager", "creature_type": "humanoid", "at": [0, -10]}, {"creature_id": "friend-3", "name": "Villager", "creature_type": "humanoid", "at": [10, 10]}, {"creature_id": "friend-4", "name": "Villager", "creature_type": "humanoid", "at": [10, -10]}],
     "rolls": [[4, 3], [4, 2]],
@@ -602,7 +602,7 @@
   },
   "cleric.life_domain.blessed_healer/channel-divinity": {
     "hero": {"level": 6, "abilities": {"wisdom": 16}, "pools": {"channel_divinity": [3, 3]}, "max_hp": 60, "state": {"hp": 10}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 60, "state": {"hp": 1}},
     "rolls": [[8, 5]],
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
@@ -614,7 +614,7 @@
   },
   "cleric.life_domain.blessed_healer/level-5": {
     "hero": {"level": 5, "abilities": {"wisdom": 16}, "pools": {"spell_slot_1": [4, 4]}, "max_hp": 60, "state": {"hp": 10}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 60, "state": {"hp": 1}},
     "rolls": [[8, 1], [8, 1]],
     "steps": [
       {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
@@ -626,7 +626,7 @@
   },
   "cleric.life_domain.supreme_healing/spell": {
     "hero": {"level": 17, "abilities": {"wisdom": 20}, "pools": {"spell_slot_1": [4, 4]}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 60, "state": {"hp": 1}},
     "steps": [
       {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "target": "ally", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
@@ -636,7 +636,7 @@
   },
   "cleric.life_domain.supreme_healing/divine-spark": {
     "hero": {"level": 17, "abilities": {"wisdom": 20}, "pools": {"channel_divinity": [3, 3]}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 60, "state": {"hp": 1}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 60, "state": {"hp": 1}},
     "steps": [
       {"do": [{"use": {"divine_spark": {"spark_as": "heal", "target_state": "ally"}}}], "shows": [
         {"at": "did.0.status", "equals": "action_committed"},
@@ -679,7 +679,7 @@
   },
   "cleric.divine_order/protector-armor": {
     "hero": {"level": 1, "wears": {"armor_type": "chain_mail", "inventory_item": "chain_mail", "magic_bonus": 0}, "knows": {"cleric": ["cure_wounds"]}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 20, "state": {"hp": 5}},
     "rolls": [[8, 1], [8, 1]],
     "steps": [
       {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "target": "ally", "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
@@ -760,7 +760,7 @@
   "cleric.divine_order/thaumaturge-armor": {
     "feature": "thaumaturge",
     "hero": {"level": 1, "wears": {"armor_type": "chain_mail", "inventory_item": "chain_mail", "magic_bonus": 0}, "knows": {"cleric": ["cure_wounds"]}, "data": {"cleric_order": "thaumaturge"}},
-    "ally": {"class": "fighter", "level": 1, "max_hp": 20, "state": {"hp": 5}},
+    "ally": {"class": "fighter", "level": 2, "max_hp": 20, "state": {"hp": 5}},
     "rolls": [],
     "steps": [
       {"do": [{"cast_spell_outside_combat": {"spell": "cure_wounds", "caster": "hero", "caster_state": "hero", "spell_grant": "cleric", "slot_resource": "spell_slot_1", "verbal_component_available": true, "somatic_component_available": true, "target": "ally", "caster_can_touch_target": true, "target_distance": 5}}], "shows": [
