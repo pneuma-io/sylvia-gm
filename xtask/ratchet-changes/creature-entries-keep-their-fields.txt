@@ -1,0 +1,3 @@
+# The test for "a creature entry keeps the fields it had" writes a made-up stat block with a Bite and a
+# Claw, in the words the generator reads, and names the fields it expects back.
+ruleset-names xtask +9
