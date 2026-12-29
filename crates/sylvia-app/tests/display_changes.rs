@@ -14,7 +14,9 @@ use sylvia_app::authority::actions::{execute_action, ActionExecution};
 use sylvia_app::authority::campaign_creation::{create_campaign, CampaignCreate};
 use sylvia_app::authority::narration_attempts as narration;
 use sylvia_base::{Json, JsonMap};
-use sylvia_domain::authority::{ActionCommand, LifecycleState, ProseChannel, WriterRole};
+use sylvia_domain::authority::{
+    ActionCommand, LifecycleState, ProseChannel, RetryNarrationInput, WriterRole,
+};
 use sylvia_domain::session::{ContentKind, SessionMessageKind};
 use sylvia_store::display_changes::{
     display_changes, observe_commits, DisplayChanges, HISTORY_ONLY_EVIDENCE, HISTORY_ONLY_MESSAGE_KINDS,
@@ -76,10 +78,15 @@ async fn shown_panels(store: &StoreHandle, campaign_id: &str) -> String {
     format!("{:?}", shown.await)
 }
 
-/// What the shown panels say of the game itself: the rest also tells whether a reply runs.
-async fn shown_surfaces(store: &StoreHandle) -> Json {
+/// The game's own data in each shown panel: the rest, its buttons among it, also tells whether a
+/// reply runs.
+async fn shown_data(store: &StoreHandle) -> Vec<Json> {
     let shown = sylvia_app::authority::campaign_panels::presented_campaign_panels(store, CAMPAIGN, None);
-    shown.await.unwrap()["surfaces"].clone()
+    let shown = shown.await.unwrap();
+    let data: Vec<Json> =
+        shown["surfaces"].as_array().unwrap().iter().map(|surface| surface["data"].clone()).collect();
+    assert!(data.iter().any(|data| !data.is_null()), "a panel shows data");
+    data
 }
 
 /// How far each counter moved.
@@ -89,11 +96,11 @@ fn moved(before: DisplayChanges, after: DisplayChanges) -> (u64, u64, u64) {
 }
 
 async fn start(store: &StoreHandle, attempt_id: &str) {
-    start_in(store, CAMPAIGN, attempt_id, None).await;
+    start_in(store, CAMPAIGN, attempt_id).await;
 }
 
-/// A new attempt of `campaign_id`, a Retry when it names the interruption it resolves.
-async fn start_in(store: &StoreHandle, campaign_id: &str, attempt_id: &str, interruption_id: Option<String>) {
+/// A new attempt of `campaign_id`.
+async fn start_in(store: &StoreHandle, campaign_id: &str, attempt_id: &str) {
     narration::start_narration_attempt(
         store,
         narration::NarrationStart {
@@ -102,7 +109,7 @@ async fn start_in(store: &StoreHandle, campaign_id: &str, attempt_id: &str, inte
             turn_id: "turn".into(),
             cancel: Box::new(|| {}),
             last_action_id: None,
-            interruption_id,
+            interruption_id: None,
         },
     )
     .await
@@ -512,7 +519,7 @@ async fn a_held_point_hides_its_pending_tools() {
 
 /// A live reply that holds what the player is shown: its panels, watched without keeping them.
 async fn shown_reply(store: &StoreHandle, campaign_id: &str, attempt_id: &str) -> Weak<Json> {
-    start_in(store, campaign_id, attempt_id, None).await;
+    start_in(store, campaign_id, attempt_id).await;
     narration::emit_narration_token(store, campaign_id, attempt_id, ProseChannel::Talk, "Before. ", None)
         .await
         .unwrap();
@@ -562,6 +569,30 @@ async fn a_reply_that_has_ended_keeps_no_panels() {
     }
 }
 
+/// A Retry's narrator that looks at the page after its first words: the stopped reply's move is
+/// still shown, and no attempt holds a copy of the panels.
+struct ShownWhileRetrying {
+    store: StoreHandle,
+    shown: Vec<Json>,
+}
+
+impl narration::RetryNarration for ShownWhileRetrying {
+    type Error = String;
+    fn narrate<'a>(
+        &'a mut self,
+        _input: RetryNarrationInput,
+        stream: &'a mut narration::RetryStream<'_>,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send + 'a>> {
+        Box::pin(async move {
+            let words = "The operator is in the light.";
+            stream.emit(ProseChannel::Talk, words, None).await.map_err(|refused| refused.message)?;
+            assert_eq!(shown_data(&self.store).await, self.shown, "the stopped reply's move stays shown");
+            assert_eq!(holding(&self.store), [""; 0]);
+            Ok(())
+        })
+    }
+}
+
 /// A Retry is shown as it is played, so it never makes a copy, and what it carries on is shown.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_retry_after_a_stopped_reply_keeps_no_panels() {
@@ -569,17 +600,24 @@ async fn a_retry_after_a_stopped_reply_keeps_no_panels() {
     let (store, _thread) = open("retried");
     store.call(|store| store.ensure_campaign_schema(&*store.connect()?)).await.unwrap();
     let panels = shown_reply(&store, CAMPAIGN, "first").await;
+    let before = shown_data(&store).await;
     move_operator(&store, "first-move", [4, 4]).await;
+    assert_eq!(shown_data(&store).await, before, "the page waits at the point");
     let stopped = narration::interrupt_narration(&store, CAMPAIGN, "first").await.unwrap();
     assert!(panels.upgrade().is_none());
-    let shown = shown_surfaces(&store).await;
-    start_in(&store, CAMPAIGN, "retry", Some(stopped.interruption_id)).await;
-    say(&store, "retry", "The operator is in the light.").await;
-    assert_eq!(shown_surfaces(&store).await, shown, "the stopped reply's move stays shown");
-    let events = narration::complete_narration_attempt(&store, CAMPAIGN, "retry").await.unwrap();
-    assert_eq!(events.len(), 1, "{events:?}");
+    let shown = shown_data(&store).await;
+    assert_ne!(shown, before, "the page shows the move now");
+    let request = narration::ManualRetry {
+        campaign_id: CAMPAIGN.into(),
+        interruption_id: stopped.interruption_id,
+        retry_id: "retry".into(),
+        cancel: Box::new(|| {}),
+    };
+    let narrator = ShownWhileRetrying { store: store.clone(), shown: shown.clone() };
+    let result = narration::manual_retry(&store, request, || async { Ok(()) }, narrator).await.unwrap();
+    assert_eq!(result.canonical.len(), 1, "{result:?}");
     assert_eq!(holding(&store), [""; 0]);
-    assert_eq!(shown_surfaces(&store).await, shown);
+    assert_eq!(shown_data(&store).await, shown);
 }
 
 /// A reply stopped while its panels are still being written: whether the capture is let finish or
