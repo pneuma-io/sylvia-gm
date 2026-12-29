@@ -33,17 +33,12 @@ crates/sylvia-agent/src/session_loop/campaign/run.rs canonical_since canonical_r
 crates/sylvia-agent/src/session_loop/campaign/run.rs record_interrupted_terminal session_context 1
 crates/sylvia-app/src/action_sequences.rs last_attempt_commit campaign_session_contexts 1
 crates/sylvia-app/src/action_sequences.rs last_attempt_commit_in_store campaign_session_contexts 1
-crates/sylvia-app/src/authority/advancement.rs level_up_choice_text session_context 1
 crates/sylvia-app/src/authority/narration_attempts.rs campaign_ending_choice_text session_context 1
 crates/sylvia-app/src/authority/narration_attempts.rs redirect_narration session_context 1
-crates/sylvia-app/src/authority/player_projection.rs interruption_saved_changes campaign_session_contexts 1
 crates/sylvia-app/src/authority/player_projection.rs player_projection snapshot 1
-crates/sylvia-app/src/authority/player_projection.rs project campaign_session_contexts 1
-crates/sylvia-app/src/authority/player_projection.rs project snapshot 1
-crates/sylvia-app/src/authority/player_reads.rs player_response_reservations campaign_session_contexts 1
 crates/sylvia-owner/src/chat_start.rs session_exists session_context 1
 crates/sylvia-owner/src/commands/sessions/run_control.rs handle_manual_retry_session session_context 1
-crates/sylvia-store/src/owner_sessions.rs agent_session_work_since raw_context 1
+crates/sylvia-store/src/owner_sessions.rs writing_context raw_context 1
 
 [works on the whole campaign or chat, once, when the player asks for just that]
 crates/sylvia-app/src/authority/campaign_rules_update.rs review campaign_session_contexts 1
@@ -54,6 +49,9 @@ crates/sylvia-app/src/authority/snapshots.rs desktop_snapshot snapshot 1
 crates/sylvia-app/src/builder_session_migration.rs migrate_legacy_builder_chats session_context 1
 crates/sylvia-app/src/import_repair_sessions.rs start_import_repair_chat session_context 1
 crates/sylvia-owner/src/commands/sessions/reads.rs handle_session_context session_context 1
+
+[only for the words of a refusal]
+crates/sylvia-app/src/authority/unanswered.rs was_requested campaign_session_contexts 1
 
 [a new campaign, before there is any play in it]
 crates/sylvia-app/src/authority/guided.rs bind_guided_campaign_basis session_context 1
@@ -84,6 +82,7 @@ crates/sylvia-owner/src/commands/sessions/run_control.rs handle_submit_session_i
 crates/sylvia-store/src/owner_sessions.rs builder_session_work raw_context 2
 
 [a Ruleset's own tests, on a campaign of a few steps]
+crates/sylvia-agent/src/builder/ruleset_tests/runner.rs play_campaign snapshot 1
 crates/sylvia-agent/src/builder/ruleset_tests/runner.rs play_resume session_context 1
 crates/sylvia-agent/src/builder/ruleset_tests/runner.rs play_retry session_context 1
 crates/sylvia-agent/src/builder/ruleset_tests/runner.rs play_rules_update session_context 1

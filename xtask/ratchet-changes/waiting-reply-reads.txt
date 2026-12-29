@@ -1,0 +1,4 @@
+# The tests play a whole campaign through the page's commands: the panel its presses name
+# (`surface_id`), and a character with a level to take.
+ruleset-names crates/sylvia-app +1
+ruleset-names crates/sylvia-owner +5
