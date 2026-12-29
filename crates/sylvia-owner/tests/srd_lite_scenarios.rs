@@ -21090,10 +21090,14 @@ fn the_page_is_sent(directory: &Path, tool: &str) -> Vec<String> {
     use sylvia_store::{AuthorityStore, StoreHandle};
 
     let database = directory.join("campaign.sqlite3");
-    let (store, _thread) =
+    let (store, thread) =
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let sent = runtime.block_on(player_projection(&store, "scenario-campaign"));
+    // The campaign has one owner at a time: it is let go before whoever reads it next opens it.
+    drop(runtime);
+    drop(store);
+    thread.join();
     let sent =
         sent.unwrap_or_else(|error| panic!("the page can't be read, {}: {error:?}", directory.display()));
     let sent = sent.into_iter().map(|mut item| {
