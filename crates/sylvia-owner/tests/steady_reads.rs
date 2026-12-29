@@ -384,6 +384,9 @@ fn answer(mut stream: TcpStream, mood: &AtomicUsize, asked: &AtomicUsize) {
     let _ = stream.write_all(text.as_bytes());
 }
 
+/// The commands that end with a Game Master's reply.
+const REPLIES: &[&str] = &["submit_session_input", "manual_retry_session", "start_dm_session"];
+
 /// What one step read.
 struct Cost {
     /// By the store call that opened the connection.
@@ -487,6 +490,7 @@ impl Game {
         self.context().store.call(move |store| preinstall_bundled(store, &bundled)).await.unwrap();
         let opening = json!({"campaign_id": CAMPAIGN, "session_id": GM, "turn_id": "opening-turn"});
         call(self.context(), "start_dm_session", opening).await.unwrap();
+        self.idle(CAMPAIGN).await;
     }
 
     fn name(&self, what: &str) -> String {
@@ -497,12 +501,15 @@ impl Game {
         self.costs.lock().unwrap().push((step, cost));
     }
 
-    /// Until Sylvia is done with what follows a reply: the page offers nothing before that.
+    /// Until Sylvia is done with what follows a reply: the page offers nothing before that. It
+    /// begins a moment after the reply's answer, so only a quiet tenth of a second counts.
     async fn idle(&self, campaign: &str) {
         let deadline = Instant::now() + Duration::from_secs(30);
-        while self.context().store.lanes().work.busy(campaign) {
+        let mut quiet = 0;
+        while quiet < 10 {
             assert!(Instant::now() < deadline, "{campaign} is still at work half a minute after a reply");
-            tokio::time::sleep(Duration::from_millis(5)).await;
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            quiet = if self.context().store.lanes().work.busy(campaign) { 0 } else { quiet + 1 };
         }
     }
 
@@ -511,7 +518,9 @@ impl Game {
         self.played.lock().unwrap().insert(method.to_owned());
         let asked = async {
             let answer = call(self.context(), method, params).await;
-            self.idle(CAMPAIGN).await;
+            if REPLIES.contains(&method) {
+                self.idle(CAMPAIGN).await;
+            }
             answer
         };
         if !self.counting {
