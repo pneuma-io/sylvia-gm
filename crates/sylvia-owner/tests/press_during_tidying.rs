@@ -158,6 +158,8 @@ impl Table {
         let database = folder.join("campaign.sqlite3");
         let (store, _thread) =
             StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&database, None)).unwrap();
+        // As the owner sets it when it starts: without it no reply can begin.
+        store.narration().set_disconnect_grace(5.0).unwrap();
         Self { store, folder }
     }
 
@@ -352,7 +354,7 @@ async fn the_game_master_goes_on_from_an_answer_while_the_chat_is_tidied() {
             choice_sequence: 0,
         };
         let gm = Arc::new(Asked::default());
-        table
+        let failed = table
             .during(tidying, |session_loop| async {
                 let session_loop = session_loop;
                 let done = resolve_mechanics_choice(&table.store, OWNER, &answer).await;
@@ -367,10 +369,11 @@ async fn the_game_master_goes_on_from_an_answer_while_the_chat_is_tidied() {
                 request.player_action_id = Some(pending.action_id.clone());
                 request.automatic_response = true;
                 // What this Game Master says to it, nothing, is not looked at.
-                let _ = session_loop.run(request, Arc::clone(&gm) as Arc<dyn SessionProvider>).await;
+                session_loop.run(request, Arc::clone(&gm) as Arc<dyn SessionProvider>).await.err()
             })
             .await;
-        let asked = gm.0.lock().unwrap().take().expect("the Game Master is asked to go on");
+        let asked = gm.0.lock().unwrap().take();
+        let asked = asked.unwrap_or_else(|| panic!("the Game Master is not asked to go on: {failed:?}"));
         assert_eq!(asked["kind"], "player_action_response", "{asked:?}");
         assert_eq!(asked["player_action_id"], json!(pending.action_id));
     }
