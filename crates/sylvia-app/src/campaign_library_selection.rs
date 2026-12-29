@@ -60,7 +60,9 @@ pub(crate) fn runtime_error(failure: PackageRuntimeFailure) -> DomainError {
     }
 }
 
-/// The exact Ruleset location used by both readiness and party materialization.
+/// The exact Ruleset location used by both readiness and party materialization. The owner keeps this
+/// small answer for each exact Ruleset, so a list of characters on many versions reads each version's
+/// rules once, however many versions' rules are kept.
 pub fn character_state_reference<O: LibraryOwner>(
     owner: &O,
     package_id: &str,
@@ -71,6 +73,12 @@ pub fn character_state_reference<O: LibraryOwner>(
     if !paths.iter().any(|path| path == PACKAGE_RUNTIME_PATH) {
         return Ok(None);
     }
+    let package = (package_id.to_owned(), version.to_owned(), sha256.to_owned());
+    if let Some(known) =
+        owner.kept_packages().and_then(|kept| kept.with(|kept| kept.state_reference(&package)))
+    {
+        return Ok(known);
+    }
     let runtime = owner.package_text_file(
         package_id,
         version,
@@ -79,7 +87,12 @@ pub fn character_state_reference<O: LibraryOwner>(
         PACKAGE_RUNTIME_BYTE_LIMIT as i64,
     )?;
     let boundary = package_model_decision_boundary(package_id, runtime.as_bytes()).map_err(runtime_error)?;
-    Ok(boundary.and_then(|boundary| boundary.get("actor_entities").and_then(Json::as_object).cloned()))
+    let reference =
+        boundary.and_then(|boundary| boundary.get("actor_entities").and_then(Json::as_object).cloned());
+    if let Some(kept) = owner.kept_packages() {
+        kept.with(|kept| kept.keep_state_reference(package, reference.clone()));
+    }
+    Ok(reference)
 }
 
 /// Keep reusable-save receipts and campaign choices honest about playable state.

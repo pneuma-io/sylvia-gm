@@ -11,7 +11,7 @@ use crate::shipped_rules;
 use serde_json::json;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use sylvia_base::yaml::Data;
 use sylvia_base::{Json, JsonMap};
 use sylvia_domain::authority::{MechanicContext, MechanicOutcome, MechanicsChoiceRequest};
@@ -150,26 +150,44 @@ impl PackageHost {
         }
     }
 
-    /// One host per parsed runtime, for the 16 most recently used runtimes. The host is
-    /// immutable, so sharing it cannot change a result.
+    /// One host per parsed runtime, kept while anything keeps the runtime. The host is immutable, so
+    /// sharing it cannot change a result.
     pub(crate) fn shared(runtime: &Arc<RuntimeTables>) -> Arc<Self> {
-        type Entries = Vec<(Arc<RuntimeTables>, Arc<PackageHost>)>;
-        static HOSTS: OnceLock<Mutex<Entries>> = OnceLock::new();
-        let hosts = HOSTS.get_or_init(|| Mutex::new(Vec::new()));
-        let mut entries = hosts.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(index) = entries.iter().position(|(known, _)| Arc::ptr_eq(known, runtime)) {
-            let entry = entries.remove(index);
-            let host = entry.1.clone();
-            entries.push(entry);
-            return host;
+        let mut entries = prepared_hosts();
+        // A dead runtime's address isn't used again while its `Weak` is here, so no other matches it.
+        if let Some((_, host)) = entries.iter().find(|(known, _)| known.as_ptr() == Arc::as_ptr(runtime)) {
+            return host.clone();
         }
+        let gone = without_runtime(&mut entries);
         let host = Arc::new(Self::new(runtime));
-        entries.push((runtime.clone(), host.clone()));
-        while entries.len() > 16 {
-            entries.remove(0);
-        }
+        entries.push((Arc::downgrade(runtime), host.clone()));
+        drop(entries);
+        drop(gone);
         host
     }
+
+    /// Let go of the hosts whose runtime nothing keeps any more.
+    pub(crate) fn let_go_of_unused() {
+        let gone = without_runtime(&mut prepared_hosts());
+        drop(gone);
+    }
+
+    /// How many hosts are kept (for tests).
+    pub(crate) fn kept() -> usize {
+        prepared_hosts().len()
+    }
+}
+
+type PreparedHosts = Vec<(Weak<RuntimeTables>, Arc<PackageHost>)>;
+
+fn prepared_hosts() -> std::sync::MutexGuard<'static, PreparedHosts> {
+    static HOSTS: Mutex<PreparedHosts> = Mutex::new(Vec::new());
+    HOSTS.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Take the hosts out whose runtime is gone; the caller frees them once the lock is let go.
+fn without_runtime(entries: &mut PreparedHosts) -> PreparedHosts {
+    entries.extract_if(.., |(runtime, _)| runtime.strong_count() == 0).collect()
 }
 
 impl ToolHost for PackageHost {
@@ -466,7 +484,10 @@ impl PackageMechanic {
     /// resolution), each with `salt` added to the seed's basis so its dice are its own. An
     /// `isolated` run (a dry run, a measurement) draws every roll from its own seeded stream, even
     /// when a scripted or recorded source is installed for the process, so the rolls that stream
-    /// gives the real calls don't move; its result is thrown away.
+    /// gives the real calls don't move; its result is thrown away. A boundary's resolution draws
+    /// from the campaign's saved revision and the step instead of the call and the reply it runs in:
+    /// a refused end saves nothing, so ending the turn again gives the unfinished action the same
+    /// roll, and any later turn or fight begins from a later revision and rolls anew.
     pub(crate) fn run(
         &self,
         name: &str,
@@ -509,10 +530,14 @@ impl PackageMechanic {
         });
         let parameters_json = json_safe(&Value::dict(parameters.clone()))?;
         let mut basis = JsonMap::new();
+        if salt.is_none() || isolated {
+            basis.insert("turn_id".into(), Json::String(context.turn_id.clone()));
+            basis.insert("action_id".into(), Json::String(context.action_id.clone()));
+        } else {
+            basis.insert("campaign_revision".into(), context.campaign_revision.into());
+        }
         for (key, item) in [
             ("campaign_id", &context.campaign_id),
-            ("turn_id", &context.turn_id),
-            ("action_id", &context.action_id),
             ("package_id", &inner.package_id),
             ("package_version", &inner.package_version),
             ("package_sha256", &inner.package_sha256),
@@ -575,14 +600,11 @@ impl PackageMechanic {
                 return Err(MechanicFailure::NotWorkedOut(budget.failed_values.into_inner()));
             }
             let kind = result.failure_kind.as_deref();
-            if kind == Some("precondition") {
-                if let Some(error) = &result.error {
-                    return Err(rejected(error, &result.failure_reasons));
-                }
-            }
-            if kind == Some("parameter_validation") && !result.unknown_references.is_empty() {
-                // The model chose a target the campaign holds no game state for: a refusal it
-                // can act on, not a Ruleset defect.
+            if matches!(kind, Some("precondition" | "parameter_validation"))
+                && !result.unknown_references.is_empty()
+            {
+                // The model chose a target the campaign holds no game state for, itself or on the
+                // map a rule read: a refusal it can act on, not a Ruleset defect.
                 let inputs = unknown_reference_inputs(
                     tool,
                     &inner.model_inputs,
@@ -590,6 +612,11 @@ impl PackageMechanic {
                     &result.unknown_references,
                 );
                 return Err(rejected(&unknown_reference_reason(&result.unknown_references, &inputs), &[]));
+            }
+            if kind == Some("precondition") {
+                if let Some(error) = &result.error {
+                    return Err(rejected(error, &result.failure_reasons));
+                }
             }
             let cause = result.error.clone().filter(|e| !e.is_empty());
             return Err(MechanicFailure::package_runtime(
@@ -1221,8 +1248,38 @@ impl Seen {
     }
 }
 
-/// The names a control's own declaration reads, with their values.
-pub type ControlNames = BTreeMap<&'static str, Json>;
+/// The names a control's own declaration reads, with their values. They are kept as the evaluator
+/// reads them: a character's whole record is converted once, not for every expression over it.
+#[derive(Debug, Clone)]
+pub struct ControlNames(Dict);
+
+impl<const N: usize> From<[(&'static str, Json); N]> for ControlNames {
+    fn from(names: [(&'static str, Json); N]) -> Self {
+        Self(names.iter().map(|(name, value)| ((*name).to_owned(), Value::from_json(value))).collect())
+    }
+}
+
+impl ControlNames {
+    pub fn insert(&mut self, name: &'static str, value: &Json) {
+        self.0.insert(name.to_owned(), Value::from_json(value));
+    }
+
+    pub fn remove(&mut self, name: &str) {
+        self.0.shift_remove(name);
+    }
+
+    /// Whether the names record a field path; a path whose root isn't one of them always counts.
+    pub fn record(&self, path: &[String]) -> bool {
+        let Some((root, fields)) = path.split_first() else { return true };
+        let Some(mut at) = self.0.get(root) else { return true };
+        for name in fields {
+            let Value::Dict(held) = at else { return false };
+            let Some(next) = held.get(name) else { return false };
+            at = next;
+        }
+        true
+    }
+}
 
 impl PlayerActionChecker {
     /// An expression of the control's own declaration (who has it, where a choice's values come
@@ -1230,12 +1287,12 @@ impl PlayerActionChecker {
     /// doesn't evaluate: such an expression can't grant a control or offer a value.
     pub fn evaluate(&self, expression: &str, names: &ControlNames) -> Option<Json> {
         let host = self.0.host();
-        let vars = dict_of(&names.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect());
+        let ControlNames(vars) = names;
         let combat = vars.get("combat").cloned().unwrap_or_else(|| Value::dict(Dict::new()));
         let empty = Dict::new();
         let eval = sylvia_engine::expr::eval::EvalContext {
             params: &empty,
-            vars: &vars,
+            vars,
             entities: &empty,
             combat_state: &combat,
             ruleset_config: host.ruleset_config(),
@@ -1245,6 +1302,45 @@ impl PlayerActionChecker {
         };
         let value = sylvia_engine::expr::eval::evaluate_expression(expression, &eval).ok()?;
         json_safe(&value).ok()
+    }
+
+    /// The texts in each list `names` names, as the runtime's tool `rule` leaves them after running on a
+    /// copy of the campaign. `None` when it can't run or sets no such list.
+    pub fn lists<const N: usize>(
+        &self,
+        rule: &str,
+        names: [&str; N],
+        seen: &Seen,
+    ) -> Option<[Vec<String>; N]> {
+        let host = self.0.host();
+        let mut bridge = MemoryStateBridge::new(
+            &self.0.package_id,
+            &dict_of(&seen.state),
+            Some(&dict_of(&seen.participants)),
+        )
+        .ok()?;
+        let bound = runtime_parameters(host.tool(rule)?, &Dict::new(), &bridge, false).ok()?;
+        let budget = ExecutionBudget { preflight_only: true, ..ExecutionBudget::default() };
+        let result = execute_tool(
+            rule,
+            &bound,
+            &*host,
+            Some(&mut bridge),
+            Combat::Bridge,
+            Some(&budget),
+            &mut Dice::new(),
+            None,
+            None,
+            NestedMode::Preflight,
+        )
+        .ok()
+        .filter(|result| result.success)?;
+        let mut lists = [const { Vec::new() }; N];
+        for (list, name) in lists.iter_mut().zip(names) {
+            let Value::List(items) = result.context.get(name)? else { return None };
+            *list = items.iter().map(Value::to_str).collect();
+        }
+        Some(lists)
     }
 
     /// The decision for these inputs. `open` names the inputs the player hasn't picked yet (an

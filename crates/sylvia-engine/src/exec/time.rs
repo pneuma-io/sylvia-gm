@@ -11,6 +11,7 @@ use super::procedures::{trigger_procedure, TriggerCall};
 use super::template::{resolve_params, resolve_template, resolve_wording};
 use super::tool::ToolHost;
 use crate::expr::value::{py_eq, Dict, Value};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 fn get(map: &Dict, key: &str, default: Value) -> Value {
@@ -63,7 +64,8 @@ pub(crate) fn handle_trigger(
         dice: &mut *ctx.dice,
         depth: executor.depth,
     };
-    let (result, left_empty) = budget.with_own_names(|| trigger_procedure(&name, &resolved, call));
+    let (result, left_empty) =
+        budget.with_own_names(BTreeMap::new(), || trigger_procedure(&name, &resolved, call));
     budget.leave_call().map_err(ExecError::from)?;
     let result = result?;
     if !result.success {

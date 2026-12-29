@@ -502,16 +502,19 @@ fn inspect_library(
         Ok(source) => source,
         Err(error) => return Ok(Err(error)),
     };
-    let content: Vec<char> = match required(&source, "content")? {
-        Json::String(text) => text.chars().collect(),
+    let content = match required(&source, "content")? {
+        Json::String(text) => text,
         other => return Err(format!("object of type '{}' has no len()", type_name(other))),
     };
-    let (shown, end) = page(&content, offset, limit.min(32000));
+    // One page of what may be a very large file: at most 32,000 characters, whatever is asked for.
+    let (total, limit) = (text::len(content), limit.min(32000));
+    let shown: String = content.chars().skip(offset).take(limit).collect();
+    let end = total.min(offset.saturating_add(limit));
     let mut answer = Reply::done(Vec::new()).into_map();
     answer.extend(source.iter().filter(|(key, _)| *key != "content").map(|(k, v)| (k.clone(), v.clone())));
-    answer.insert("content".into(), chars_to_string(&shown).into());
-    answer.insert("total_characters".into(), content.len().into());
-    answer.insert("next_offset".into(), next_offset(end, content.len()));
+    answer.insert("content".into(), shown.into());
+    answer.insert("total_characters".into(), total.into());
+    answer.insert("next_offset".into(), next_offset(end, total));
     Ok(Ok(Json::Object(answer)))
 }
 

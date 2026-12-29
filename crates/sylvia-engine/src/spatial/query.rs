@@ -48,6 +48,8 @@ impl QueryKind {
                 "radius",
                 "points",
                 "start",
+                "moving_radius",
+                "fixed_radius",
             ],
             Self::Sweep => &[
                 "kind",
@@ -68,6 +70,7 @@ impl QueryKind {
                 "max_candidates",
                 "containing_zone_id",
                 "reference_face",
+                "lattice",
             ],
             Self::Ray => &["kind", "map_id", "origin", "destination", "include", "max_intersections"],
             Self::Exposure => {
@@ -86,7 +89,7 @@ impl QueryKind {
                 "max_steps",
             ],
             Self::CrossedZones => &["kind", "map_id", "path", "max_crossings"],
-            Self::Area => &["kind", "map_id", "shape", "include", "max_results"],
+            Self::Area => &["kind", "map_id", "shape", "shapes", "circles", "include", "max_results"],
         }
     }
 
@@ -98,9 +101,10 @@ impl QueryKind {
             Self::Path => &["moving_entity_id", "metadata_filter"],
             Self::Exposure => &["metadata_filter"],
             Self::Sweep => &["metadata_filter", "exclude_entity_ids"],
-            Self::Placement => &["containing_zone_id", "reference_face"],
-            Self::BodyProximity => &["points", "start"],
-            Self::Ray | Self::CrossedZones | Self::Area => &[],
+            Self::Placement => &["containing_zone_id", "reference_face", "lattice"],
+            Self::BodyProximity => &["points", "start", "moving_radius", "fixed_radius"],
+            Self::Area => &["shape", "shapes", "circles"],
+            Self::Ray | Self::CrossedZones => &[],
         }
     }
 }
@@ -216,15 +220,15 @@ fn area_prism(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> 
     }))
 }
 
-/// The query-only volumes, or a scene shape.
-fn area_shape(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> Admit<Json> {
+/// The query-only volumes, whose origin is inside `bounds`, or a scene shape inside `solids`.
+fn area_shape(value: &Json, bounds: &Bounds, solids: &Bounds, code: &'static str, path: &str) -> Admit<Json> {
     let kind = value.as_object().and_then(|map| map.get("kind"));
     if kind == Some(&json!("prism")) {
         return area_prism(value, bounds, code, path);
     }
     let kind = match kind.and_then(Json::as_str) {
         Some(kind @ ("sphere" | "cone")) => kind,
-        _ => return shape(value, bounds, code, path),
+        _ => return shape(value, solids, code, path),
     };
     let fields: &[&str] = if kind == "sphere" {
         &["kind", "center", "radius"]
@@ -261,6 +265,39 @@ fn area_shape(value: &Json, bounds: &Bounds, code: &'static str, path: &str) -> 
         return reject("Area extent must be finite", code, path);
     }
     Ok(Json::Object(normalized))
+}
+
+/// The creatures whose circle stands in for the drawn body, by identity. A creature with a
+/// `destination` moves there in a straight line from `start`, or from where it is. When it is the area
+/// that moves, the creature's move is told against it, so it may leave the map.
+fn area_circles(value: &Json, active: &[String], code: &'static str) -> Admit<Json> {
+    let mut circles: Vec<(String, Json)> = Vec::new();
+    for (index, raw) in array(value, 0, 256, code, "$.circles")?.iter().enumerate() {
+        let path = format!("$.circles[{index}]");
+        let given = |key: &str| raw.get(key).is_some();
+        let mut fields = vec!["entity_id", "radius"];
+        fields.extend(["start", "destination"].iter().filter(|key| given(key)));
+        let item = object(raw, &fields, code, &path)?;
+        if given("start") && !given("destination") {
+            return reject("An area circle's start needs a destination", code, path);
+        }
+        let id = identity(&item["entity_id"], code, &format!("{path}.entity_id"))?;
+        if !active.contains(&id) || circles.iter().any(|(seen, _)| *seen == id) {
+            return reject("Area circles must name distinct active entities", code, path);
+        }
+        let radius = number(&item["radius"], Some(0.0), code, &format!("{path}.radius"))?;
+        if float(&radius) <= 0.0 || float(&radius) > MAX_ABSOLUTE_COORDINATE {
+            return reject("Occupied radius must be positive and bounded", code, format!("{path}.radius"));
+        }
+        let mut circle = json!({"entity_id": id, "radius": radius});
+        for name in &fields[2..] {
+            let path = format!("{path}.{name}");
+            circle[*name] = json!(coordinate(&item[*name], 3, code, &path)?);
+        }
+        circles.push((id, circle));
+    }
+    circles.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(circles.into_iter().map(|(_, circle)| circle).collect())
 }
 
 /// The ids of a scene collection, optionally only the active ones.
@@ -303,10 +340,64 @@ fn exclusions(value: &Json, active: &[String], message: &'static str) -> Admit<V
     Ok(names)
 }
 
+/// A placement's `lattice`: the points it may choose from and the space each needs.
+fn lattice(value: &Json, moving: &str, active: &[String]) -> Admit<Json> {
+    let (code, path) = (QUERY_INVALID, "$.lattice");
+    let given = value.as_object();
+    let mut expected = vec!["step", "offset", "width", "reach", "taken"];
+    expected.extend(
+        ["toward", "surface", "height", "without_geometry", "from_inside"]
+            .iter()
+            .filter(|key| given.is_some_and(|given| given.contains_key(**key))),
+    );
+    let item = object(value, &expected, code, path)?;
+    let mut normalized = JsonMap::new();
+    for name in ["step", "width"] {
+        normalized
+            .insert(name.to_owned(), number(&item[name], Some(POSITIVE), code, &format!("{path}.{name}"))?);
+    }
+    normalized.insert("reach".into(), number(&item["reach"], Some(0.0), code, &format!("{path}.reach"))?);
+    normalized
+        .insert("offset".into(), json!(coordinate(&item["offset"], 2, code, &format!("{path}.offset"))?));
+    let mut taken: Vec<(String, Json)> = Vec::new();
+    for (index, raw) in array(&item["taken"], 0, 64, code, &format!("{path}.taken"))?.iter().enumerate() {
+        let path = format!("{path}.taken[{index}]");
+        let space = object(raw, &["entity_id", "width"], code, &path)?;
+        let id = identity(&space["entity_id"], code, &format!("{path}.entity_id"))?;
+        if id == moving || !active.contains(&id) || taken.iter().any(|(seen, _)| *seen == id) {
+            return reject("Taken spaces must name distinct active entities", code, path);
+        }
+        let width = number(&space["width"], Some(POSITIVE), code, &format!("{path}.width"))?;
+        taken.push((id.clone(), json!({"entity_id": id, "width": width})));
+    }
+    taken.sort_by(|a, b| a.0.cmp(&b.0));
+    normalized.insert("taken".into(), taken.into_iter().map(|(_, space)| space).collect());
+    if let Some(toward) = item.get("toward") {
+        normalized.insert("toward".into(), json!(coordinate(toward, 2, code, &format!("{path}.toward"))?));
+    }
+    if let Some(surface) = item.get("surface") {
+        normalized.insert("surface".into(), metadata_selector(surface, code, &format!("{path}.surface"))?);
+    }
+    if let Some(height) = item.get("height") {
+        normalized.insert("height".into(), number(height, Some(POSITIVE), code, &format!("{path}.height"))?);
+    }
+    if let Some(ids) = item.get("without_geometry") {
+        let path = format!("{path}.without_geometry");
+        let ids = array(ids, 0, 64, code, &path)?.iter().map(|id| identity(id, code, &path));
+        normalized.insert("without_geometry".into(), json!(ids.collect::<Admit<Vec<String>>>()?));
+    }
+    if let Some(inside) = item.get("from_inside") {
+        let inside = boolean(inside, code, &format!("{path}.from_inside"))?;
+        normalized.insert("from_inside".into(), json!(inside));
+    }
+    Ok(Json::Object(normalized))
+}
+
 /// An effect's area against one admitted scene, admitted and normalized as a query's area is:
 /// a sphere, cone, prism, box or cylinder inside the map; `None` for any other value.
 pub fn admit_effect_area(scene: &AdmittedSpatialScene, value: &Json) -> Option<Json> {
-    area_shape(value, &scene_bounds(scene.payload()), QUERY_INVALID, "$.area").ok()
+    let bounds = scene_bounds(scene.payload());
+    area_shape(value, &bounds, &bounds, QUERY_INVALID, "$.area").ok()
 }
 
 /// Validates a bounded query against one admitted scene.
@@ -326,7 +417,11 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
     let expected: Vec<&str> = kind
         .keys()
         .iter()
-        .filter(|key| !kind.optional_keys().contains(key) || payload.contains_key(**key))
+        .filter(|key| {
+            !kind.optional_keys().contains(key)
+                || payload.contains_key(**key)
+                || (**key == "shape" && !payload.contains_key("shapes"))
+        })
         .copied()
         .collect();
     let root = Json::Object(payload.clone());
@@ -481,11 +576,14 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 if item.contains_key("points") && boolean(&item["points"], code, "$.points")? {
                     put("points", json!(true));
                 }
-            } else {
-                if names[0] == names[1] {
-                    return reject("Overlap requires two distinct entities", code, "$");
-                }
-                for name in ["moving_radius", "fixed_radius"] {
+            } else if names[0] == names[1] {
+                return reject("Overlap requires two distinct entities", code, "$");
+            }
+            // The circles two creatures control. A proximity query may leave one out, or give null for a
+            // body that controls no more than it fills.
+            for name in ["moving_radius", "fixed_radius"] {
+                let given = item.get(name).is_some_and(|radius| !radius.is_null());
+                if given || kind == QueryKind::CircleOverlap {
                     let radius = number(&item[name], Some(0.0), code, &format!("$.{name}"))?;
                     if float(&radius) <= 0.0 || float(&radius) > MAX_ABSOLUTE_COORDINATE {
                         return reject(
@@ -559,6 +657,12 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
                 json!({"key": selector["key"], "value": selector["value"], "missing_matches": missing}),
             );
             put("max_candidates", json!(max_candidates));
+            if item.contains_key("lattice") {
+                if item.contains_key("containing_zone_id") || item.contains_key("reference_face") {
+                    return reject("A lattice takes no zone and no reference face", code, "$.lattice");
+                }
+                put("lattice", lattice(&item["lattice"], &moving, &active)?);
+            }
             if item.contains_key("containing_zone_id") {
                 let zone_id = identity(&item["containing_zone_id"], code, "$.containing_zone_id")?;
                 let zones = admitted["zones"].as_array().expect("admitted zones");
@@ -668,11 +772,41 @@ fn admit(scene: &AdmittedSpatialScene, value: &Json) -> Admit<AdmittedSpatialQue
             put("max_crossings", json!(max_crossings));
         }
         QueryKind::Area => {
-            let area = area_shape(&item["shape"], &bounds, code, "$.shape")?;
+            if item.contains_key("shape") && item.contains_key("shapes") {
+                return reject("An area takes one shape or a list of shapes", code, "$.shape");
+            }
+            let anywhere =
+                Bounds { lower: [-MAX_ABSOLUTE_COORDINATE; 3], upper: [MAX_ABSOLUTE_COORDINATE; 3] };
+            let mut areas = Vec::new();
+            if let Some(shape) = item.get("shape") {
+                areas.push(area_shape(shape, &bounds, &anywhere, code, "$.shape")?);
+                put("shape", areas[0].clone());
+            }
+            if let Some(shapes) = item.get("shapes") {
+                for (index, shape) in array(shapes, 1, 64, code, "$.shapes")?.iter().enumerate() {
+                    areas.push(area_shape(shape, &bounds, &anywhere, code, &format!("$.shapes[{index}]"))?);
+                }
+                put("shapes", json!(areas));
+            }
             let include = query_include(&item["include"], &["geometry", "entities", "zones"], "$.include")?;
             let max_results = integer(&item["max_results"], 1, 4096, code, "$.max_results")?;
-            put("shape", area);
             put("include", json!(include));
+            if let Some(circles) = item.get("circles") {
+                let circles = area_circles(circles, &ids(admitted, "entities", true), code)?;
+                let moves = circles
+                    .as_array()
+                    .expect("circles")
+                    .iter()
+                    .any(|circle| !circle["destination"].is_null());
+                if moves && areas.iter().any(|area| area["kind"] == "cone" || area["kind"] == "prism") {
+                    return reject(
+                        "A move is followed through a box, a cylinder or a sphere only",
+                        code,
+                        "$.circles",
+                    );
+                }
+                put("circles", circles);
+            }
             put("max_results", json!(max_results));
         }
     }
