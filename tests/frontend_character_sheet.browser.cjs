@@ -40,10 +40,35 @@ function restingProjection() {
       });
     // The Ruleset's name for gold says where its count goes.
     if (surface.renderer === 'inventory') surface.data.item_names = { gp: '{count} gp' };
-    if (surface.id === 'dnd-character')
+    if (surface.id === 'dnd-character') {
       surface.data.spell_summaries = {
         command: 'Speak a one-word command; the creature makes a Wisdom save or obeys on its next turn.',
       };
+      surface.data.character_lines = {
+        hero: {
+          skill_proficiencies: {
+            label: 'Skills',
+            rows: [
+              { text: 'Animal Handling', number: 0, marked: false },
+              { text: 'Arcana', number: -1, marked: false },
+              { text: 'Performance', number: 7, marked: true },
+              { text: 'Persuasion', number: 7, marked: true },
+              { text: 'Sleight of Hand', number: 4, marked: true },
+            ],
+          },
+          weapon_masteries: {
+            label: 'Weapon Mastery',
+            rows: [
+              {
+                text: 'Rapier',
+                note: 'Vex: a hit that deals damage gives Advantage on the next attack.',
+                marked: false,
+              },
+            ],
+          },
+        },
+      };
+    }
     const member = surface.data?.participants?.find((item) => item.id === 'hero');
     if (member)
       Object.assign(member.data, {
@@ -223,7 +248,24 @@ test(
       // What they are trained in and have Expertise in, without a feature the class doesn't have, and
       // asleep rather than hurt.
       const sheetText = await sheet.innerText();
-      assert.match(sheetText, /Performance, Persuasion, Sleight Of Hand/);
+      // Every skill with its bonus, the trained ones marked, and each feature with what it does, all
+      // inside the panel.
+      const skills = sheet.locator('[data-proficiency="skill_proficiencies"] li');
+      assert.deepEqual(
+        (await skills.allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim()),
+        [
+          'Animal Handling +0',
+          'Arcana −1',
+          'Performance +7 proficient',
+          'Persuasion +7 proficient',
+          'Sleight of Hand +4 proficient',
+        ],
+      );
+      assert.match(sheetText, /Rapier\s+Vex: a hit that deals damage/);
+      const spilled = await sheet
+        .locator('.grim-skills li, .grim-lines li')
+        .evaluateAll((lines) => lines.filter((line) => line.scrollWidth > line.clientWidth + 1).length);
+      assert.equal(spilled, 0, 'no line runs out of its place');
       assert.equal(await sheet.locator('[data-proficiency="expertise"] span').innerText(), 'Performance, Persuasion');
       assert.match(sheetText, /Lute/);
       assert.match(sheetText, /Musician/);

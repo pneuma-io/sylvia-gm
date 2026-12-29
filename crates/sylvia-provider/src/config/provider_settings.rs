@@ -14,6 +14,7 @@ use crate::context_capacity::{
 };
 use crate::model_facts::{documented_model_defaults, documented_model_ids, Catalog};
 use crate::routes::model_protocol;
+use crate::sign_in::SignIn;
 use std::path::Path;
 
 /// What every operation here reads besides the settings file: the shipped defaults, the
@@ -483,6 +484,9 @@ fn unreadable_value(model: &Data) -> Option<(String, &'static str)> {
 /// `provider_settings(config_path)`: safe provider metadata, no credentials or header values. A
 /// saved model holding a value the page cannot show is listed under `unreadable_models` (its id
 /// and a message naming the value to quote) instead of `models`; the key is there only then.
+/// `sign_in_refused` is there only for a connection whose sign-in or key the service refused: what
+/// happened (`says`) and the words of its mark (`mark`). `signed_out_mark` is there for an account:
+/// the words for when it says nobody is signed in.
 pub fn provider_settings(sources: ConfigSources<'_>, config_path: &Path) -> Result<Data, ConfigFailure> {
     let config = load_config(sources.default_config, Some(config_path), sources.seal, sources.env)?;
     let raw_document = read_user_settings(sources.seal, config_path)?;
@@ -533,6 +537,14 @@ pub fn provider_settings(sources: ConfigSources<'_>, config_path: &Path) -> Resu
         // Only when there is one, so a readable page is exactly 0.4.1's.
         if !unreadable.is_empty() {
             pairs.push(("unreadable_models", Data::List(unreadable)));
+        }
+        if super::provider_writes::sign_in_refused(&raw_document, provider_id) {
+            let refused = SignIn::refused(found.default_transport);
+            let words = vec![("says", text(&refused.says())), ("mark", text(&refused.in_settings()))];
+            pairs.push(("sign_in_refused", dict(words)));
+        }
+        if let Some(signed_out) = SignIn::signed_out(found.default_transport) {
+            pairs.push(("signed_out_mark", text(&signed_out.in_settings())));
         }
         configured.push(dict(pairs));
     }

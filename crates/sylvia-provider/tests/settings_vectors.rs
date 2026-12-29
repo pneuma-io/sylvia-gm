@@ -98,7 +98,13 @@ fn provider_settings_and_session_readers_match_python() {
         if let Some(text) = case["user"].as_str() {
             std::fs::write(&path, text.replace("<PROTECTION>", protection::PROTECTION)).unwrap();
         }
-        let actual = reply(settings::provider_settings(sources, &path));
+        let mut actual = reply(settings::provider_settings(sources, &path));
+        // The words for an account that nobody is signed in to: `settings-marks-a-refused-sign-in.md`.
+        for provider in
+            actual.pointer_mut("/value/configured").and_then(J::as_array_mut).into_iter().flatten()
+        {
+            provider.as_object_mut().unwrap().shift_remove("signed_out_mark");
+        }
         // Differences row Y3 (#674): where Python's page failed on a model value JSON cannot hold
         // (a date), the page now shows, with that model listed as unreadable.
         let unreadable_model_reported = case["provider_settings"]["error"]["message"]
