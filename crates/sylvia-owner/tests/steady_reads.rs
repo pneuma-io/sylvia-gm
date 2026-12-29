@@ -497,10 +497,23 @@ impl Game {
         self.costs.lock().unwrap().push((step, cost));
     }
 
+    /// Until Sylvia is done with what follows a reply: the page offers nothing before that.
+    async fn idle(&self, campaign: &str) {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while self.context().store.lanes().work.busy(campaign) {
+            assert!(Instant::now() < deadline, "{campaign} is still at work half a minute after a reply");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    }
+
     /// One command of the page's, counted by itself during a count.
     async fn tries(&self, step: &str, method: &str, params: Json) -> Result<Json, String> {
         self.played.lock().unwrap().insert(method.to_owned());
-        let asked = call(self.context(), method, params);
+        let asked = async {
+            let answer = call(self.context(), method, params).await;
+            self.idle(CAMPAIGN).await;
+            answer
+        };
         if !self.counting {
             return asked.await;
         }
@@ -646,6 +659,7 @@ impl Game {
             call(self.context(), "interrupt_stream", asked).await.unwrap();
             // Stopped: whether that is an answer or a refusal is not this test's to say.
             let _ = reply.await.unwrap();
+            self.idle(CAMPAIGN).await;
         };
         self.played.lock().unwrap().extend(["interrupt_stream".to_owned()]);
         if self.counting {
@@ -779,6 +793,7 @@ impl Game {
     /// Trash, then Delete permanently, so that the next count finds the same campaigns.
     async fn delete(&self, step: &str, campaign: &Json, session: &Json) {
         let id = campaign.as_str().unwrap();
+        self.idle(id).await;
         // Trash takes a stopped session.
         call(self.context(), "stop_agent_session", json!({"session_id": session})).await.unwrap();
         let trash = json!({"operation_id": self.name("trash"), "campaign_id": id,
