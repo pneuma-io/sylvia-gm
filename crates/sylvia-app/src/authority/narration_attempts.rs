@@ -497,11 +497,7 @@ async fn complete_attempt(
         }
     }
     // The attempt becomes terminal, then its campaign work finishes as its guard drops.
-    let work = attempt(narration, &key, |attempt| {
-        attempt.terminal = true;
-        attempt.work.take()
-    })?;
-    drop(work);
+    drop(attempt(narration, &key, NarrationAttempt::end)?);
     let (campaign, attempt_id) = (campaign_id.to_owned(), attempt_id.to_owned());
     Ok(store
         .call(move |store| {
@@ -722,17 +718,16 @@ pub(super) async fn expire_locked(
 ) -> Result<NarrationInterruption, ActionError> {
     let narration = store.narration();
     let fresh = new_interruption_id()?;
-    let (work, campaign_id, attempt_id) = attempt(narration, key, |attempt| {
-        attempt.terminal = true;
-        let work = attempt.work.take();
+    let (ended, campaign_id, attempt_id) = attempt(narration, key, |attempt| {
+        let ended = attempt.end();
         attempt.buffer.clear();
         attempt.channel = None;
         if attempt.interruption_id.is_none() {
             attempt.interruption_id = Some(fresh);
         }
-        (work, attempt.campaign_id.clone(), attempt.attempt_id.clone())
+        (ended, attempt.campaign_id.clone(), attempt.attempt_id.clone())
     })?;
-    drop(work);
+    drop(ended);
     if let Some(queued) = last_attempt_commit(store, &campaign_id, &attempt_id).await? {
         attempt(narration, key, |attempt| attempt.last_action_id = Some(queued))?;
     }
