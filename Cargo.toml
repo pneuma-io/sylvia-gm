@@ -222,7 +222,7 @@ all = { level = "warn", priority = -1 }
 # Errors carry their code, message, diagnostics and retry hints, so they pass clippy's 128-byte
 # guideline. They are returned rarely and never in a hot loop.
 result_large_err = "allow"
-# The agent rules (AGENTS.md, "Rules and what enforces them"). Each stays at zero; more join
+# Patterns the project avoids. Each stays at zero; more join
 # crate by crate as #744 reaches them.
 fn_params_excessive_bools = "warn"
 redundant_else = "warn"

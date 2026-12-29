@@ -2,8 +2,7 @@
 
 CI means repeatable checks of a change. Sylvia runs them locally, on this machine or on Linux
 sandboxes; there is no GitHub Actions workflow, and a push or PR starts nothing. This guide
-explains the commands. The [Development Process](quality-preserving-development-process.md)
-remains policy. No check needs Python.
+explains the commands. No check needs Python.
 
 A branch is a work version. A PR asks for review; a merge combines its changes into
 `main`. Check the branch, then check the combined source before building a release.
@@ -108,7 +107,7 @@ artifact identities and required notices.
 
 Scripted tests cover deterministic behavior. Real-provider replies, packaged builds and native
 interaction on each system have separate acceptance checks: for Windows in the
-[Development Process](quality-preserving-development-process.md#5-installed-app-verification),
+[installed-application pass](windows-release-checklist.md#4-installed-application-pass),
 and for Linux in the [installed-application pass](linux-release-checklist.md#5-installed-application-pass).
 Use the selected test environment and data, record actual outcomes and remaining gaps, and obtain
 owner release approval. Source checks and a PR merge do not grant release approval.
