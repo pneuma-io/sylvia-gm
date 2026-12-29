@@ -73,7 +73,7 @@ impl AuthorityStore {
     /// Whether the chat has been read back as far as this message.
     pub fn is_read(&self, chat: &ChatEnd, message_id: &str) -> StoreResult<bool> {
         let found = named_rows(
-            &*self.connect_read_only()?,
+            &self.connect_read_only()?,
             "SELECT sequence FROM agent_session_messages WHERE session_id = ? AND message_id = ?",
             &[&chat.session_id, &message_id],
         )?
@@ -85,7 +85,7 @@ impl AuthorityStore {
     pub fn read_back(&self, chat: &mut ChatEnd, wanted: Wanted<'_>) -> StoreResult<()> {
         let from = (chat.from - FIRST.max(chat.end - chat.from)).max(1);
         let (columns, rows) = named_rows(
-            &*self.connect_read_only()?,
+            &self.connect_read_only()?,
             "SELECT * FROM agent_session_messages WHERE session_id = ?1 AND sequence >= ?2 AND sequence < ?3 \
              AND (kind IN (SELECT value FROM json_each(?4)) OR (kind = 'evidence' \
              AND json_extract(content_json, '$.kind') IN (SELECT value FROM json_each(?5)))) ORDER BY sequence",

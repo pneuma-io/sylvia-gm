@@ -37,7 +37,8 @@ struct Play {
 }
 
 impl Play {
-    fn begin(test: &str) -> Self {
+    /// A campaign whose Game Master has answered all there is so far.
+    async fn begin(test: &str) -> Self {
         let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("sylvia-app").join(test);
         if let Err(error) = std::fs::remove_dir_all(&folder) {
             assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "cannot clear {}", folder.display());
@@ -52,7 +53,12 @@ impl Play {
         let (store, thread) =
             StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
         store.narration().set_disconnect_grace(1.0).unwrap();
-        Self { folder, store, thread, direct: Connection::open(database).unwrap(), count: 0 }
+        let direct = Connection::open(database).unwrap();
+        let mut play = Self { folder, store, thread, direct, count: 0 };
+        let (input, attempt) = play.says().await;
+        play.tells(&attempt, &input).await;
+        assert!(play.waiting().await.is_empty());
+        play
     }
 
     async fn end(self) {
@@ -268,6 +274,8 @@ impl Play {
             self.save(&format!("terminal-{retry}"), SessionMessageKind::Evidence, end).await;
             costs.push(self.offer().await.1);
 
+            // The next Retry goes through, and its words answer what was pressed.
+            self.tells(&retry, &input).await;
             let told = self.sequence();
             self.direct
                 .execute(
@@ -284,8 +292,7 @@ impl Play {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_press_waits_for_its_answer_all_through_a_campaign() {
     let _meter = METER.lock().await;
-    let mut play = Play::begin("chat-end-presses");
-    assert!(play.waiting().await.is_empty());
+    let mut play = Play::begin("chat-end-presses").await;
     let rows = |play: &Play| {
         let store = play.store.clone();
         async move {
@@ -311,7 +318,7 @@ async fn a_press_waits_for_its_answer_all_through_a_campaign() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_reply_that_waits_offers_the_same_all_through_a_campaign() {
     let _meter = METER.lock().await;
-    let mut play = Play::begin("chat-end-replies");
+    let mut play = Play::begin("chat-end-replies").await;
     play.stretch().await;
     play.waiting_replies().await;
     let early = play.waiting_replies().await;

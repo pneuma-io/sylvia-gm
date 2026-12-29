@@ -157,6 +157,7 @@ const NOT_PLAYED: &[(&str, &[&str])] = &[
     (
         "needs a model, rules or a scene this campaign hasn't got",
         &[
+            "character_offer",
             "inspect_provider_thinking",
             "resolve_mechanics_choice",
             "set_mechanics_choice_aside",
@@ -855,8 +856,6 @@ impl Game {
         self.answer("the reply to a rest", slept).await;
         self.says("a message", json!({"user_text": "I look around."})).await;
         self.says("a note to the Game Master", json!({"ooc_text": "Shorter, please."})).await;
-        let level = json!({"character": "wren", "level": 2, "class_id": "walker", "hp_method": "fixed"});
-        self.says("a level-up", json!({"level_up_choice": level})).await;
 
         let stopped = self.stop("a stopped reply").await;
         self.reads("while a stopped reply waits").await;

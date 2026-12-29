@@ -136,7 +136,7 @@ impl AuthorityStore {
     ) -> StoreResult<Option<(i64, Option<String>)>> {
         let attempts: Vec<&str> = attempts.iter().map(String::as_str).collect();
         let rows = named_rows(
-            &*self.connect_read_only()?,
+            &self.connect_read_only()?,
             "SELECT sequence, attempt_id FROM canonical_events WHERE campaign_id = ?1 AND event_type = 'talk' \
              AND (attempt_id IS NULL OR attempt_id NOT IN (SELECT value FROM json_each(?2))) \
              ORDER BY sequence DESC LIMIT 1",
@@ -151,7 +151,7 @@ impl AuthorityStore {
     /// The actions with events after this sequence.
     pub fn actions_since(&self, campaign_id: &str, sequence: i64) -> StoreResult<Vec<String>> {
         let rows = named_rows(
-            &*self.connect_read_only()?,
+            &self.connect_read_only()?,
             "SELECT DISTINCT action_id FROM canonical_events WHERE campaign_id = ? \
              AND action_id IS NOT NULL AND sequence > ?",
             &[&campaign_id, &sequence],
@@ -169,7 +169,7 @@ impl AuthorityStore {
         through: Option<i64>,
     ) -> StoreResult<Vec<String>> {
         let rows = named_rows(
-            &*self.connect_read_only()?,
+            &self.connect_read_only()?,
             "SELECT DISTINCT action_id FROM canonical_events WHERE campaign_id = ?1 AND sequence > ?2 \
              AND sequence <= ?3 AND turn_id = ?4 AND action_id IS NOT NULL",
             &[&campaign_id, &after, &through.unwrap_or(i64::MAX), &turn_id],
@@ -182,7 +182,7 @@ impl AuthorityStore {
     pub fn actions_at(&self, campaign_id: &str, sequences: &BTreeSet<i64>) -> StoreResult<Vec<String>> {
         let sequences = Json::Array(sequences.iter().map(|sequence| Json::from(*sequence)).collect());
         let rows = named_rows(
-            &*self.connect_read_only()?,
+            &self.connect_read_only()?,
             "SELECT DISTINCT action_id FROM canonical_events WHERE campaign_id = ? \
              AND sequence IN (SELECT value FROM json_each(?)) AND action_id IS NOT NULL",
             &[&campaign_id, &json::dumps(&sequences, Dump::DEFAULT)],
