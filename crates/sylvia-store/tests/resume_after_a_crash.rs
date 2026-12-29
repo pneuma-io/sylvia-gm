@@ -139,8 +139,8 @@ fn a_moved_attempt_does_not_go_on_under_its_own_name() {
     let mut store = open(&database);
     store.record_interruption(CAMPAIGN, "int-1", "turn-2", None, "att-2").unwrap();
     stop_and_resume(&store);
-    let refused = store.reserve_retry(CAMPAIGN, "int-1", "att-2").unwrap_err();
-    assert_eq!(refused.at_startup().message, "Retry identity already belongs to another narration attempt");
+    let refused = store.reserve_retry(CAMPAIGN, "int-1", "att-2").unwrap_err().rejection().unwrap();
+    assert_eq!(refused.message, "Retry identity already belongs to another narration attempt");
     store.close();
     open(&database).close();
 }
