@@ -19,6 +19,12 @@ pub trait ProviderResolver: Send + Sync {
         true
     }
 
+    /// Whether the connection's address for this model is this computer or its local network,
+    /// whichever kind of connection it was saved as.
+    fn at_home_address(&self, _model_id: &str) -> bool {
+        false
+    }
+
     fn model_choices(&self) -> BoxFuture<'_, CodedResult<Vec<Json>>>;
 
     /// Rebuild from `storage_root/config.yaml`.

@@ -27,6 +27,8 @@ const REPLY_ROOM: i64 = 4096;
 struct Loaded {
     /// The window the model is loaded with, in tokens; 0 when it isn't loaded.
     window: AtomicUsize,
+    /// How many other models are installed on the server.
+    others: AtomicUsize,
     /// It takes connections and never answers.
     silent: AtomicBool,
 }
@@ -129,7 +131,10 @@ fn answer(
             "capabilities": {"trained_for_tool_use": true}});
         ("200 OK", "application/json", json!({"models": [model]}).to_string())
     } else if line == "get /v1/models" {
-        ("200 OK", "application/json", json!({"data": [{"id": "narrator"}]}).to_string())
+        let others =
+            (1..=loaded.others.load(Ordering::SeqCst)).map(|n| json!({"id": format!("narrator-{n}")}));
+        let models: Vec<Json> = std::iter::once(json!({"id": "narrator"})).chain(others).collect();
+        ("200 OK", "application/json", json!({"data": models}).to_string())
     } else if line != "post /v1/chat/completions" && line != "post /api/chat" {
         ("404 Not Found", "application/json", "{}".to_owned())
     } else {
@@ -428,6 +433,48 @@ async fn a_local_models_server_is_asked_only_what_it_has_loaded() {
     }
 }
 
+/// Before each reply Ollama is asked about the chosen model, however many others are installed.
+/// The list in Settings still says what every one of them can hold.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_reply_asks_ollama_about_its_own_model_only() {
+    let mut asked_for_one = Vec::new();
+    for others in [0, 6] {
+        let server = ModelServer::start(usize::MAX);
+        let (url, loaded, asked) =
+            (server.url.clone(), Arc::clone(&server.loaded), Arc::clone(&server.asked));
+        loaded.others.store(others, Ordering::SeqCst);
+        let mut before_the_reply = Vec::new();
+        with_campaign(&format!("ollama-{others}"), &server, Some(200_000), |game| {
+            let before_the_reply = &mut before_the_reply;
+            async move {
+                declare_as(&game.context, "ollama", &url, Some(200_000)).await;
+                asked.lock().unwrap().clear();
+                // Only what is asked before the model is sent the opening matters here.
+                let _ = game.open().await;
+                let lines = |asked: &Mutex<Vec<(String, usize)>>| {
+                    asked.lock().unwrap().iter().map(|(line, _)| line.clone()).collect::<Vec<_>>()
+                };
+                let all = lines(&asked);
+                let first = all.iter().position(|line| line.contains("chat")).expect("the opening is sent");
+                before_the_reply.extend_from_slice(&all[..first]);
+                println!("{others} other models: {before_the_reply:?}");
+
+                asked.lock().unwrap().clear();
+                let listed = json!({"preset_id": "ollama", "base_url": url, "provider_id": "", "credential": "",
+                    "headers": {}, "query": ""});
+                let listed = game.call("discover_provider_models", listed).await.unwrap();
+                assert_eq!(listed["total"], others + 1, "{listed}");
+                let about = lines(&asked).iter().filter(|line| *line == "post /api/show").count();
+                assert_eq!(about, others + 1, "Settings asks about every model it lists");
+            }
+        })
+        .await;
+        asked_for_one.push(before_the_reply);
+    }
+    assert!(asked_for_one[0].iter().any(|line| line == "post /api/show"), "{asked_for_one:?}");
+    assert_eq!(asked_for_one[0], asked_for_one[1], "other installed models cost a reply nothing");
+}
+
 /// The card's advice is true while Sylvia runs: a model loaded again with a larger window is
 /// measured with it, and one loaded again with a smaller one too.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -581,10 +628,63 @@ async fn a_window_that_is_large_enough_or_not_declared_is_not_too_small() {
     with_campaign("enough", &server, Some(200_000), |game| async move {
         assert_eq!(game.size().await["too_large"], false);
         declare(&game.context, &url, None).await;
-        assert_eq!(game.size().await, Json::Null, "nothing to compare, and nothing asking again would tell");
+        assert_eq!(game.size().await, json!({"unread": true, "asks": false}), "at home, and nothing to ask");
         game.open().await.unwrap();
     })
     .await;
+}
+
+/// A model on this computer or its network saved as a custom connection, with no limit set, leaves
+/// the size unread. One at a public address has nothing to compare, and nothing is sent to either.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_custom_connection_at_home_leaves_the_window_unread_and_a_public_one_does_not() {
+    let server = ModelServer::start(usize::MAX);
+    let (url, requests, asked) =
+        (server.url.clone(), Arc::clone(&server.requests), Arc::clone(&server.asked));
+    with_campaign("home-address", &server, Some(200_000), |game| async move {
+        let at_home = json!({"unread": true, "asks": false});
+        for address in [url.as_str(), "http://192.168.1.20:1234/v1", "http://games-room.lan:1234/v1"] {
+            declare(&game.context, address, None).await;
+            asked.lock().unwrap().clear();
+            assert_eq!(game.size().await, at_home, "{address}");
+            assert!(asked.lock().unwrap().is_empty(), "{address}: the server is asked nothing");
+            declare(&game.context, address, Some(16_000)).await;
+            assert_eq!(game.size().await["too_large"], true, "{address}: measured against the limit set");
+        }
+        for address in ["https://models.example.com/v1", "http://203.0.113.7:1234/v1"] {
+            declare(&game.context, address, None).await;
+            assert_eq!(game.size().await, Json::Null, "{address}");
+        }
+        assert!(requests.lock().unwrap().is_empty(), "nothing is sent to the model");
+    })
+    .await;
+}
+
+/// On a model whose limit nobody has set, a refused opening says why, that the campaign is saved
+/// and where to set the limit, and Retry then starts that same campaign.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_opening_on_a_model_with_no_limit_says_where_to_set_one() {
+    for preset in ["custom", "llama_cpp"] {
+        let server = ModelServer::start(0);
+        let (url, room) = (server.url.clone(), Arc::clone(&server.room));
+        with_campaign(&format!("no-limit-{preset}"), &server, Some(200_000), |game| async move {
+            declare_as(&game.context, preset, &url, None).await;
+            let refusal = game.open().await.unwrap_err();
+            for words in [
+                "This model's context window is too small to start the campaign.",
+                "Your campaign is saved.",
+                "then press Retry.",
+                "Set this model's limit in Settings, Models: Model settings, Advanced model settings",
+            ] {
+                assert!(refusal.contains(words), "{preset}: {refusal}");
+            }
+            assert_eq!(game.index().await[0]["campaign_id"], game.campaign.as_str(), "it is still there");
+            room.store(usize::MAX, Ordering::SeqCst);
+            let started = game.retry(&game.opening, "retry-opening").await.unwrap();
+            assert!(!started["canonical"].as_array().unwrap().is_empty(), "{preset}: {started}");
+        })
+        .await;
+    }
 }
 
 /// The words of a refusal are true: Retry goes on once the model has room, for the opening and

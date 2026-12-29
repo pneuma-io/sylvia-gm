@@ -67,6 +67,7 @@ impl RuntimeHooks for OwnerRuntimes {
                 base_url: Data::Str(request.base_url.into()),
                 query: Data::Str(request.query.into()),
                 limit: Data::Int(request.limit),
+                only_model: Some(request.query.into()),
                 ..Discover::default()
             };
             discover_provider_models(
@@ -174,6 +175,10 @@ impl ProviderResolver for OwnerProviders {
 
     fn window_was_read(&self, model_id: &str) -> bool {
         self.resolver().is_ok_and(|resolver| resolver.window_was_read(model_id))
+    }
+
+    fn at_home_address(&self, model_id: &str) -> bool {
+        self.resolver().is_ok_and(|resolver| resolver.at_home_address(model_id))
     }
 
     fn model_choices(&self) -> BoxFuture<'_, CodedResult<Vec<Json>>> {

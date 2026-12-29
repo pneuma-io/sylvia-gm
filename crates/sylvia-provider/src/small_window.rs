@@ -39,7 +39,8 @@ pub fn opening_refused(window: Option<i64>, needed: i64) -> String {
         None => format!(
             "This model's context window is too small to start the campaign. Sylvia needs about {about} tokens. Your \
              campaign is saved. Load the model with a larger context window or choose another model, then press \
-             Retry."
+             Retry. Set this model's limit in Settings, Models: Model settings, Advanced model settings, and \
+             Sylvia checks the size before a campaign starts."
         ),
     }
 }
@@ -92,7 +93,9 @@ mod tests {
         assert!(opening_refused(Some(32_768), 35_001)
             .contains("holds 32,768 tokens, and Sylvia needs about 36,000."));
         assert!(opening_refused(Some(32_768), 30_000).contains("needs more than that"));
-        assert!(opening_refused(None, 30_000).contains("Sylvia needs about 30,000 tokens."));
+        let unknown = opening_refused(None, 30_000);
+        assert!(unknown.contains("Sylvia needs about 30,000 tokens."));
+        assert!(unknown.contains("Set this model's limit in Settings"));
     }
 
     #[test]

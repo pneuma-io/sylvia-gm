@@ -18,17 +18,20 @@ the model's settings or the campaign's saved state changed, the campaign is open
 presses "Check again". For a model on the player's own computer that asks its server which models it
 has and how large a window it loaded, for at most five seconds and with nothing else waiting; no
 text of the campaign goes out. When that server is silent, or answers without a size, the card stays
-and says so, and the opening never starts by itself. A model that isn't on a local server and has no
-window to compare, such as one that runs through Claude Code or Codex, starts the opening once the
-player chooses it. In the Trash the card is hidden and nothing is measured or started; Restore
-brings it back, and permanent deletion removes the waiting start.
+and says so, and the opening never starts by itself. A model on the player's own computer or network
+that was added as a custom connection, with no limit set, keeps the card too; it has no "Check
+again", because Sylvia has nothing to ask such a server, and a limit set in Settings is measured at
+once. A model anywhere else that has no window to compare, such as one that runs through Claude Code
+or Codex, starts the opening once the player chooses it. In the Trash the card is hidden and nothing
+is measured or started; Restore brings it back, and permanent deletion removes the waiting start.
 
 A model that LM Studio, or another local server, loads again with a different window is used with that
 window from the next reply on. Before, Sylvia kept the window it first read until it was restarted.
 
 When the model's server refuses a request that cannot be shortened, the player reads the window's
 size and what to do: load the model with a larger window or choose another, then press Retry (in a
-Builder chat, send the message again). `/compact` on a chat with nothing to shorten says that.
+Builder chat, send the message again). `/compact` on a chat with nothing to shorten says that. When
+nobody has set the model's limit, a refused opening also says where to set it.
 
 The code is `opening_size` in `crates/sylvia-agent/src/provider_session/opening_size.rs`,
 `small_window` in `sylvia-provider`, and `cannot_shorten` in `working_context.rs`.
