@@ -1,12 +1,14 @@
 // The panel buttons after a reply, on an SRD Lite campaign: real rendered UI, the Rust host and owner, and
 // a stand-in model that takes three seconds over every answer. Between replies Sylvia works on the chat by
-// itself, and once the chat is long enough it has the model shorten it, which takes seconds. The browser session crates/sylvia-compare/browser/srd-lite-buttons-after-reply.session.json
-// starts the campaign (Rift Awakening) on a small window and names it here.
+// itself, and once the chat is long enough it has the model shorten it, which takes seconds. The browser
+// session crates/sylvia-compare/browser/srd-lite-buttons-after-reply.session.json starts the campaign
+// (Rift Awakening) on a small window and names it here.
 //
 // First the player only writes messages. After every reply the buttons that were on before it must be on
 // again with nothing clicked, and stay on, until one of the replies was followed by a shortening. Then the
 // player presses a button as soon as each reply has ended. Every press goes through, and the chat is still
-// shortened, by the replies themselves.
+// shortened, by the replies themselves. Last, every reply ends with a question from the rules, and the player
+// answers it at once: the Game Master goes on from every answer with nothing typed.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -18,7 +20,45 @@ const campaignId = process.env.SYLVIA_TEST_CAMPAIGN_ID;
 const shots = process.env.SYLVIA_WEBUI_QA_OUTPUT;
 /** More than the window needs: about six messages of this length pass the line. */
 const REPLIES = 14;
+const COMPANION = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '../app-data/campaign/ready-campaigns.json'), 'utf8'),
+).campaigns.find((/** @type {{id: string}} */ campaign) => campaign.id === 'rift-awakening').party[1].character
+  .participant.name;
 const STORY = 'The road bent north along the river, and I told the others what the ferryman had said. ';
+
+/** @param {string} tool @param {object} args */
+const call = (tool, args) => `[call:${tool} ${JSON.stringify(args)}]`;
+/** The player's bard gives the companion a die to add to a roll. @param {string} player @param {string} companion */
+const givesADie = (player, companion) =>
+  call('use_srd_bardic_inspiration', {
+    actor: player,
+    actor_state: player,
+    ally_state: companion,
+    ally_distance: 10,
+    ally_can_see_or_hear_bard: true,
+  });
+/** The companion fails a check nobody can pass, and the rules ask whether to add the die. @param {string} companion */
+const failsACheck = (companion) =>
+  call('d20_test', {
+    actor: companion,
+    actor_state: companion,
+    kind: 'ability_check',
+    skill: 'athletics',
+    ability: 'strength',
+    target_number: 40,
+    circumstantial_modifier: 0,
+    advantage: false,
+    disadvantage: false,
+  });
+/** The player's character and the first companion. @param {import('playwright').Page} page */
+async function partyIds(page) {
+  const panels = await command(page, 'campaign_panels', { campaign_id: campaignId });
+  const player = panels.player_control?.focused_actor_id || panels.player_control?.actors?.[0]?.id;
+  const members = panels.surfaces.flatMap((/** @type {any} */ surface) => surface.data?.participants || []);
+  const companion = members.find((/** @type {any} */ member) => member.data?.name === COMPANION)?.id;
+  assert.ok(player && companion, `the party's ids: ${player}, ${companion}`);
+  return { player, companion };
+}
 
 /** @param {import('playwright').Page} page @param {string} method @param {object} params */
 async function command(page, method, params) {
@@ -187,6 +227,31 @@ test('the panel buttons are on and work as soon as a reply has ended, also while
     console.log(`pressed as each reply ended: ${pressed.join('; ')}`);
     assert.ok(pressed.length > 0, 'a button was pressed');
     assert.ok((await shortenings(page, sessionId)) > done, 'the presses did not keep the chat from being shortened');
+
+    // Every reply now ends at a question. The die is kept each time, so the next check asks again.
+    const { player, companion } = await partyIds(page);
+    const shortened = await shortenings(page, sessionId);
+    let answers = 0;
+    for (let reply = 1; reply <= REPLIES && (await shortenings(page, sessionId)) === shortened; reply += 1) {
+      await page.waitForFunction(() => !document.getElementById('player-input').disabled);
+      const asks = `${reply === 1 ? givesADie(player, companion) : ''} ${failsACheck(companion)}`;
+      await page.locator('#player-input').fill(`Night ${reply}. ${STORY.repeat(140)} ${asks}`);
+      const ended = answerTo(page, ['submit_session_input'], `Night ${reply}. `);
+      await page.locator('#send-btn').click();
+      await ended;
+      const card = page.locator('.mechanics-choice-card');
+      const saved = answerTo(page, ['resolve_mechanics_choice']);
+      const told = answerTo(page, ['submit_session_input'], '"automaticResponse":true');
+      for (const later of [saved, told]) later.catch(() => {});
+      await card.getByRole('button', { name: 'Keep it for later', exact: true }).click();
+      await saved;
+      const asked = (await told).params;
+      assert.equal(JSON.stringify(asked).includes('Night'), false, 'nothing was typed');
+      answers += 1;
+      await page.locator('#stop-btn').waitFor({ state: 'hidden', timeout: 120000 });
+    }
+    console.log(`questions answered as their reply ended, each gone on from: ${answers}`);
+    assert.ok((await shortenings(page, sessionId)) > shortened, 'the chat was past its line while questions were answered');
     assert.deepEqual(errors, []);
   } catch (error) {
     if (shown && shots) {

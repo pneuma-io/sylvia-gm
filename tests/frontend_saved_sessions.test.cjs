@@ -143,7 +143,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
     navigator: { clipboard: { writeText: async (text) => { clipboard.push(text); } } },
     document, sessionStorage: storage, localStorage: storage,
     crypto: webcrypto, console, AbortController,
-    setInterval: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; },
+    setInterval: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms, repeats: true }); return id; },
     clearInterval: (id) => timers.delete(id),
     setTimeout: (fn, ms) => { const id = ++timerId; timers.set(id, { fn, ms }); return id; },
     clearTimeout: (id) => timers.delete(id),
@@ -161,7 +161,7 @@ function harness(savedStorage = new Map(), { shippedDom = false } = {}) {
       'signalActiveStreamDisconnect', 'restoreDisconnectedStream', 'renderBuilderSession',
       'renderDMSession', 'ensureSessionActivity', 'finalizeSelectedConstruction', 'renameBuilderChat',
       'deleteBuilderChat', 'setBuilderArchived', 'setCampaignArchived', 'renderHome', 'renderBuilderChatRail',
-      'deleteReusableLibraryEntry', 'respondToPlayerAction', 'openBuilderMode',
+      'deleteReusableLibraryEntry', 'respondToPlayerAction', 'goOnNow', 'openBuilderMode',
       'showSettingsTab', 'closeSettings', 'updateChatGPTConnection', 'selectChatGPTModel',
       'refreshAdminAudit', 'exportAdminAudit', 'selectDiscoveredProviderModel', 'exportSelectedCampaign',
       'toggleAdminAudit', 'copyVisibleAdminAudit',
@@ -2472,6 +2472,122 @@ test('automatic action response retains its campaign and both unsent drafts afte
   await h.openCampaign('campaign', 'gm');
   assert.equal(h.node('player-input').value, 'My next unsent action');
   assert.equal(h.node('ooc-input').value, 'My unsent OOC note');
+});
+
+/**
+ * A chat whose Game Master has a saved answer to go on from. `owner` says what holds the campaign and what the
+ * panels offer; `ask` begins the page's asking, and `next` lets it ask once more.
+ */
+async function answeredQuestion() {
+  const h = harness();
+  configureGM(h);
+  await h.openCampaign('campaign', 'gm');
+  const owner = { busy: false, held: false, panelReads: 0,
+    offer: { action_id: 'roll', session_id: 'gm', automatic: true, available: true } };
+  h.state.bridge.display_changes = async () => ({ epoch: 'e', campaign: 1, gated: 0, busy: owner.busy, held: owner.held });
+  h.state.bridge.campaign_panels = async () => {
+    owner.panelReads += 1;
+    return { campaign_id: 'campaign', revision: 1, surfaces: [], response_action: owner.offer };
+  };
+  return { h, owner,
+    story: () => h.node('chronology').dataset.chronologyHtml || '',
+    ask() {
+      const before = new Set(h.timers.keys());
+      return { before, done: h.respondToPlayerAction('campaign', 'gm', 'roll') };
+    },
+    /** Lets the pause before the next question to the owner pass. */
+    async next(asking) {
+      await h.flush();
+      const [id, timer] = [...h.timers].filter(([key, { ms, repeats }]) =>
+        !repeats && ms >= 500 && ms <= 5000 && !asking.before.has(key)).at(-1) || [];
+      assert.ok(timer, 'the page asks again');
+      h.timers.delete(id);
+      timer.fn();
+      await h.flush();
+    } };
+}
+
+test('the Game Master goes on from an answer as soon as Sylvia is free, with nothing typed', async () => {
+  const { h, owner, ask, next } = await answeredQuestion();
+  owner.busy = true;
+  const reads = owner.panelReads;
+  const asking = ask();
+  await next(asking);
+  await next(asking);
+  assert.equal(h.calls.submissions.length, 0);
+  assert.equal(owner.panelReads, reads, 'the panels are not read while they can say nothing certain');
+  assert.match(h.node('session-status-text').textContent, /Game Master goes on in a moment/);
+  owner.busy = false;
+  owner.held = true;
+  await next(asking);
+  assert.equal(h.calls.submissions.length, 0, 'a reply that is not over yet is waited for');
+  owner.held = false;
+  owner.offer = { ...owner.offer, available: false };
+  await next(asking);
+  assert.equal(h.calls.submissions.length, 0);
+  owner.offer = { ...owner.offer, available: true };
+  await next(asking);
+  assert.equal(h.calls.submissions.length, 1);
+  const [command] = h.calls.submissions;
+  assert.deepEqual([command.player_action_id, command.automatic_response, command.user_text], ['roll', true, '']);
+  h.pending.get(command.attempt_id).resolve({ status: 'completed' });
+  await asking.done;
+  assert.equal(h.calls.submissions.length, 1);
+});
+
+test('the page says that the Game Master has not gone on, and Go on asks at once', async () => {
+  const { h, owner, ask, next, story } = await answeredQuestion();
+  owner.offer = { ...owner.offer, available: false };
+  const asking = ask();
+  for (let n = 0; n < 6 && !story().includes('data-action="go-on"'); n += 1) {
+    assert.equal(h.calls.submissions.length, 0);
+    await next(asking);
+  }
+  assert.match(story(), /Your action is saved, but the Game Master hasn’t gone on yet\./);
+  assert.match(story(), /data-action="go-on">Go on</);
+  // The buttons are the player's again, and the page still asks by itself.
+  await asking.done;
+  await next(asking);
+  assert.equal(h.calls.submissions.length, 0);
+  const pressed = h.goOnNow('gm');
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 1);
+  assert.equal(h.calls.submissions[0].player_action_id, 'roll');
+  owner.offer = null;
+  h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
+  await pressed;
+  await h.renderDMSession('campaign', 'gm');
+  assert.doesNotMatch(story(), /go-on/);
+});
+
+test('a request the owner did not take gives the player the button again', async () => {
+  const { h, ask, story } = await answeredQuestion();
+  const asking = ask();
+  await h.flush();
+  assert.equal(h.calls.submissions.length, 1);
+  h.pending.get(h.calls.submissions[0].attempt_id)
+    .reject(new Error('direct_action_in_progress: A player action is still resolving'));
+  await asking.done;
+  await h.flush();
+  assert.match(story(), /data-action="go-on">Go on</);
+  assert.equal(h.calls.submissions.length, 1, 'nothing is sent again by itself');
+});
+
+test('a typed message takes the place of the reply the page was still asking for', async () => {
+  const { h, owner, ask, next } = await answeredQuestion();
+  owner.busy = true;
+  const asking = ask();
+  await next(asking);
+  h.node('player-input').value = 'I go on.';
+  const typed = h.submitInput('I go on.');
+  await h.flush();
+  assert.deepEqual(h.calls.submissions.map((command) => command.user_text), ['I go on.']);
+  owner.busy = false;
+  await next(asking);
+  await asking.done;
+  h.pending.get(h.calls.submissions[0].attempt_id).resolve({ status: 'completed' });
+  await typed;
+  assert.equal(h.calls.submissions.length, 1);
 });
 
 test('on-request actions wait for an explicit response without consuming typed input', async () => {
