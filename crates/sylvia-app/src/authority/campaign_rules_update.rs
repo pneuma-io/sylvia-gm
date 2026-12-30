@@ -1184,15 +1184,18 @@ fn tool_equal(a: &ToolDeclaration, b: &ToolDeclaration) -> bool {
         && same_value(&Json::Object(a.input_schema.clone()), &Json::Object(b.input_schema.clone()))
 }
 
-/// A surface's actions as saved buttons, pins and queued steps depend on them: each without its
-/// declared cost, which only words the reason the panels give when it can't be taken.
+/// A surface's actions as saved buttons, pins and queued steps depend on them: each without what the
+/// panels read anew whenever they ask about it. That is its declared cost, which only words the reason
+/// it can't be taken, who has it (`granted_when`), and what it asks the player to pick (`choices`).
 fn action_contracts(surface: &SurfaceDeclaration) -> Vec<Json> {
     surface
         .actions
         .iter()
         .map(|action| {
             let mut contract = action.clone();
-            contract.shift_remove("cost");
+            for read_anew in ["cost", "granted_when", "choices"] {
+                contract.shift_remove(read_anew);
+            }
             Json::from(contract)
         })
         .collect()

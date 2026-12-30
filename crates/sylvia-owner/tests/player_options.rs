@@ -889,42 +889,52 @@ fn a_press_takes_only_what_the_choices_offer() {
     });
 }
 
+/// The crew's queue of `steps`, saved.
+async fn queue_of(store: &StoreHandle, mut steps: Vec<J>) -> JsonMap {
+    let session = SessionRecord::new(SessionRecordFields {
+        session_id: "crew-session".into(),
+        campaign_id: Some(CAMPAIGN.into()),
+        role: WriterRole::Dm,
+        provider_id: "stand-in".into(),
+        model_id: "stand-in".into(),
+        status: SessionStatus::Active,
+        ..SessionRecordFields::default()
+    })
+    .unwrap();
+    let known = store.session_record("crew-session").await.is_ok();
+    if !known {
+        store.call(move |store| store.create_agent_session(&session)).await.unwrap();
+    }
+    let revision = snapshots::snapshot(store, CAMPAIGN).await.unwrap().state.revision;
+    for (index, step) in steps.iter_mut().enumerate() {
+        step["step_id"] = json!(format!("step-{index}"));
+    }
+    let owner = AuthoritySequences::new(store, OWNER);
+    let request = ComposeRequest {
+        campaign_id: CAMPAIGN.into(),
+        session_id: "crew-session".into(),
+        sequence_id: format!("queue-{}", QUEUES.fetch_add(1, std::sync::atomic::Ordering::Relaxed)),
+        expected_revision: J::from(revision),
+        steps: J::Array(steps),
+        expected_version: J::from(0),
+    };
+    compose_action_sequence(&owner, &request, false).await.unwrap()
+}
+
+static QUEUES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// Two queued steps of one control that differ only in what was picked read differently.
 #[test]
 fn a_queued_step_is_named_with_its_picks() {
     runtime().block_on(async {
         let directory = scratch("options-named");
         let (store, thread) = crew(directory.path()).await;
-        let session = SessionRecord::new(SessionRecordFields {
-            session_id: "crew-session".into(),
-            campaign_id: Some(CAMPAIGN.into()),
-            role: WriterRole::Dm,
-            provider_id: "stand-in".into(),
-            model_id: "stand-in".into(),
-            status: SessionStatus::Active,
-            ..SessionRecordFields::default()
-        })
-        .unwrap();
-        store.call(move |store| store.create_agent_session(&session)).await.unwrap();
-        let revision = snapshots::snapshot(&store, CAMPAIGN).await.unwrap().state.revision;
-        let mut steps = vec![
+        let steps = vec![
             toll("ann", json!({"peal": "alarm", "times": 2, "words": "Fog ahead"})),
             toll("ann", json!({"peal": "vesper", "times": 1})),
             step("pull-oar", "ann"),
         ];
-        for (index, step) in steps.iter_mut().enumerate() {
-            step["step_id"] = json!(format!("step-{index}"));
-        }
-        let owner = AuthoritySequences::new(&store, OWNER);
-        let request = ComposeRequest {
-            campaign_id: CAMPAIGN.into(),
-            session_id: "crew-session".into(),
-            sequence_id: "queue".into(),
-            expected_revision: J::from(revision),
-            steps: J::Array(steps),
-            expected_version: J::from(0),
-        };
-        let queue = compose_action_sequence(&owner, &request, false).await.unwrap();
+        let queue = queue_of(&store, steps).await;
         let labels: Vec<&str> =
             queue["steps"].as_array().unwrap().iter().map(|step| step["label"].as_str().unwrap()).collect();
         assert_eq!(labels, ["Toll: The Alarm, 2 times, Fog ahead", "Toll: Vespers", "Pull"]);
@@ -1143,6 +1153,50 @@ fn what_a_queued_step_gives_opens_the_controls_behind_it() {
     });
 }
 
+/// The bell's rules with a check on what a peal comes to, worked out from the peal in two steps.
+fn with_a_long_peal() -> String {
+    let family = "  toll:\n    parameters:\n";
+    assert!(SOURCE.contains(family));
+    let checked = "  toll:
+    metadata:
+      player_controls:
+        actor_parameter: rower
+        calculations:
+        - set: {field: _strokes, value: 'definitions.peals[peal].most'}
+        - set: {field: _tiring, value: _strokes > 2}
+        checks:
+        - {condition: _tiring == false, reason: That peal is too long.}
+        - {condition: rower.rank < 9, reason: An admiral tolls nothing.}
+    parameters:
+";
+    SOURCE.replace(family, checked)
+}
+
+/// A check on a value worked out from a pick waits for the pick: the button is lit, and each value
+/// says for itself whether it can be picked.
+#[test]
+fn a_check_on_a_value_worked_out_from_a_pick_waits_for_the_pick() {
+    runtime().block_on(async {
+        let directory = scratch("options-worked-out");
+        let (store, thread) = crew_on(directory.path(), &with_a_long_peal()).await;
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        let toll = option(character(&options, "ann"), "toll-the-peal").unwrap();
+        assert_eq!((&toll["available"], &toll["reason"]), (&json!(true), &J::Null));
+        let peals = toll["choices"]["peal"]["values"].as_array().unwrap();
+        let shown: Vec<(J, J)> =
+            peals.iter().map(|value| (value["label"].clone(), value["reason"].clone())).collect();
+        assert_eq!(
+            shown,
+            vec![
+                (json!("The Alarm"), json!("That peal is too long.")),
+                (json!("Vespers"), J::Null),
+                (json!("The Cracked Bell"), json!("The bell is cracked.")),
+            ]
+        );
+        close(store, thread).await;
+    });
+}
+
 /// The crew's rules with a newer button that stands in for "Hail the shore": a mate waves a flag, by
 /// a tool on offer once the flags are out. "Unpack the flags" gets them out.
 fn with_a_newer_hail(hail_granted: &str) -> String {
@@ -1348,6 +1402,47 @@ fn a_saved_campaign_takes_an_update_whose_newer_control_stands_in() {
             let PlayerActionAnswer::Receipt(receipt) = answer else { panic!("{action} asks nothing") };
             assert_eq!(receipt.status, ActionStatus::Committed, "{action}");
         }
+        close(store, thread).await;
+    });
+}
+
+/// Who has a button and what it asks for are read from the rules the campaign is on, so a saved
+/// campaign takes an update that changes either, and shows the buttons as the new rules have them.
+#[test]
+fn a_saved_campaign_takes_an_update_that_says_who_has_a_button_and_what_it_asks() {
+    use sylvia_app::authority::campaign_rules_update::{adopt_campaign_rules_update, RulesUpdateAdoption};
+    use sylvia_app::authority::turns;
+    const PULL: &str =
+        "    intent: pull_oar\n    params: {}\n    bindings: {rower: actor}\n    granted_when: 'true'\n";
+    const TOLL: &str = "      words: {text: {max: 'definitions.peals[peal].cry'}, per: peal}\n";
+    const WORD: &str = "    choices:\n      word: {from: definitions.flags, label: value}\n";
+    let without_who = |text: &str| text.replace("    granted_when: 'true'\n", "");
+    runtime().block_on(async {
+        let directory = scratch("options-granted-update");
+        // The present rules say neither who pulls nor what the word is.
+        let present = SOURCE.replacen(PULL, &without_who(PULL), 1).replacen(WORD, "", 1);
+        assert_ne!(present, SOURCE);
+        let (store, thread) = crew_on(directory.path(), &present).await;
+        turns::complete_turn(&store, CAMPAIGN, TURN).await.unwrap();
+        let mates_only = PULL.replace("'true'", "actor_state.rank >= 2");
+        let newer = revised("1.5.0", &[(PULL, &mates_only), (TOLL, "")]);
+        let (candidate, preview) = update_to(&store, &newer).await;
+        assert_eq!((&preview["conflicts"], &preview["compatible"]), (&json!([]), &json!(true)));
+        let adoption = RulesUpdateAdoption {
+            campaign_id: CAMPAIGN,
+            candidate_id: &candidate,
+            activation_id: "say-who-pulls",
+            expected_revision: preview["expected_revision"].as_i64().unwrap(),
+            expected_lock_id: preview["expected_lock_id"].as_str().unwrap(),
+            confirmation: preview["confirmation"].as_str().unwrap(),
+        };
+        adopt_campaign_rules_update(&store, &adoption).await.unwrap();
+        turns::open_turn(&store, CAMPAIGN, "scenario-turn-1").await.unwrap();
+        let options = json!(player_options(&store, &nothing_bundled(), CAMPAIGN, &json!([])).await.unwrap());
+        let shown = |who: &str, action: &str| option(character(&options, who), action).cloned();
+        assert!(shown("ann", "pull-oar").is_some() && shown("bo", "pull-oar").is_none(), "{options:#}");
+        let asks = |action: &str, input: &str| shown("ann", action).unwrap()["choices"].get(input).is_some();
+        assert!(asks("pass-the-word", "word") && !asks("toll-the-peal", "words"));
         close(store, thread).await;
     });
 }

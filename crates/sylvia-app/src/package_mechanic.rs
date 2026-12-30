@@ -1032,10 +1032,12 @@ fn condition_holds(expression: &str, ctx: &ExecutionContext<'_>) -> Control<bool
 }
 
 /// The declared physical queries and local scalar calculations, without effects or dice. Each
-/// query's resolved input is returned, for a map preview.
+/// query's resolved input is returned, for a map preview. A calculation that reads an input still to
+/// pick (`open`) waits for the pick, and its name joins `open`: what reads it waits too.
 fn prepare_player_control_values(
     policy: &PlayerControls,
     ctx: &mut ExecutionContext<'_>,
+    open: &mut BTreeSet<String>,
 ) -> Control<JsonMap> {
     let mut resolved_queries = JsonMap::new();
     for declaration in &policy.queries {
@@ -1072,6 +1074,10 @@ fn prepare_player_control_values(
             return Err(ControlError::Other);
         }
         let condition = calculation.condition.as_deref().unwrap_or("true");
+        if reads_open(expression, open) || reads_open(condition, open) {
+            open.insert(name.to_owned());
+            continue;
+        }
         let mut value = Value::None;
         if condition_holds(condition, ctx)? {
             value = ctx
@@ -1653,9 +1659,10 @@ impl PlayerActionChecker {
                 Prepared::Context(ctx) => ctx,
             };
             told.cost.clone_from(&ctx.extras.cost);
-            prepare_player_control_values(&inner.policy, &mut ctx)?;
+            let mut open = open.clone();
+            prepare_player_control_values(&inner.policy, &mut ctx, &mut open)?;
             for check in &inner.policy.checks {
-                if reads_open(&check.condition, open) {
+                if reads_open(&check.condition, &open) {
                     continue;
                 }
                 if !condition_holds(&check.condition, &ctx)? {
@@ -1777,7 +1784,7 @@ impl PlayerActionPreviewer {
                 Prepared::Result(_) => return Ok(None),
                 Prepared::Context(ctx) => ctx,
             };
-            let queries = prepare_player_control_values(policy, &mut ctx)?;
+            let queries = prepare_player_control_values(policy, &mut ctx, &mut BTreeSet::new())?;
             let mut calculated = Vec::new();
             for calculation in &policy.calculations {
                 let name = &calculation.field;
