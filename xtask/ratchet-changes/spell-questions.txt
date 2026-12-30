@@ -1,0 +1,3 @@
+# The played scenarios of a Cast a spell button that asks for what its spell leaves open name the SRD
+# Lite spells, inputs and picks they play.
+ruleset-names crates/sylvia-owner +43
