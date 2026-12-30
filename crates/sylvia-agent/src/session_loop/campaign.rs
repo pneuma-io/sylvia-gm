@@ -46,7 +46,8 @@ use sylvia_domain::authority::{
 use sylvia_domain::json_read::python_text;
 use sylvia_domain::provider_records::ProviderPrivateRecord;
 use sylvia_domain::session::{
-    ContentKind, SessionContext, SessionMessage, SessionMessageKind, SessionRecord,
+    ContentKind, SessionContext, SessionMessage, SessionMessageKind, SessionRecord, COMPACTION_REQUEST_ID,
+    COMPACTION_TERMINAL_ID, MECHANICS_ACTIVITY_ID,
 };
 use sylvia_provider::BoxFuture;
 

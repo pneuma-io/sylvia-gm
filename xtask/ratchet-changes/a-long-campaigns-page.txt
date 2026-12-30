@@ -1,0 +1,3 @@
+# The page's own test presses a panel of its own ruleset and looks at a result's reply. Two lines have the
+# app's own word for a panel, `surface_id`, and one asks a value `is_object`; bundled packages use both words.
+ruleset-names crates/sylvia-owner +3

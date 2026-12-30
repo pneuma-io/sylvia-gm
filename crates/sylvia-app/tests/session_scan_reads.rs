@@ -45,6 +45,12 @@ fn database(name: &str) -> PathBuf {
     std::fs::create_dir_all(&folder).unwrap();
     let file = folder.join("authority.sqlite3");
     std::fs::write(&file, bytes).unwrap();
+    // Some of these databases hold one reply link with an id written by hand. Sylvia finds a link by
+    // the form every version has saved it under, so the copy read here gets an id of that form.
+    let connection = Connection::open(&file).unwrap();
+    let rename = "UPDATE agent_session_messages SET message_id = 'mechanics-activity-attempt-1-action-1' \
+                  WHERE message_id = 'activity-1'";
+    connection.execute(rename, []).unwrap();
     file
 }
 

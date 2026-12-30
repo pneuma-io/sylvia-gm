@@ -857,7 +857,7 @@ impl CampaignSessionLoop {
             ("action_id", json!(action_id)),
             ("activity", Json::Object(activity)),
         ]);
-        let message_id = format!("mechanics-activity-{}-{action_id}", ids.attempt_id);
+        let message_id = format!("{MECHANICS_ACTIVITY_ID}{}-{action_id}", ids.attempt_id);
         self.owner
             .append_agent_message(ids.session_id, &message_id, SessionMessageKind::Evidence, &content)
             .await

@@ -12,8 +12,8 @@ use crate::rows::{named_rows, parse, stored_int, stored_text, Named};
 use crate::schema::CAMPAIGN_SCHEMA_VERSION;
 use rusqlite::types::Value;
 use rusqlite::Connection;
-use sylvia_base::json::{self, Dump};
-use sylvia_base::{Json, JsonMap};
+use std::collections::BTreeSet;
+use sylvia_base::JsonMap;
 use sylvia_domain::authority::{
     ActionRecord, ActionStatus, CampaignContinuityView, CampaignDisplaySnapshot, CampaignHead,
     CampaignSnapshot, CampaignState, CanonicalEvent, CanonicalEventType, ConsequenceRecord, EventVisibility,
@@ -269,8 +269,7 @@ impl AuthorityStore {
 
     /// Of these actions, the one the campaign committed last.
     pub fn latest_action(&self, campaign_id: &str, action_ids: &[String]) -> StoreResult<Option<String>> {
-        let ids = Json::Array(action_ids.iter().map(|id| Json::from(id.as_str())).collect());
-        let ids = json::dumps(&ids, Dump::DEFAULT);
+        let ids = json_list(action_ids);
         let connection = self.connect()?;
         let found = rows(
             &connection,
@@ -413,6 +412,40 @@ fn read_head_on(connection: &Connection, campaign_id: &str, include_continuity: 
     Ok(Head { state, turns, continuity })
 }
 
+fn json_list(ids: &[String]) -> String {
+    crate::player_reads::json_list(&ids.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+/// The events after this one, led by the earlier calls of the actions they belong to. An action has one
+/// call, and the actions asked about are recent, so those are looked for from here back.
+fn events_after(connection: &Connection, campaign_id: &str, after: i64) -> StoreResult<Vec<CanonicalEvent>> {
+    let recent = each(
+        connection,
+        "SELECT * FROM canonical_events WHERE campaign_id = ? AND sequence > ? ORDER BY sequence",
+        &[&campaign_id, &after],
+        event,
+    )?;
+    let of = |calls: bool| -> BTreeSet<String> {
+        let events = recent.iter().filter(|event| !calls || event.event_type == CanonicalEventType::ToolCall);
+        events.filter_map(|event| event.action_id.clone()).collect()
+    };
+    let earlier: Vec<String> = of(false).difference(&of(true)).cloned().collect();
+    if earlier.is_empty() {
+        return Ok(recent);
+    }
+    let count = i64::try_from(earlier.len()).unwrap_or(i64::MAX);
+    let mut events = each(
+        connection,
+        "SELECT * FROM canonical_events WHERE campaign_id = ? AND sequence <= ? AND event_type = 'tool_call' \
+         AND action_id IN (SELECT value FROM json_each(?)) ORDER BY sequence DESC LIMIT ?",
+        &[&campaign_id, &after, &json_list(&earlier), &count],
+        event,
+    )?;
+    events.reverse();
+    events.extend(recent);
+    Ok(events)
+}
+
 fn read_snapshot_on(
     connection: &Connection,
     campaign_id: &str,
@@ -437,12 +470,21 @@ fn read_snapshot_on(
             )?;
         }
         Some(query) => {
-            if query.event_after.is_some()
-                || query.actions_after_revision.is_some()
-                || !query.action_ids.is_empty()
+            if query.actions_after_revision.is_none()
+                && (query.event_after.is_some() || !query.action_ids.is_empty())
             {
-                let ids = Json::Array(query.action_ids.iter().map(|id| Json::from(id.as_str())).collect());
-                let ids = json::dumps(&ids, Dump::DEFAULT);
+                // CROSS JOIN: each action is looked up by its id.
+                actions = each(
+                    connection,
+                    "SELECT actions.* FROM (SELECT action_id FROM canonical_events WHERE campaign_id = ?1 \
+                     AND sequence > ?2 UNION SELECT value FROM json_each(?3)) AS wanted \
+                     CROSS JOIN actions ON actions.campaign_id = ?1 AND actions.action_id = wanted.action_id \
+                     ORDER BY actions.resulting_revision, actions.action_id",
+                    &[&campaign_id, &query.event_after, &json_list(&query.action_ids)],
+                    action,
+                )?;
+            } else if query.actions_after_revision.is_some() {
+                let ids = json_list(&query.action_ids);
                 actions = each(
                     connection,
                     "SELECT * FROM actions WHERE campaign_id = ? AND (action_id IN (SELECT action_id FROM \
@@ -452,15 +494,8 @@ fn read_snapshot_on(
                     action,
                 )?;
             }
-            if query.event_after.is_some() {
-                events = each(
-                    connection,
-                    "SELECT * FROM canonical_events WHERE campaign_id = ? AND (sequence > ? OR \
-                     (event_type = 'tool_call' AND action_id IN (SELECT action_id FROM canonical_events \
-                     WHERE campaign_id = ? AND sequence > ?))) ORDER BY sequence",
-                    &[&campaign_id, &query.event_after, &campaign_id, &query.event_after],
-                    event,
-                )?;
+            if let Some(after) = query.event_after {
+                events = events_after(connection, campaign_id, after)?;
             }
         }
     }

@@ -9,17 +9,22 @@ use crate::campaigns::session_from_row;
 use crate::error::{authority, rejected, value_error, StoreError, StoreResult};
 use crate::json_text::{dump, field, json_string, session_payload};
 use crate::plans::{plan_from_row, read_plan};
-use crate::rows::{first, named_rows, parse, require_active_campaign, stored_text, value_int, Named};
+use crate::player_reads::{after_prefix, json_list};
+use crate::rows::{
+    first, named_rows, parse, require_active_campaign, stored_int, stored_text, value_int, Named,
+};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{text, Json, JsonMap};
 use sylvia_domain::authority::{owned_payload, LifecycleState, WriterRole};
 use sylvia_domain::session::{
     agent_session_payload_sha256, builder_chat_payload_sha256, BuilderChatRecord, BuilderDMHandoff,
-    CampaignPlan, ChildEvidence, SessionActivityBasis, SessionContext, SessionHistoryPage, SessionMessage,
-    SessionMessageKind, SessionRecord, SessionRecordFields, SessionStatus,
+    CampaignPlan, ChildEvidence, ContentKind, SessionActivityBasis, SessionContext, SessionHistoryPage,
+    SessionMessage, SessionMessageKind, SessionRecord, SessionRecordFields, SessionStatus,
+    CANONICAL_REFERENCE_ID, COMPACTION_REQUEST_ID, COMPACTION_TERMINAL_ID, MECHANICS_ACTIVITY_ID,
 };
 
 pub(crate) fn table_exists(connection: &Connection, name: &str) -> StoreResult<bool> {
@@ -877,12 +882,17 @@ impl AuthorityStore {
         session_id: &str,
         content_kind: &str,
     ) -> StoreResult<(SessionRecord, Option<SessionMessage>)> {
-        self.session_and_message(
-            session_id,
-            "kind = 'evidence' AND json_type(content_json, '$.kind') = 'text' \
-             AND json_extract(content_json, '$.kind') = ? ORDER BY sequence DESC LIMIT 1",
-            &[&content_kind],
-        )
+        self.ensure_session_schema()?;
+        let connection = self.connect()?;
+        connection.execute_batch("BEGIN")?;
+        let result = (|| {
+            let session = read_session(&connection, session_id)?;
+            let table = message_table(&session);
+            let mut newest = evidence_of_kinds(&connection, table, session_id, &[content_kind], true)?;
+            Ok((session, newest.pop()))
+        })();
+        let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
+        result
     }
 
     /// The session and the latest saved version of this queue, in one transaction. A version is
@@ -979,22 +989,11 @@ impl AuthorityStore {
         connection.execute_batch("BEGIN")?;
         let result = (|| -> StoreResult<Vec<SessionMessage>> {
             let session = read_session(&connection, session_id)?;
-            let kinds = Json::Array(content_kinds.iter().map(|kind| Json::from(*kind)).collect());
-            let kinds = sylvia_base::json::dumps(&kinds, sylvia_base::json::Dump::DEFAULT);
-            let (columns, rows) = named_rows(
-                &connection,
-                &format!(
-                    "SELECT * FROM {} WHERE session_id = ? AND kind = 'evidence' \
-                     AND json_type(content_json, '$.kind') = 'text' \
-                     AND json_extract(content_json, '$.kind') IN (SELECT value FROM json_each(?)) \
-                     ORDER BY sequence",
-                    message_table(&session)
-                ),
-                &[&session_id, &kinds],
-            )?;
+            let found =
+                evidence_of_kinds(&connection, message_table(&session), session_id, content_kinds, false)?;
             #[cfg(feature = "read-meter")]
-            crate::read_meter::saved_evidence(session_id, content_kinds, rows.len());
-            rows.into_iter().map(|values| message_from_row(&Named { columns: &columns, values })).collect()
+            crate::read_meter::saved_evidence(session_id, content_kinds, found.len());
+            Ok(found)
         })();
         let _ = connection.execute_batch(if result.is_ok() { "COMMIT" } else { "ROLLBACK" });
         result
@@ -1026,6 +1025,135 @@ impl AuthorityStore {
 
 // ---- Sessions part 2: display pages, activity bases, plans, review and child sessions ----
 
+/// How the ids begin of the records every request, call and event leaves in a chat, sorted. They are
+/// most of a long chat, and nothing else is saved under such an id.
+const EVERY_REQUEST_IDS: [&str; 8] = [
+    CANONICAL_REFERENCE_ID,
+    "claude-native-",
+    "context-",
+    "gm-system-contract-",
+    "inference-",
+    "local-window-",
+    MECHANICS_ACTIVITY_ID,
+    "wire-journal-",
+];
+
+/// What the player pressed or queued, and the replies to it: never saved under one of those ids.
+const PRESSES_AND_REPLIES: [ContentKind; 4] = [
+    ContentKind::ActionSequence,
+    ContentKind::GmTurnActivity,
+    ContentKind::PlayerActionResponse,
+    ContentKind::PlayerActionResponseRetry,
+];
+
+/// The chat's evidence of these content kinds, in sequence order, or only the newest of it. Presses
+/// and the replies to them are looked for between the ids of [`EVERY_REQUEST_IDS`], which are
+/// indexed, so the records of every request are not read for them.
+pub(crate) fn evidence_of_kinds(
+    connection: &Connection,
+    table: &str,
+    session_id: &str,
+    kinds: &[&str],
+    newest: bool,
+) -> StoreResult<Vec<SessionMessage>> {
+    let wanted = "kind = 'evidence' AND json_type(content_json, '$.kind') = 'text' \
+                  AND json_extract(content_json, '$.kind') IN (SELECT value FROM json_each(?2))";
+    let names = json_list(kinds);
+    if !kinds.iter().all(|kind| PRESSES_AND_REPLIES.iter().any(|known| known.as_str() == *kind)) {
+        let last = if newest { " DESC LIMIT 1" } else { "" };
+        let query =
+            format!("SELECT * FROM {table} WHERE session_id = ?1 AND {wanted} ORDER BY sequence{last}");
+        return messages_of(connection, &query, &[&session_id, &names]);
+    }
+    let mut sequences: Vec<i64> = Vec::new();
+    let mut from = String::new();
+    for upto in EVERY_REQUEST_IDS.iter().copied().chain(["\u{10FFFF}"]) {
+        let (_, rows) = named_rows(
+            connection,
+            &format!(
+                "SELECT sequence FROM {table} WHERE session_id = ? AND message_id >= ? AND message_id < ? \
+                 AND kind = 'evidence'"
+            ),
+            &[&session_id, &from, &upto],
+        )?;
+        for row in &rows {
+            sequences.push(stored_int(&row[0])?);
+        }
+        from = after_prefix(upto);
+    }
+    sequences.sort_unstable();
+    // CROSS JOIN: each of the messages is looked up by its place.
+    let query = format!(
+        "SELECT message.* FROM json_each(?3) AS place CROSS JOIN {table} AS message \
+         ON message.session_id = ?1 AND message.sequence = place.value WHERE {wanted} \
+         ORDER BY message.sequence"
+    );
+    let read = |places: &[i64]| {
+        let places = Json::from(places.to_vec()).to_string();
+        messages_of(connection, &query, &[&session_id, &names, &places])
+    };
+    if !newest {
+        return read(&sequences);
+    }
+    for sequence in sequences.iter().rev() {
+        let found = read(&[*sequence])?;
+        if !found.is_empty() {
+            return Ok(found);
+        }
+    }
+    Ok(Vec::new())
+}
+
+fn places(count: usize) -> String {
+    vec!["?"; count].join(",")
+}
+
+/// The activity first saved for each of these actions. The session's ids of this kind are read from
+/// the index of message ids, and then only the messages whose id ends with one of the actions.
+fn saved_activity(
+    connection: &Connection,
+    session_id: &str,
+    actions: HashSet<&str>,
+) -> StoreResult<HashMap<String, Option<String>>> {
+    let (_, ids) = named_rows(
+        connection,
+        "SELECT message_id FROM agent_session_messages \
+         WHERE session_id = ? AND message_id >= ? AND message_id < ?",
+        &[&session_id, &MECHANICS_ACTIVITY_ID, &after_prefix(MECHANICS_ACTIVITY_ID)],
+    )?;
+    let ids: Vec<String> = ids.iter().map(|row| stored_text(&row[0])).collect::<StoreResult<_>>()?;
+    let of_an_action = |id: &&String| id.match_indices('-').any(|(at, _)| actions.contains(&id[at + 1..]));
+    let ids: Vec<&String> = ids.iter().filter(of_an_action).collect();
+    let mut found = HashMap::new();
+    if ids.is_empty() {
+        return Ok(found);
+    }
+    let mut values: Vec<&dyn rusqlite::ToSql> = vec![&session_id];
+    values.extend(ids.iter().map(|id| *id as &dyn rusqlite::ToSql));
+    // `+sequence` keeps SQLite on the index of message ids.
+    let (columns, rows) = named_rows(
+        connection,
+        &format!(
+            "SELECT json_extract(content_json, '$.action_id') AS action_id, \
+             json_extract(content_json, '$.activity') AS activity FROM agent_session_messages \
+             WHERE session_id = ? AND message_id IN ({}) AND kind = 'evidence' \
+             AND json_extract(content_json, '$.kind') = 'mechanics_activity' ORDER BY +sequence",
+            places(ids.len())
+        ),
+        &values,
+    )?;
+    for values in rows {
+        let row = Named { columns: &columns, values };
+        let Value::Text(action_id) = row.get("action_id")? else { continue };
+        let activity = match row.get("activity")? {
+            Value::Null => None,
+            _ => Some(row.text("activity")?),
+        };
+        found.entry(action_id.clone()).or_insert(activity);
+    }
+    Ok(found)
+}
+
 /// Attach the saved execution link to each `tool_result` row, even when its evidence is on an older
 /// page.
 fn with_mechanics_activity(
@@ -1045,33 +1173,28 @@ fn with_mechanics_activity(
     if sequences.is_empty() {
         return Ok(messages);
     }
-    let placeholders = vec!["?"; sequences.len()].join(",");
     let session_id = &session.fields().session_id;
-    let mut values: Vec<&dyn rusqlite::ToSql> = vec![session_id, &campaign_id];
+    let mut values: Vec<&dyn rusqlite::ToSql> = vec![&campaign_id];
     values.extend(sequences.iter().map(|sequence| sequence as &dyn rusqlite::ToSql));
-    // The session's mechanics activity is read once, not once per result on the page:
-    // each result still takes the first activity saved for its action.
+    let mut results: Vec<(i64, String)> = Vec::new();
     let (columns, rows) = named_rows(
         connection,
         &format!(
-            "WITH saved AS MATERIALIZED (SELECT message.sequence, \
-             json_extract(message.content_json, '$.action_id') AS action_id, \
-             json_extract(message.content_json, '$.activity') AS activity \
-             FROM agent_session_messages AS message WHERE message.session_id = ? \
-             AND message.kind = 'evidence' \
-             AND json_extract(message.content_json, '$.kind') = 'mechanics_activity') \
-             SELECT event.sequence, (SELECT saved.activity FROM saved \
-             WHERE saved.action_id = event.action_id ORDER BY saved.sequence LIMIT 1) AS activity \
-             FROM canonical_events AS event WHERE event.campaign_id = ? \
-             AND event.sequence IN ({placeholders}) AND event.event_type = 'tool_result'"
+            "SELECT sequence, action_id FROM canonical_events WHERE campaign_id = ? \
+             AND sequence IN ({}) AND event_type = 'tool_result' AND action_id IS NOT NULL",
+            places(sequences.len())
         ),
         &values,
     )?;
-    let mut activity: Vec<(i64, JsonMap)> = Vec::new();
     for values in rows {
         let row = Named { columns: &columns, values };
-        if row.get("activity")? != &Value::Null {
-            activity.push((row.int("sequence")?, session_payload(&row.text("activity")?)?));
+        results.push((row.int("sequence")?, row.text("action_id")?));
+    }
+    let saved = saved_activity(connection, session_id, results.iter().map(|(_, id)| id.as_str()).collect())?;
+    let mut activity: Vec<(i64, JsonMap)> = Vec::new();
+    for (sequence, action_id) in &results {
+        if let Some(Some(saved)) = saved.get(action_id) {
+            activity.push((*sequence, session_payload(saved)?));
         }
     }
     messages
@@ -1121,27 +1244,37 @@ fn read_activity_basis(
 ) -> StoreResult<SessionActivityBasis> {
     let session = read_session(connection, session_id)?;
     let table = message_table(&session);
+    let builder = session.role() == WriterRole::Builder;
     // A compaction request is always evidence; the kind column spares the JSON of every other
-    // message.
-    let compaction =
-        "(kind = 'evidence' AND json_extract(content_json, '$.kind') = 'context_compaction_requested')";
+    // message. A Game Master's chat grows as long as the campaign, so there it is found by its id.
+    let requested =
+        "kind = 'evidence' AND json_extract(content_json, '$.kind') = 'context_compaction_requested'";
+    let compaction = if builder {
+        format!("({requested})")
+    } else {
+        format!(
+            "(message_id >= '{COMPACTION_REQUEST_ID}' AND message_id < '{}' AND {requested})",
+            after_prefix(COMPACTION_REQUEST_ID)
+        )
+    };
     let has_compaction = first(
         connection,
         &format!("SELECT 1 FROM {table} WHERE session_id = ? AND {compaction} LIMIT 1"),
         &[&session_id],
     )?
     .is_some();
-    let builder = session.role() == WriterRole::Builder;
     let inputs = if builder {
         format!("({compaction} OR kind = 'user' OR json_extract(content_json, '$.kind') = 'builder_start')")
     } else {
-        compaction.to_owned()
+        compaction
     };
+    // `+sequence` keeps SQLite on the index of message ids.
+    let newest = if builder { "sequence" } else { "+sequence" };
     let matching =
         if attempt_id.is_some() { " AND json_extract(content_json, '$.attempt_id') = ?" } else { "" };
     let query = format!(
         "SELECT * FROM {table} WHERE session_id = ? AND {inputs} \
-         AND json_type(content_json, '$.attempt_id') = 'text'{matching} ORDER BY sequence DESC LIMIT 1"
+         AND json_type(content_json, '$.attempt_id') = 'text'{matching} ORDER BY {newest} DESC LIMIT 1"
     );
     // Outside the Builder only a compaction request is an input: with none saved, none matches.
     let accepted = match attempt_id {
@@ -1158,15 +1291,17 @@ fn read_activity_basis(
         }
         (None, None) => None,
     };
+    let outcome =
+        if builder { String::new() } else { format!(" AND message_id = '{COMPACTION_TERMINAL_ID}' || ?2") };
     let terminal = match &selected {
         None => None,
         Some(attempt) => messages_of(
             connection,
             &format!(
-                "SELECT * FROM {table} WHERE session_id = ? AND kind = 'evidence' \
+                "SELECT * FROM {table} WHERE session_id = ?1{outcome} AND kind = 'evidence' \
                  AND json_extract(content_json, '$.kind') IN \
                  ('builder_attempt_terminal', 'context_compaction_terminal') \
-                 AND json_extract(content_json, '$.attempt_id') = ? ORDER BY sequence DESC LIMIT 1"
+                 AND json_extract(content_json, '$.attempt_id') = ?2 ORDER BY sequence DESC LIMIT 1"
             ),
             &[&session_id, attempt],
         )?
@@ -1236,20 +1371,35 @@ fn read_history_page(
     } else {
         Vec::new()
     };
-    let launch_messages = messages_of(
-        connection,
-        &format!(
-            "SELECT * FROM {table} WHERE session_id = ? AND kind = 'evidence' \
-             AND json_extract(content_json, '$.kind') IN \
-             ('creation_subflow_link', 'builder_launch_context') ORDER BY sequence DESC LIMIT 2"
-        ),
-        &[&session_id],
-    )?;
-    let latest_canonical = optional_int(
-        connection,
-        &format!("SELECT MAX(canonical_sequence) FROM {table} WHERE session_id = ?"),
-        &[&session_id],
-    )?;
+    // What a Builder chat was opened for; only Builder chats save it.
+    let launch_messages = if session.role() == WriterRole::Builder {
+        messages_of(
+            connection,
+            &format!(
+                "SELECT * FROM {table} WHERE session_id = ? AND kind = 'evidence' \
+                 AND json_extract(content_json, '$.kind') IN \
+                 ('creation_subflow_link', 'builder_launch_context') ORDER BY sequence DESC LIMIT 2"
+            ),
+            &[&session_id],
+        )?
+    } else {
+        Vec::new()
+    };
+    // The campaign's newest event the chat holds, found by its id there. A chat with no campaign
+    // holds none.
+    let latest_canonical = match session.campaign_id() {
+        Some(campaign_id) => optional_int(
+            connection,
+            &format!(
+                "SELECT (SELECT event.sequence FROM canonical_events AS event WHERE event.campaign_id = ? \
+                 AND EXISTS (SELECT 1 FROM {table} AS message WHERE message.session_id = ? \
+                 AND message.message_id = '{CANONICAL_REFERENCE_ID}' || event.sequence) \
+                 ORDER BY event.sequence DESC LIMIT 1)"
+            ),
+            &[&campaign_id, &session_id],
+        )?,
+        None => None,
+    };
     let story = match session.campaign_id() {
         Some(campaign_id) if session.role() == WriterRole::Dm => Some(campaign_id.to_owned()),
         _ => None,
@@ -1498,7 +1648,7 @@ impl AuthorityStore {
                 messages.push(append_message(
                     &connection,
                     session_id,
-                    &format!("canonical-{}", event.sequence),
+                    &format!("{CANONICAL_REFERENCE_ID}{}", event.sequence),
                     SessionMessageKind::CanonicalReference,
                     &owned_payload(&Json::Object(content))?,
                     Some(event.sequence),
