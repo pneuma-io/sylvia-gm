@@ -4807,11 +4807,20 @@ fn stab_of_a_dodger() -> Vec<J> {
     [rolled(20, &[15, 15]), rolled(6, &[1]), rolled(4, &[1])].concat()
 }
 
+/// What the player picks to put `mark` on `target`: Hex asks for the ability it hinders too.
+fn mark_on(mark: &str, target: &str) -> J {
+    if mark == "hex" {
+        json!({"target": target, "choices": {"rider_ability": "strength"}})
+    } else {
+        json!({"target": target})
+    }
+}
+
 /// A mark cast as a new campaign's first action lasts its printed hour. It adds its die on the turn
 /// it is cast and on the caster's next one, is up 599 rounds after the cast, and gone at 600.
 fn a_first_mark_lasts_its_hour(spell: &'static str) {
     let up = |spell: J| holds("neri", "concentration_spell_id", spell);
-    let mark = NeriCast::new(spell, "cast-spell", "spell_slot_1", json!({"target":"wolf-1"}))
+    let mark = NeriCast::new(spell, "cast-spell", "spell_slot_1", mark_on(spell, "wolf-1"))
         .wolf_at(5.0)
         .dice([rolled(20, &[15]), rolled(6, &[1]), rolled(4, &[1]), stab_of_a_dodger()].concat());
     let waits = |message: &str, rounds: i64, spell: J| {
@@ -4921,7 +4930,7 @@ impl MarkFight {
     }
 
     fn cast(&self, target: &str) -> NeriCast {
-        let mut cast = NeriCast::new(self.mark, "cast-spell", "spell_slot_1", json!({"target":target}));
+        let mut cast = NeriCast::new(self.mark, "cast-spell", "spell_slot_1", mark_on(self.mark, target));
         cast.class.1 = self.levels;
         cast
     }
@@ -18426,7 +18435,7 @@ fn veya_is_bitten(
             {"kind": "player_action", "confirm": true,
              "source": {"kind": "panel", "surface_id": "srd-coordinate-map", "action_id": "cast-spell"},
              "selection": {"map_revision": 1, "actor": "veya", "spell": "hex", "slot": "spell_slot_1",
-                           "target": "wolf-1"},
+                           "target": "wolf-1", "choices": {"rider_ability": "strength"}},
              "expect": [{"subject": "receipt", "path": ["status"], "equals": "committed"},
                         {"subject": "state", "path": [ENTITIES, "veya", "concentration_spell_id"], "equals": "hex"}]},
             {"kind": "gm_turn", "message": "I hold my ground.", "replies": [
