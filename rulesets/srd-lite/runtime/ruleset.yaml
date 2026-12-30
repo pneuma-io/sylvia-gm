@@ -46474,8 +46474,6 @@ definitions:
     war_pick: 500
     warhammer: 1500
     whip: 200
-  srd_map_cast_labels:
-    hex: Hex · curses Strength checks
   # What the Cast a spell button asks for, by spell: the input and the values the spell leaves to the caster.
   srd_cast_spell_picks:
     chromatic_orb:
@@ -374774,11 +374772,6 @@ tools:
               - set:
                   field: _castable_label
                   value: definitions.srd_lite_spell_display_names[_castable_spell]
-            - condition: _castable_spell in definitions.srd_map_cast_labels
-              on_true:
-              - set:
-                  field: _castable_label
-                  value: definitions.srd_map_cast_labels[_castable_spell]
             - set:
                 field: _castable_slots
                 value: []

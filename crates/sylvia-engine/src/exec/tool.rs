@@ -306,7 +306,7 @@ fn validate_params(
             if open {
                 continue;
             }
-            errors.push(format!("Missing required parameter '{name}'"));
+            errors.push(format!("{MISSING_INPUT} '{name}'"));
             continue;
         }
         if value == Value::None {
@@ -639,6 +639,9 @@ fn failure_with_context(
         ..ToolResult::failure(&ctx.current_tool, error, kind)
     })
 }
+
+/// How the reason begins for an input a tool needs and didn't get: words for whoever gives inputs by name.
+pub const MISSING_INPUT: &str = "Missing required parameter";
 
 /// Either a ready context or the result that ends the call before effects run.
 pub enum Prepared<'a> {

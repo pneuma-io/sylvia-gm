@@ -28,6 +28,8 @@ mod features;
 mod magic_items_plus_armor;
 #[path = "magic_items/plus_weapon.rs"]
 mod magic_items_plus_weapon;
+#[path = "srd_lite_scenarios/offered_spells.rs"]
+mod offered_spells;
 #[path = "srd_lite_scenarios/weapon_masteries.rs"]
 mod weapon_masteries;
 

@@ -133,6 +133,12 @@ impl RunNotes {
     }
 }
 
+/// What a player reads when a button leaves out an input the rules need: only the Game Master can name it. A
+/// refused action saves nothing, so nothing was used.
+const BUTTON_ASKS_TOO_LITTLE: &str =
+    "This button can't ask for everything this campaign's rules need. Nothing was \
+     used. Tell the Game Master in the chat what you want to do.";
+
 /// A Ruleset refusal, or a failure when its reason is not model-safe.
 fn rejected(reason: &str, reasons: &[String]) -> MechanicFailure {
     match DomainError::ruleset_precondition_rejected(reason, reasons) {
@@ -563,6 +569,15 @@ impl PackageMechanic {
             }
             if kind == Some("precondition") {
                 if let Some(error) = &result.error {
+                    let not_given = |input: &str| {
+                        inner.model_inputs.iter().any(|name| name == input)
+                            && context.parameters.get(input).is_none_or(Json::is_null)
+                    };
+                    let asks_too_little = error.contains(sylvia_engine::exec::tool::MISSING_INPUT)
+                        || hinted_input(error).is_some_and(not_given);
+                    if context.by_player && asks_too_little {
+                        return Err(rejected(BUTTON_ASKS_TOO_LITTLE, &[]));
+                    }
                     return Err(rejected(error, &result.failure_reasons));
                 }
             }
@@ -1718,6 +1733,11 @@ fn unmet_reason(result: &ToolResult, conditions: &Value) -> String {
     } else {
         reason.into()
     }
+}
+
+/// The input a refusal asks its reader to check.
+fn hinted_input(reason: &str) -> Option<&str> {
+    Some(reason.strip_suffix("'.")?.rsplit_once("Check input '")?.1)
 }
 
 fn without_input_hint(reason: &str) -> &str {
