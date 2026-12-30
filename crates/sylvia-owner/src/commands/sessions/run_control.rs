@@ -829,7 +829,7 @@ pub(crate) async fn handle_manual_retry_session(
 ) -> crate::dispatch_types::DispatchResult {
     use sylvia_domain::authority::WriterRole;
     let session_id = p.session_id.clone();
-    let context = ctx.store.session_context(&session_id).await.map_err(store_error)?;
+    let context = ctx.store.session_chat(&session_id).await.map_err(store_error)?;
     let next_reply = take_next_reply_leftover(ctx, context.session.fields(), true).await?;
     let fields = next_reply.fields;
     let effective = sylvia_domain::session::SessionRecord::new(fields.clone())

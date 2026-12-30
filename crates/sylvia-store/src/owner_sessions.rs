@@ -86,17 +86,30 @@ impl StoreHandle {
         self.with_interview(context).await
     }
 
-    /// [`StoreHandle::session_context`] now, given the same chat read earlier: only the messages
-    /// saved since are read.
-    pub async fn session_context_since(&self, earlier: SessionContext) -> StoreResult<SessionContext> {
+    /// The session's chat as a reply reads it: [`StoreHandle::session_context`] without the copies
+    /// of what each request sent.
+    pub async fn session_chat(&self, session_id: &str) -> StoreResult<SessionContext> {
         let _operation = self.operation()?;
-        let context = self.context_since(earlier).await?;
+        let context = self.chat_after(session_id, Vec::new()).await?;
         self.with_interview(context).await
     }
 
-    async fn context_since(&self, earlier: SessionContext) -> StoreResult<SessionContext> {
-        let SessionContext { session, mut messages } = earlier;
-        let session_id = session.fields().session_id.clone();
+    /// [`StoreHandle::session_chat`] now, given the same chat read earlier: only the messages saved
+    /// since are read.
+    pub async fn session_context_since(&self, earlier: SessionContext) -> StoreResult<SessionContext> {
+        let _operation = self.operation()?;
+        let SessionContext { session, messages } = earlier;
+        let context = self.chat_after(session.session_id(), messages).await?;
+        self.with_interview(context).await
+    }
+
+    /// The chat that begins with `messages`, read earlier.
+    async fn chat_after(
+        &self,
+        session_id: &str,
+        mut messages: Vec<SessionMessage>,
+    ) -> StoreResult<SessionContext> {
+        let session_id = session_id.to_owned();
         let read_to = messages.last().map_or(-1, SessionMessage::sequence);
         let (session, added) =
             self.call(move |store| store.session_messages_after(&session_id, read_to)).await?;
@@ -298,10 +311,9 @@ impl StoreHandle {
         campaign_id: &str,
         earlier: Option<SessionContext>,
     ) -> StoreResult<SessionContext> {
-        let context = match earlier.filter(|earlier| earlier.session.fields().session_id == session_id) {
-            Some(earlier) => self.context_since(earlier).await?,
-            None => self.raw_context(session_id).await?,
-        };
+        let earlier = earlier.filter(|earlier| earlier.session.fields().session_id == session_id);
+        let read = earlier.map_or_else(Vec::new, |earlier| earlier.messages);
+        let context = self.chat_after(session_id, read).await?;
         if context.session.campaign_id() != Some(campaign_id) {
             return Err(command_rejected("Agent session campaign identity changed"));
         }

@@ -774,8 +774,7 @@ pub async fn redirect_narration(
     // The player may also leave a failed turn behind new input, keeping what it saved. Only the
     // other case looks for the Stop in the chat, which is slow to load in a long campaign.
     if content.get("discarded_interruption") != Some(&Json::Bool(true)) {
-        let id = session_id.to_owned();
-        let context = store.call(move |store| store.session_context(&id)).await?;
+        let context = store.session_chat(session_id).await?;
         if !can_redirect_interruption(&interruption, &context) {
             return Err(rejected("Only stopped narration accepts replacement input"));
         }

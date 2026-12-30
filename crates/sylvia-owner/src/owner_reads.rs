@@ -119,7 +119,7 @@ pub fn model_tool(tool: content_reads::CatalogTool) -> ModelMechanicsTool {
 
 impl OpeningReads for OwnerReads {
     fn session_context<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionContext>> {
-        Box::pin(async move { self.store.session_context(session_id).await.map_err(coded) })
+        Box::pin(async move { self.store.session_chat(session_id).await.map_err(coded) })
     }
 
     fn session_record<'a>(&'a self, session_id: &'a str) -> BoxFuture<'a, CodedResult<SessionRecord>> {

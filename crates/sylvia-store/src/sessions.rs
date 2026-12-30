@@ -820,8 +820,9 @@ impl AuthorityStore {
         result
     }
 
-    /// The session as it is now and the messages saved after `sequence`, in one transaction. Messages
-    /// are only ever added, so a chat read up to `sequence` and these are the whole chat.
+    /// The session as it is now and the messages saved after `sequence`, in one transaction, without
+    /// the copies of what each request sent ([`REQUEST_COPY_IDS`]). Messages are only ever added, so
+    /// a chat read up to `sequence` and these are the whole chat.
     pub fn session_messages_after(
         &self,
         session_id: &str,
@@ -835,11 +836,18 @@ impl AuthorityStore {
             let (columns, rows) = named_rows(
                 &connection,
                 &format!(
-                    "SELECT * FROM {} WHERE session_id = ? AND sequence > ? ORDER BY sequence",
-                    message_table(&session)
+                    "SELECT * FROM {} WHERE session_id = ? AND sequence > ? \
+                     AND message_id NOT GLOB '{}*' AND message_id NOT GLOB '{}*' ORDER BY sequence",
+                    message_table(&session),
+                    REQUEST_COPY_IDS[0],
+                    REQUEST_COPY_IDS[1]
                 ),
                 &[&session_id, &sequence],
             )?;
+            #[cfg(feature = "read-meter")]
+            if sequence < 1 {
+                crate::read_meter::whole_chat(session_id, rows.len());
+            }
             let messages = rows
                 .into_iter()
                 .map(|values| message_from_row(&Named { columns: &columns, values }))
@@ -1024,6 +1032,10 @@ impl AuthorityStore {
 }
 
 // ---- Sessions part 2: display pages, activity bases, plans, review and child sessions ----
+
+/// How the ids begin of the copies of what each request sent, most of a long chat's bytes. Only a
+/// request that starts its journal reads them ([`AuthorityStore::session_evidence_of_kinds`]).
+const REQUEST_COPY_IDS: [&str; 2] = ["claude-native-", "wire-journal-"];
 
 /// How the ids begin of the records every request, call and event leaves in a chat, sorted. They are
 /// most of a long chat, and nothing else is saved under such an id.

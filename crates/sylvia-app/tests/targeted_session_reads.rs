@@ -13,8 +13,10 @@
 //!   its messages name, and for one they don't;
 //! - `last_message_sequence` must be the sequence of `session_context`'s last message;
 //! - `session_messages_after` must be the rest of `session_context`'s messages wherever it is cut,
-//!   and `session_has_messages` must know exactly their ids;
-//! - `session_context_since` must be `session_context`, whatever part of it was read before.
+//!   without the copies of what each request sent, and `session_has_messages` must know exactly
+//!   the ids of all of them;
+//! - `session_chat` must be `session_context` without those copies, and so must
+//!   `session_context_since`, whatever part of it was read before.
 //!
 //! And every campaign's targeted reads against its complete snapshot: `campaign_now`,
 //! `action_commit_sequence`, `action_call_events`, `latest_action`, each action's saved origin, and
@@ -32,6 +34,8 @@ use sylvia_domain::player_actions::PLAYER_ACTION_ORIGIN;
 use sylvia_domain::session::{SessionContext, SessionMessage, SessionMessageKind};
 use sylvia_store::{AuthorityStore, StoreHandle, StoreResult};
 
+/// A campaign played in the app, among the owner's recorded databases.
+const PLAYED: &str = "../../../sylvia-owner/tests/vectors/question_042";
 const DATABASES: [&str; 9] = [
     "sequence_owner/final",
     "player_reads/mismatch",
@@ -208,7 +212,7 @@ fn targeted_session_reads_match_the_whole_session() {
                 let (session, rest) = store.session_messages_after(session_id, after).unwrap();
                 assert_eq!(session, whole.session, "{name} {session_id} after {after}");
                 let wanted: Vec<SessionMessage> =
-                    whole.messages.iter().filter(|message| message.sequence() > after).cloned().collect();
+                    chat_of(&whole).into_iter().filter(|message| message.sequence() > after).collect();
                 assert_eq!(rest, wanted, "{name} {session_id} after {after}");
             }
             let mut ids: Vec<&str> = whole.messages.iter().map(SessionMessage::message_id).collect();
@@ -235,10 +239,17 @@ fn targeted_session_reads_match_the_whole_session() {
     assert!(inputs >= 5, "{inputs} narration attempts had an input");
 }
 
+/// The session's messages without the copies of what each request sent.
+fn chat_of(whole: &SessionContext) -> Vec<SessionMessage> {
+    let copy = |id: &str| id.starts_with("wire-journal-") || id.starts_with("claude-native-");
+    whole.messages.iter().filter(|message| !copy(message.message_id())).cloned().collect()
+}
+
 #[tokio::test]
 async fn a_chat_read_before_goes_on_to_the_whole_chat() {
-    let (mut chats, mut with_interviews) = (0, 0);
-    for name in DATABASES {
+    let (mut chats, mut with_interviews, mut copies) = (0, 0, 0);
+    // One of them was saved by the app itself, with the copies of its requests.
+    for name in DATABASES.into_iter().chain([PLAYED]) {
         let file = database("since", name);
         let ids = rows(
             &Connection::open(&file).unwrap(),
@@ -247,7 +258,11 @@ async fn a_chat_read_before_goes_on_to_the_whole_chat() {
         let (store, thread) =
             StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&file, None)).unwrap();
         for id in &ids {
-            let whole = store.session_context(id).await.unwrap();
+            let mut whole = store.session_context(id).await.unwrap();
+            let all = whole.messages.len();
+            whole.messages = chat_of(&whole);
+            copies += all - whole.messages.len();
+            assert!(store.session_chat(id).await.unwrap() == whole, "{name} {id}");
             chats += usize::from(whole.messages.len() > 1);
             with_interviews += usize::from(
                 whole.messages.iter().any(|message| message.content().contains_key("interview_transcript")),
@@ -265,6 +280,7 @@ async fn a_chat_read_before_goes_on_to_the_whole_chat() {
         tokio::task::spawn_blocking(move || thread.join()).await.unwrap();
     }
     assert!(chats >= 5, "{chats} chats with more than one message");
+    assert!(copies >= 1, "a chat with copies of what its requests sent");
     assert!(with_interviews >= 1, "a chat with its parent's interview");
 }
 
