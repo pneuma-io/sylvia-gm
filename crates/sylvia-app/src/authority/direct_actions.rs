@@ -1220,6 +1220,22 @@ pub(super) fn decide_after_queue(
     queue.decide(&as_queued(&control), seen, &open)
 }
 
+/// [`decide_after_queue`]'s answer for `control` behind the panel steps `before` it, or `None` while no
+/// control can be used, whichever it is.
+pub(super) fn check_behind(
+    store: &AuthorityStore,
+    state: CampaignState,
+    control: &ResolvedControl,
+    before: &[Json],
+) -> Result<Option<Result<(), Failure>>, Failure> {
+    let snapshot = control_snapshot(store, state, &Json::Null)?;
+    let moment = Moment::of(store, &snapshot.state, false)?.after(store, &snapshot, before)?;
+    if moment.closed().is_some() {
+        return Ok(None);
+    }
+    Ok(Some(decide_after_queue(control, &moment, &BTreeSet::new()).map(drop)))
+}
+
 fn as_queued(control: &ResolvedControl) -> queued_steps::Resolved<'_> {
     queued_steps::Resolved {
         tool: &control.tool,

@@ -1153,6 +1153,38 @@ fn what_a_queued_step_gives_opens_the_controls_behind_it() {
     });
 }
 
+/// A queued row warns of what would still refuse it behind the rows before it, as its button does. Each
+/// saving of the queue asks again, so a row that is taken out or moved changes the others' warnings.
+#[test]
+fn a_queued_row_is_checked_behind_the_rows_before_it() {
+    runtime().block_on(async {
+        let directory = scratch("options-warned");
+        let (store, thread) = crew_on(directory.path(), &with_ways_to_find_nerve()).await;
+        let mut sequence = 0;
+        call(&store, &mut sequence, "take_the_oar", json!({"rower": "ann"})).await;
+        let warned = async |steps: Vec<J>| {
+            let queue = queue_of(&store, steps).await;
+            let rows = queue["steps"].as_array().unwrap().iter();
+            rows.map(|row| row["warning"].clone()).collect::<Vec<J>>()
+        };
+        let signal = || {
+            let mut signal = step("raise-signal", "bo");
+            signal["selection"]["choices"] = json!({"flag": "blue"});
+            signal
+        };
+        let (tune, shaken) = (|| step("hum-a-tune", "bo"), json!("Too shaken to signal."));
+        // The tune he hums first steadies him.
+        assert_eq!(warned(vec![tune(), signal()]).await, [J::Null, J::Null]);
+        assert_eq!(warned(vec![signal()]).await, [shaken.clone()]);
+        assert_eq!(warned(vec![signal(), tune()]).await, [shaken, J::Null]);
+        // Two strokes are Ann's for the turn, and the third row says so before it is run.
+        let pull = || step("pull-oar", "ann");
+        let spent = json!("No Oar stroke left after the steps already queued.");
+        assert_eq!(warned(vec![pull(), pull(), pull()]).await, [J::Null, J::Null, spent]);
+        close(store, thread).await;
+    });
+}
+
 /// The bell's rules with a check on what a peal comes to, worked out from the peal in two steps.
 fn with_a_long_peal() -> String {
     let family = "  toll:\n    parameters:\n";

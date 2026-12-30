@@ -654,12 +654,12 @@ impl SequenceOwner for Scripted {
 
     fn check_player_action<'a>(
         &'a self,
-        tool: &'a CatalogTool,
-        parameters: &'a JsonMap,
+        control: &'a ResolvedControl,
         now: &'a CampaignNow,
+        _before: &'a [Json],
     ) -> SequenceFuture<'a, ()> {
         Box::pin(async move {
-            let args = json!([tool_args(tool), parameters, now_args(now)]);
+            let args = json!([tool_args(&control.tool), control.parameters, now_args(now)]);
             self.call("check_player_action", args).map(|_| ())
         })
     }

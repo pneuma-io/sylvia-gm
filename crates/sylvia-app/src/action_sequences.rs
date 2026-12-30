@@ -404,11 +404,13 @@ pub trait SequenceOwner: Sync {
         selection: &'a Json,
     ) -> SequenceFuture<'a, ResolvedControl>;
 
+    /// Refuses a control that can't be used once the steps `before` it (`{"source", "selection"}` each)
+    /// have run.
     fn check_player_action<'a>(
         &'a self,
-        tool: &'a CatalogTool,
-        parameters: &'a JsonMap,
+        control: &'a ResolvedControl,
         now: &'a CampaignNow,
+        before: &'a [Json],
     ) -> SequenceFuture<'a, ()>;
 
     fn player_action_preview<'a>(
@@ -1007,6 +1009,8 @@ async fn compose_held<O: SequenceOwner>(
     }
     let mut result: Vec<Json> = Vec::new();
     let mut ids: Vec<Json> = Vec::new();
+    // The steps that haven't run, as far as this list has come.
+    let mut before: Vec<Json> = Vec::new();
     for raw in steps {
         let allowed = ["step_id", "source", "selection"];
         let Json::Object(raw) = raw else { return Err(reject("Action sequence step is invalid")) };
@@ -1042,8 +1046,8 @@ async fn compose_held<O: SequenceOwner>(
         }
         let scope_now = owner.player_control_scope(&now).await?;
         validate_player_control(scope_now.as_ref(), &control.parameters, control.actor_parameter.as_deref())?;
-        // Composition binds identities without simulating resources, rolls or future legality.
-        let warning = match owner.check_player_action(&control.tool, &control.parameters, &now).await {
+        // What the button says behind the same steps. The run decides for good.
+        let warning = match owner.check_player_action(&control, &now, &before).await {
             Ok(()) => Json::Null,
             Err(error) if is_authority_error(&error) => Json::from(error_text(&error)),
             Err(error) => return Err(error),
@@ -1061,6 +1065,7 @@ async fn compose_held<O: SequenceOwner>(
             Some(parameter) => control.parameters.get(parameter).cloned().unwrap_or(Json::Null),
             None => Json::Null,
         };
+        before.push(serde_json::json!({"source": source, "selection": selection}));
         let edit = plus_one(&request.expected_version)?;
         let operation = format!(
             "sequence-{}",

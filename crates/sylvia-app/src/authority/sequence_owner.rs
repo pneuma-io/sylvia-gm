@@ -320,14 +320,27 @@ impl SequenceOwner for AuthoritySequences<'_> {
 
     fn check_player_action<'a>(
         &'a self,
-        tool: &'a CatalogTool,
-        parameters: &'a JsonMap,
+        control: &'a ResolvedControl,
         now: &'a CampaignNow,
+        before: &'a [Json],
     ) -> SequenceFuture<'a, ()> {
-        // The checks see the facts the step will measure when it runs; the queue's preview doesn't.
         Box::pin(async move {
-            direct_actions::measured_parameters(tool, parameters, &now.state)
-                .and_then(|measured| direct_actions::check_player_action(tool, &measured, &now.state, false))
+            if !before.is_empty() {
+                let (state, control, before) = (now.state.clone(), control.clone(), before.to_vec());
+                let behind = self
+                    .store
+                    .call(move |store| Ok(direct_actions::check_behind(store, state, &control, &before)))
+                    .await?
+                    .map_err(failure)?;
+                if let Some(answer) = behind {
+                    return answer.map_err(failure);
+                }
+            }
+            // The checks see the facts the step will measure when it runs; the queue's preview doesn't.
+            direct_actions::measured_parameters(&control.tool, &control.parameters, &now.state)
+                .and_then(|measured| {
+                    direct_actions::check_player_action(&control.tool, &measured, &now.state, false)
+                })
                 .map_err(failure)
         })
     }
