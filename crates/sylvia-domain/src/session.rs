@@ -13,6 +13,16 @@ use serde_json::json;
 use sylvia_base::hash::sha256_hex;
 use sylvia_base::{json, text, Json, JsonMap};
 
+/// What the saved id of an action's execution link begins with: its attempt and its action follow.
+/// A session's message ids are indexed, so these rows are found without reading the chat.
+pub const MECHANICS_ACTIVITY_ID: &str = "mechanics-activity-";
+/// What the saved id of a request to summarise the chat begins with: its attempt follows.
+pub const COMPACTION_REQUEST_ID: &str = "compact-request-";
+/// What the saved id of that request's outcome begins with: its attempt follows.
+pub const COMPACTION_TERMINAL_ID: &str = "compact-terminal-";
+/// What the saved id of a story event in the chat begins with: the event's sequence follows.
+pub const CANONICAL_REFERENCE_ID: &str = "canonical-";
+
 pub const BUILDER_SKILLS: &[&str] = &["BUILD RULESET", "BUILD CAMPAIGN SETTING", "BUILD CAMPAIGN PLAN"];
 
 str_enum! {

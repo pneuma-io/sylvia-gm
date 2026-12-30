@@ -95,7 +95,7 @@ impl CampaignSessionLoop {
             owner
                 .append_agent_message(
                     session_id,
-                    &format!("compact-request-{attempt_id}"),
+                    &format!("{COMPACTION_REQUEST_ID}{attempt_id}"),
                     SessionMessageKind::Evidence,
                     &request,
                 )
@@ -134,7 +134,7 @@ impl CampaignSessionLoop {
             owner
                 .append_agent_message(
                     session_id,
-                    &format!("compact-terminal-{attempt_id}"),
+                    &format!("{COMPACTION_TERMINAL_ID}{attempt_id}"),
                     SessionMessageKind::Evidence,
                     &terminal,
                 )

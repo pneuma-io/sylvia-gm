@@ -7,7 +7,7 @@ use crate::error::{authority, rejected, schema_identity, value_error, StoreError
 use crate::json_text::{bind_json, dump, json_int, json_loads, json_string, load_payload};
 use crate::json_text::{field, optional_field};
 use crate::plans::{adventure_rows, PlanRow};
-use crate::rows::{first as first_row, named_rows, stored_int, stored_text, value_text, Named};
+use crate::rows::{first as first_row, named_rows, stored_int, stored_text, value_int, value_text, Named};
 use rusqlite::types::Value;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -639,21 +639,24 @@ fn sql_json(value: &Value) -> StoreResult<Json> {
     })
 }
 
+/// Where the session holds the last of these messages, if it holds any.
+fn last_place(connection: &Connection, session_id: &str, message_ids_json: &str) -> StoreResult<Option<i64>> {
+    let place: Value = connection.query_row(
+        "SELECT MAX(sequence) FROM agent_session_messages WHERE session_id = ? \
+         AND message_id IN (SELECT value FROM json_each(?))",
+        params![session_id, message_ids_json],
+        |row| row.get(0),
+    )?;
+    Ok(value_int(&place))
+}
+
 /// The saved narration after a committed response basis, if any.
 fn act_marker_anchor(
     connection: &Connection,
     session_id: &str,
     basis_json: &str,
 ) -> StoreResult<Option<String>> {
-    let basis: Value = connection.query_row(
-        "SELECT MAX(sequence) FROM agent_session_messages WHERE session_id = ? \
-         AND message_id IN (SELECT value FROM json_each(?))",
-        params![session_id, basis_json],
-        |row| row.get(0),
-    )?;
-    if basis == Value::Null {
-        return Ok(None);
-    }
+    let Some(basis) = last_place(connection, session_id, basis_json)? else { return Ok(None) };
     let next_input: Value = connection.query_row(
         "SELECT MIN(sequence) FROM agent_session_messages WHERE session_id = ? \
          AND sequence > ? AND (kind = 'user' OR json_extract(content_json, '$.kind') \
@@ -814,20 +817,19 @@ fn campaign_ending(
     let Some(first) = first else {
         return Err(StoreError::Other("The reached ending has no resolved progress".into()));
     };
-    let Some(anchor) =
-        act_marker_anchor(connection, session_id, &stored_text(first.get("basis_message_ids_json")?)?)?
-    else {
-        return Ok(None);
-    };
+    let basis_json = stored_text(first.get("basis_message_ids_json")?)?;
+    let Some(anchor) = act_marker_anchor(connection, session_id, &basis_json)? else { return Ok(None) };
+    let reached_at = last_place(connection, session_id, &basis_json)?;
     let ending_json = Json::Object(ending);
     let ending_id = field(&ending_json, "id")?.clone();
+    // An ending is chosen once, after it was reached: nothing before it is looked at.
     let choice: Option<Value> = connection
         .query_row(
             "SELECT json_extract(content_json, '$.campaign_ending_choice.choice') \
-             FROM agent_session_messages WHERE session_id = ? AND kind = 'user' \
+             FROM agent_session_messages WHERE session_id = ? AND sequence > ? AND kind = 'user' \
              AND json_extract(content_json, '$.campaign_ending_choice.ending_id') = ? \
-             ORDER BY sequence DESC LIMIT 1",
-            params![session_id, bind_json(&ending_id)?],
+             ORDER BY sequence LIMIT 1",
+            params![session_id, reached_at, bind_json(&ending_id)?],
             |row| row.get(0),
         )
         .optional()?;

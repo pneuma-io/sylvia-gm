@@ -26,6 +26,19 @@ fn gunzip(name: &str) -> Vec<u8> {
     bytes
 }
 
+/// The one reply link in these databases has an id written by hand. Sylvia finds a link by the form
+/// every version has saved it under, so the copy a test reads gets an id of that form.
+const BY_HAND: &str = "activity-1";
+const AS_SAVED: &str = "mechanics-activity-attempt-1-action-1";
+
+/// The recorded database at `path`, its reply link's id as Sylvia saves it.
+fn unpack(name: &str, path: &Path) {
+    std::fs::write(path, gunzip(name)).unwrap();
+    let connection = rusqlite::Connection::open(path).unwrap();
+    let rename = "UPDATE agent_session_messages SET message_id = ?1 WHERE message_id = ?2";
+    assert_eq!(connection.execute(rename, [AS_SAVED, BY_HAND]).unwrap(), 1, "{name}");
+}
+
 fn text(op: &Json, key: &str) -> String {
     op[key].as_str().unwrap_or_else(|| panic!("{key} in {op}")).to_owned()
 }
@@ -200,11 +213,13 @@ fn check(label: &str, got: StoreResult<Json>, want: &Json) {
 #[test]
 fn every_session_page_run_matches_python() {
     let record = common::read_json("tests/vectors/session_pages/session_page_runs.json");
+    let (by_hand, as_saved) = (format!("\"{BY_HAND}\""), format!("\"{AS_SAVED}\""));
+    let record: Json = serde_json::from_str(&record.to_string().replace(&by_hand, &as_saved)).unwrap();
     let rules = sylvia_compare::diff::Rules::defaults();
     for (name, run_record) in record["runs"].as_object().unwrap() {
         let folder = common::work_folder(&format!("session-pages-{name}"));
         let database = folder.join("authority.sqlite3");
-        std::fs::write(&database, gunzip("seed")).unwrap();
+        unpack("seed", &database);
         let mut store = AuthorityStore::open_for_application_owner(&database, None).unwrap();
         let operations = run_record["operations"].as_array().unwrap();
         for (index, (op, want)) in
@@ -214,7 +229,7 @@ fn every_session_page_run_matches_python() {
         }
         store.close();
         let python = folder.join("python.sqlite3");
-        std::fs::write(&python, gunzip(name)).unwrap();
+        unpack(name, &python);
         let dump = |path: &Path| {
             sylvia_compare::diff::normalise(&sylvia_compare::dbdump::dump(path).unwrap(), &rules).unwrap()
         };

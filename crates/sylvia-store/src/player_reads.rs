@@ -6,7 +6,7 @@ use crate::authority_store::AuthorityStore;
 use crate::error::StoreResult;
 use crate::json_text::load_payload;
 use crate::rows::{named_rows, stored_text, Named};
-use crate::sessions::{message_from_row, read_messages, read_session, table_exists};
+use crate::sessions::{evidence_of_kinds, message_from_row, read_messages, read_session, table_exists};
 use rusqlite::types::Value;
 use sylvia_base::json::{self, Dump};
 use sylvia_base::{Json, JsonMap};
@@ -19,7 +19,7 @@ pub(crate) fn json_list(values: &[&str]) -> String {
 
 /// The first text after every text that begins with `prefix`: `prefix` with its last character
 /// raised.
-fn after_prefix(prefix: &str) -> String {
+pub(crate) fn after_prefix(prefix: &str) -> String {
     let mut characters: Vec<char> = prefix.chars().collect();
     let raised = characters.pop().and_then(|last| char::from_u32(u32::from(last) + 1));
     characters.extend(raised);
@@ -49,23 +49,13 @@ impl AuthorityStore {
         .iter()
         .map(|row| stored_text(&row[0]))
         .collect::<StoreResult<_>>()?;
-        let kinds = json_list(evidence_kinds);
         let mut contexts = Vec::new();
         for session_id in identities {
             let session = read_session(&connection, &session_id)?;
             let messages = if evidence_kinds.is_empty() {
                 read_messages(&connection, &session_id)?
             } else {
-                let (columns, rows) = named_rows(
-                    &connection,
-                    "SELECT * FROM agent_session_messages WHERE session_id = ? AND kind = 'evidence' \
-                     AND json_extract(content_json, '$.kind') IN (SELECT value FROM json_each(?)) \
-                     ORDER BY sequence",
-                    &[&session_id, &kinds],
-                )?;
-                rows.into_iter()
-                    .map(|values| message_from_row(&Named { columns: &columns, values }))
-                    .collect::<StoreResult<_>>()?
+                evidence_of_kinds(&connection, "agent_session_messages", &session_id, evidence_kinds, false)?
             };
             contexts.push(SessionContext { session, messages });
         }
