@@ -163,11 +163,7 @@ mod tests {
             provider_id: "provider".into(),
             model_id: "model".into(),
             status: SessionStatus::Active,
-            parent_session_id: None,
-            selected_skill: None,
-            scope: Vec::new(),
-            reasoning_effort: None,
-            reasoning_effort_once: None,
+            ..SessionRecordFields::default()
         })
         .unwrap()
     }
