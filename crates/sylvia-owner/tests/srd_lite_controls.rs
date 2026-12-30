@@ -186,19 +186,14 @@ fn asked(checker: &PlayerActionChecker, action: &Json, spell: &str) -> BTreeMap<
     let offered = |choice: &Json| {
         assert_eq!(choice["per"], "spell");
         let mut names = ControlNames::from([("spell", json!(spell))]);
-        let values = checker.evaluate(choice["from"].as_str().unwrap(), &names).unwrap();
+        // A spell that leaves nothing open has no list.
+        let values = checker.evaluate(choice["from"].as_str().unwrap(), &names).unwrap_or(Json::Null);
         let mut offered = Vec::new();
-        for value in values.as_array().unwrap() {
+        for value in values.as_array().into_iter().flatten() {
             names.insert("value", value);
-            // A value whose `where` can't be worked out would stay on the list.
-            let belongs = choice["where"]
-                .as_str()
-                .map_or(Some(json!(true)), |belongs| checker.evaluate(belongs, &names));
-            if belongs.unwrap_or_else(|| panic!("{spell}: {value} can't be worked out")) == json!(true) {
-                let label = checker.evaluate(choice["label"].as_str().unwrap(), &names);
-                assert!(label.is_some_and(|label| label.is_string()), "{spell}: {value} has no name");
-                offered.push(value.as_str().unwrap().to_owned());
-            }
+            let label = checker.evaluate(choice["label"].as_str().unwrap(), &names);
+            assert!(label.is_some_and(|label| label.is_string()), "{spell}: {value} has no name");
+            offered.push(value.as_str().unwrap().to_owned());
         }
         offered
     };

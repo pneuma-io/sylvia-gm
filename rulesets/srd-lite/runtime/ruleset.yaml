@@ -46476,6 +46476,61 @@ definitions:
     whip: 200
   srd_map_cast_labels:
     hex: Hex · curses Strength checks
+  # What the Cast a spell button asks for, by spell: the input and the values the spell leaves to the caster.
+  srd_cast_spell_picks:
+    chromatic_orb:
+      selected_damage_type:
+      - acid
+      - cold
+      - fire
+      - lightning
+      - poison
+      - thunder
+    guidance:
+      selected_skill:
+      - acrobatics
+      - animal_handling
+      - arcana
+      - athletics
+      - deception
+      - history
+      - insight
+      - intimidation
+      - investigation
+      - medicine
+      - nature
+      - perception
+      - performance
+      - persuasion
+      - religion
+      - sleight_of_hand
+      - stealth
+      - survival
+    hex:
+      rider_ability:
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
+    lesser_restoration:
+      selected_restoration_condition:
+      - blinded
+      - deafened
+      - paralyzed
+      - poisoned
+    protection_from_energy:
+      selected_damage_type:
+      - acid
+      - cold
+      - fire
+      - lightning
+      - thunder
+    true_strike:
+      true_strike_damage_choice:
+      - weapon
+      - radiant
   srd_map_cast_choices:
     acid_splash: {"action": "cast-point", "shape": "sphere", "size": 5}
     aid: {"action": "cast-group", "limits": {"spell_slot_2": 3, "spell_slot_3": 3, "spell_slot_4": 3, "spell_slot_5": 3, "spell_slot_6": 3, "spell_slot_7": 3, "spell_slot_8": 3, "spell_slot_9": 3}}
