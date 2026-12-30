@@ -484,6 +484,7 @@ fn strikes_true(id: &str, names: &[&str], rolls: Vec<J>, expect: J) -> JsonMap {
     let mut cast = shoots("cast-spell", expect);
     cast["selection"]["spell"] = json!("true_strike");
     cast["selection"]["slot"] = json!("cantrip");
+    cast["selection"]["choices"] = json!({"true_strike_damage_choice": "weapon"});
     meets_a_pack(id, (bram, state), names, rolls, vec![cast])
 }
 

@@ -897,7 +897,7 @@ fn a_count_under_an_older_packs_name_is_taken() {
 #[test]
 #[ignore = "a long SRD Lite scenario: docs/rust-port/check.sh runs it (srd-scenarios-<i>)"]
 fn true_strike_counts_it_and_names_it() {
-    NeriCast::new("true_strike", "cast-spell", "cantrip", json!({"target": "wolf-1"}))
+    NeriCast::new("true_strike", "cast-spell", "cantrip", strikes_the_wolf("weapon"))
         .wolf_at(5.0)
         .edit(|neri| {
             neri["inventory_quantities"]["dagger"] = json!(1);
