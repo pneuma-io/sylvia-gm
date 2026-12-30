@@ -60630,7 +60630,6 @@
             "economy": "movement",
             "when": "own_turn"
           },
-          "granted_when": "(actor_state.climb_speed != null and actor_state.climb_speed > 0) or actor_state.spell_spider_climb == true or actor_state.feature_climbs == true or lookup(actor.data.classes, 'id', 'ranger', 'level', 0) >= 6 or (lookup(actor.data.classes, 'id', 'rogue', 'level', 0) >= 3 and actor.data.subclasses.rogue == 'thief')",
           "id": "move-climb",
           "intent": "move_srd_scene_creature",
           "label": "Climb",

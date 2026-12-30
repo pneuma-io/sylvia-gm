@@ -7,7 +7,7 @@
   `a_speed_or_a_kit_the_character_gains_brings_its_button`, and `tests/frontend_owner_options.test.cjs`
 
 SRD Lite's controls say who has them with `granted_when`: a class feature goes by the class level that gives it, Fly
-and Climb by the character's Speeds and spells, the Healer's Kit by the inventory. Everyone may still swim, as
-swimming needs no Swim Speed. A feature with counted uses stays on the tile that shows them.
+by the character's Speeds and spells, the Healer's Kit by the inventory. Everyone may swim and climb, as neither
+needs a Speed of its own. A feature with counted uses stays on the tile that shows them.
 
 A saved campaign keeps the rules it has, and the newest rules in the app answer for it who has a button.

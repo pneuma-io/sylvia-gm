@@ -54850,15 +54850,6 @@ tools:
       - set:
           field: _ordinary_swim_budget_mode
           value: _tsunami_segment_budget_mode
-      - condition: mode == 'swim' and (_ordinary_water_swim == true) and (actor_state.swim_speed == null
-          or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement != true
-        on_true:
-        - set:
-            field: _ordinary_swim_budget_mode
-            value: '''walk'''
-        - set:
-            field: _route_cost
-            value: _route_cost + _route_distance
       - condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.full_intent_validated
           == true and lasting_state.pending_srd_movement.stage == 'resuming' and lasting_state.pending_srd_movement.actor
           == _actor_state_id and lasting_state.pending_srd_movement.turn_sequence == combat.turn_sequence
@@ -54892,15 +54883,6 @@ tools:
       - set:
           field: _ordinary_swim_budget_mode
           value: _tsunami_segment_budget_mode
-      - condition: mode == 'swim' and (_ordinary_water_swim == true) and (actor_state.swim_speed == null
-          or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement != true
-        on_true:
-        - set:
-            field: _ordinary_swim_budget_mode
-            value: '''walk'''
-        - set:
-            field: _route_cost
-            value: _route_cost + _route_distance
       - call: derive_srd_scene_movement_budget
         params:
           actor_state: '{_actor_state_id}'
@@ -55813,12 +55795,6 @@ tools:
                         field: _route_cost
                         value: _route_cost + _route_distance
                       condition: _levitate_grip_walk_budget == true
-                    - set:
-                        field: _route_cost
-                        value: _route_cost + _route_distance
-                      condition: mode == 'swim' and (_ordinary_water_swim == true or _tsunami_ordinary_swim
-                        == true) and (actor_state.swim_speed == null or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement
-                        != true
                     - list_push:
                         list: _detour_edge_costs
                         value:
@@ -189000,15 +188976,6 @@ tools:
       - set:
           field: _ordinary_swim_budget_mode
           value: _tsunami_segment_budget_mode
-      - condition: mode == 'swim' and (_ordinary_water_swim == true) and (actor_state.swim_speed == null
-          or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement != true
-        on_true:
-        - set:
-            field: _ordinary_swim_budget_mode
-            value: '''walk'''
-        - set:
-            field: _route_cost
-            value: _route_cost + _route_distance
       - condition: lasting_state.coordinate_fractional_prefix_actor == _actor_state_id and _route_cost
           > 0 and _route_cost < 0.5
         on_true:
@@ -234476,18 +234443,6 @@ tools:
     - require:
         condition: _levitate_grip_segment_allowed == true
         error: Climbing fallback needs the actual source-owned surface-contact route.
-    - call: project_srd_timed_actor_mobility
-      params:
-        target_state: '{_actor_state_id}'
-        lasting_state: state
-    - set:
-        field: _levitate_grip_walk_budget
-        value: false
-    - set:
-        field: _levitate_grip_walk_budget
-        value: true
-      condition: (actor_state.climb_speed == null or actor_state.climb_speed <= 0) and actor_state.spell_spider_climb
-        != true
     metadata:
       category: internal
       visible_to_player: false
@@ -286670,15 +286625,6 @@ tools:
       - set:
           field: _ordinary_swim_budget_mode
           value: _tsunami_segment_budget_mode
-      - condition: mode == 'swim' and (_ordinary_water_swim == true) and (actor_state.swim_speed == null
-          or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement != true
-        on_true:
-        - set:
-            field: _ordinary_swim_budget_mode
-            value: '''walk'''
-        - set:
-            field: _route_cost
-            value: _route_cost + _route_distance
       - condition: lasting_state.pending_srd_movement != null and lasting_state.pending_srd_movement.full_intent_validated
           == true and lasting_state.pending_srd_movement.stage == 'resuming' and lasting_state.pending_srd_movement.actor
           == _actor_state_id and lasting_state.pending_srd_movement.turn_sequence == combat.turn_sequence
@@ -286712,15 +286658,6 @@ tools:
       - set:
           field: _ordinary_swim_budget_mode
           value: _tsunami_segment_budget_mode
-      - condition: mode == 'swim' and (_ordinary_water_swim == true) and (actor_state.swim_speed == null
-          or actor_state.swim_speed <= 0) and actor_state.spell_freedom_of_movement != true
-        on_true:
-        - set:
-            field: _ordinary_swim_budget_mode
-            value: '''walk'''
-        - set:
-            field: _route_cost
-            value: _route_cost + _route_distance
       - call: derive_srd_scene_movement_budget
         params:
           actor_state: '{_actor_state_id}'
@@ -391776,12 +391713,6 @@ tools:
           source_id: '{_srd_factored_choice_levitate_source_id}'
           destination: '{_srd_factored_choice_destination}'
           plane: '{_travel_movement_plane}'
-        export_context:
-          _levitate_grip_walk_budget: _levitate_grip_walk_budget
-      - set:
-          field: _levitate_grip_budget_mode
-          value: '''walk'''
-        condition: _levitate_grip_walk_budget == true
     - call: qualify_srd_wind_wall_passage
       params:
         actor_state: '{_actor_state_id}'
@@ -391800,6 +391731,22 @@ tools:
       export_context:
         _ordinary_water_swim: _ordinary_water_swim
       condition: lasting_state.has_srd_water_body == true
+    - call: project_srd_timed_actor_mobility
+      params:
+        target_state: '{_actor_state_id}'
+        lasting_state: state
+      condition: _srd_factored_choice_mode == 'climb'
+    - condition: (_srd_factored_choice_mode == 'climb' and (actor_state.climb_speed == null or actor_state.climb_speed
+        <= 0) and actor_state.spell_spider_climb != true and actor_state.feature_climbs != true) or (_srd_factored_choice_mode
+        == 'swim' and _ordinary_water_swim == true and (actor_state.swim_speed == null or actor_state.swim_speed
+        <= 0) and actor_state.spell_freedom_of_movement != true)
+      on_true:
+      - set:
+          field: _levitate_grip_budget_mode
+          value: '''walk'''
+      - set:
+          field: _levitate_grip_walk_budget
+          value: true
     - call: srd_information_movement_cost
       params:
         start: '{_move_origin}'

@@ -22,6 +22,8 @@ use sylvia_owner::ruleset_test_worker::scenario_owner;
 
 #[path = "srd_lite_scenarios/attack_cards.rs"]
 mod attack_cards;
+#[path = "srd_lite_scenarios/climbing.rs"]
+mod climbing;
 #[path = "srd_lite_features/mod.rs"]
 mod features;
 #[path = "magic_items/plus_armor.rs"]

@@ -2093,11 +2093,9 @@ fn a_second_class_adds_the_hit_points_its_level_gives() {
     }
 }
 
-/// Each button of the panels that only some characters have, with the class levels that give it. The
-/// Ranger's Roving and the Thief's Second-Story Work give a Climb Speed.
+/// Each button of the panels that only some characters have, with the class levels that give it.
 const HAVE_IT: &[(&str, &[(&str, i64)])] = &[
     ("move-fly", &[]),
-    ("move-climb", &[("ranger", 6), ("rogue", 3)]),
     ("bardic-inspiration", &[("bard", 1)]),
     ("second-wind", &[("fighter", 1)]),
     ("action-surge", &[("fighter", 2)]),
@@ -2193,7 +2191,7 @@ fn every_class_has_its_own_buttons_and_no_others() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// A Fly or Climb Speed from a spell or a form, and a kit in the pack, bring their buttons; losing
+/// A Fly Speed from a spell or a form, and a kit in the pack, bring their buttons; losing
 /// them takes the buttons away.
 #[test]
 fn a_speed_or_a_kit_the_character_gains_brings_its_button() {
@@ -2206,10 +2204,6 @@ fn a_speed_or_a_kit_the_character_gains_brings_its_button() {
         ("move-fly", json!({"flying_speed": 30}), true),
         ("move-fly", json!({"flying_speed": null, "spell_flying_speed": null}), false),
         ("move-fly", json!({"flying_speed": null, "spell_flying_speed": 0}), false),
-        ("move-climb", json!({"spell_spider_climb": true}), true),
-        ("move-climb", json!({"feature_climbs": true}), true),
-        ("move-climb", json!({"climb_speed": 20}), true),
-        ("move-climb", json!({"climb_speed": null, "spell_spider_climb": false}), false),
         ("healers-kit", json!({"inventory": ["healers_kit"]}), true),
         ("healers-kit", json!({"inventory": []}), false),
     ] {
