@@ -549,12 +549,10 @@ impl ProviderSessionAdapter {
                 }
             }
         }
-        let interrupted =
-            InterruptedMessages::read(&selected, |attempt| narration_by_attempt.contains_key(attempt));
-        // The interrupted message still waiting for its reply, which this request asks for.
-        let waiting = interrupted.waiting.filter(|_| response_message.is_some());
+        let replies = Replies::read(&selected);
+        // Where the first message kept without a word since the last narration stands.
         let mut waiting_at: Option<usize> = None;
-        let mut interrupted_assistants = 0_usize;
+        let mut silent_assistants = 0_usize;
         let historical_dialogue: Vec<&SessionMessage> = selected
             .iter()
             .copied()
@@ -631,6 +629,9 @@ impl ProviderSessionAdapter {
             // which knows an exchange by what it follows, and be sent a second time.
             if historical_basis_ids.contains(&id) {
                 recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
+                if replies.attempts(id).any(|attempt| narration_by_attempt.contains_key(attempt)) {
+                    waiting_at = None;
+                }
             }
             if recent_history_ids.contains(id) {
                 let text = if message.kind() == SessionMessageKind::User {
@@ -663,14 +664,14 @@ impl ProviderSessionAdapter {
                             recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
                         }
                     } else if !skip && message.kind() == SessionMessageKind::User {
-                        let parts = content
-                            .get("attempt_id")
-                            .and_then(Json::as_str)
-                            .and_then(|attempt| narration_by_attempt.get(attempt))
-                            .cloned()
-                            .unwrap_or_default();
-                        if !parts.is_empty() {
-                            let narration = parts.concat();
+                        let narration: String = replies
+                            .attempts(id)
+                            .filter_map(|attempt| narration_by_attempt.get(attempt))
+                            .flatten()
+                            .map(String::as_str)
+                            .collect();
+                        if !narration.is_empty() {
+                            waiting_at = None;
                             recent_dialogue.push(identity(json_message("user", &text), format!("user:{id}")));
                             recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
                             if !in_both(id, &narration) {
@@ -680,14 +681,12 @@ impl ProviderSessionAdapter {
                                 }
                                 recent_dialogue.push(identity(entry, format!("narration:{id}")));
                             }
-                        } else if interrupted.replied_to.contains(id) {
-                            if waiting == Some(id) {
-                                waiting_at = Some(recent_dialogue.len());
-                            }
+                        } else if replies.ended_without_the_player(id) {
+                            waiting_at.get_or_insert(recent_dialogue.len());
                             recent_dialogue.push(identity(json_message("user", &text), format!("user:{id}")));
                             let before = assistant_count(&recent_dialogue);
                             recent_dialogue.extend(plain_all(historical_tools_by_basis.get(id)));
-                            interrupted_assistants += assistant_count(&recent_dialogue) - before;
+                            silent_assistants += assistant_count(&recent_dialogue) - before;
                         }
                     }
                 }
@@ -771,13 +770,13 @@ impl ProviderSessionAdapter {
         }
         messages.extend(lifecycle_controls.into_iter().map(Tagged::plain));
         messages.extend(steering_messages);
-        // An interrupted message's calls say nothing to the player.
-        if assistant_count(&recent_dialogue) == interrupted_assistants {
+        // The calls of a reply without words say nothing to the player.
+        if assistant_count(&recent_dialogue) == silent_assistants {
             if let Some(Json::String(latest)) =
                 canonical_narration.last().and_then(|record| record.get("text"))
             {
                 if !latest.is_empty() {
-                    // The player wrote the waiting message after it.
+                    // The player wrote the messages still without a word after it.
                     let at = waiting_at.unwrap_or(recent_dialogue.len());
                     recent_dialogue.insert(at, Tagged::plain(json_message("assistant", latest)));
                 }
@@ -833,44 +832,46 @@ impl ProviderSessionAdapter {
     }
 }
 
-/// The player's messages whose reply ended without a word, at a question from the rules or another
-/// step that was the player's. What such a message asked for beyond that step still waits.
-struct InterruptedMessages<'a> {
-    /// Those a reply to the player's step followed: they stay in the requests after it.
-    replied_to: HashSet<&'a str>,
-    /// The last message, when it is one of them and nothing has been told since.
-    waiting: Option<&'a str>,
+/// How the replies to each message ended, a Retry's among them.
+struct Replies<'a> {
+    /// The attempts at a reply, in order, under the message each answers.
+    attempts: HashMap<&'a str, Vec<&'a str>>,
+    /// The messages whose last attempt ended, and whether the player's Stop ended it.
+    ended: HashMap<&'a str, bool>,
 }
 
-impl<'a> InterruptedMessages<'a> {
-    /// `told` says whether an attempt has narration.
-    fn read(selected: &[&'a SessionMessage], told: impl Fn(&str) -> bool) -> Self {
-        let attempt_of = |message: &'a SessionMessage| {
-            message.content().get("attempt_id").and_then(Json::as_str).filter(|attempt| !told(attempt))
-        };
-        let completed: HashSet<&str> = selected
-            .iter()
-            .filter(|message| kind_of(message) == Some("gm_turn_activity"))
-            .filter_map(|message| attempt_of(message))
-            .collect();
-        let mut found = Self { replied_to: HashSet::new(), waiting: None };
-        let mut last: Option<&str> = None;
+impl<'a> Replies<'a> {
+    fn read(selected: &[&'a SessionMessage]) -> Self {
+        let mut found = Self { attempts: HashMap::new(), ended: HashMap::new() };
         for message in selected {
-            if is_dialogue(message) {
-                last = (message.kind() == SessionMessageKind::User
-                    && attempt_of(message).is_some_and(|attempt| completed.contains(attempt)))
-                .then(|| message.message_id());
-                found.waiting = None;
-            } else if kind_of(message) == Some("player_action_response") {
-                if let Some(id) = last {
-                    // It waits until a reply says something.
-                    let first = found.replied_to.insert(id);
-                    let waits = attempt_of(message).is_some() && (first || found.waiting.is_some());
-                    found.waiting = waits.then_some(id);
+            let text = |key: &str| message.content().get(key).and_then(Json::as_str);
+            let answers = match kind_of(message) {
+                Some("gm_turn_activity") => text("basis_message_id"),
+                Some("session_attempt_terminal") => text("message_id"),
+                _ => None,
+            };
+            let basis = answers.unwrap_or(message.message_id());
+            if answers.is_some() {
+                found.ended.insert(basis, text("failure_category") == Some("user_cancelled"));
+            }
+            if let Some(attempt) = text("attempt_id") {
+                let attempts = found.attempts.entry(basis).or_default();
+                if !attempts.contains(&attempt) {
+                    attempts.push(attempt);
                 }
             }
         }
         found
+    }
+
+    fn attempts(&self, message_id: &str) -> impl Iterator<Item = &'a str> + '_ {
+        self.attempts.get(message_id).into_iter().flatten().copied()
+    }
+
+    /// The last reply ended by itself: at a question from the rules, or because it failed. The player
+    /// hasn't taken the message back, so it stays in the requests after it.
+    fn ended_without_the_player(&self, message_id: &str) -> bool {
+        self.ended.get(message_id) == Some(&false)
     }
 }
 

@@ -1157,3 +1157,95 @@ async fn a_failed_reply_keeps_the_answer_and_the_player_goes_on() {
         assert_eq!(result["status"], "passed", "{result:#}");
     }
 }
+
+/// Why the Game Master's history began again in each saved request, with the epoch it was in.
+fn restarts(saved: &rusqlite::Connection) -> Vec<(J, J)> {
+    let mut journals = saved
+        .prepare(
+            "SELECT content_json FROM agent_session_messages WHERE message_id GLOB 'wire-journal-*' \
+             ORDER BY sequence",
+        )
+        .unwrap();
+    let journals = journals.query_map([], |row| row.get::<_, String>(0)).unwrap();
+    let read = journals.map(|journal| serde_json::from_str::<J>(&journal.unwrap()).unwrap());
+    read.map(|journal| (journal["epoch"].clone(), journal["reset"].clone())).collect()
+}
+
+const FIRST: &str = "I drop the stone and look for a table.";
+const NEXT: &str = "I look for the exit.";
+
+/// The player's first message: the stone is dropped, and then `ends` ends its reply.
+fn dropped_and(ends: &[J], how: J) -> J {
+    let mut replies = vec![json!({"kind": "tool", "tool": "drop_stone", "arguments": {}})];
+    replies.extend_from_slice(ends);
+    let mut step =
+        json!({"kind": "gm_turn", "message": FIRST, "replies": replies, "expect": [state("stones", 0)]});
+    step.as_object_mut().unwrap().extend(how.as_object().unwrap().clone());
+    step
+}
+
+/// The player's next message, whose request carries `request`.
+fn next_message(request: J, how: J) -> J {
+    let mut step = json!({"kind": "gm_turn", "message": NEXT, "expect": [], "replies": [
+        {"kind": "narration", "text": "The door is behind you.", "expect_request": request}]});
+    step.as_object_mut().unwrap().extend(how.as_object().unwrap().clone());
+    step
+}
+
+/// A message whose reply ended without words stays in front of the next one the player types, with the
+/// calls made for it: after a question from the rules, a failed connection, and three mistakes. A Retry's
+/// words stay with it too. The history goes on from them. Only the player's own Stop takes one back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_message_without_a_reply_stays_when_the_player_types_on() {
+    let bet = json!({"kind": "tool", "tool": "place_bet", "arguments": {}});
+    let fail = json!({"kind": "fail"});
+    let mistake = json!({"kind": "tool", "tool": "no_such_action", "arguments": {}, "not_offered": true});
+    let three = [mistake.clone(), mistake.clone(), mistake];
+    let failed = json!({"fails": true});
+    let left_behind = json!({"redirect": true, "discard": true});
+    let both = json!({"contains": [FIRST, "\"tool\":\"drop_stone\"", NEXT]});
+    let told = json!({"contains": [FIRST, "\"tool\":\"drop_stone\"", "The stone sinks.", NEXT]});
+    let retried =
+        json!({"kind": "gm_turn", "retry": true, "replies": [says("The stone sinks.")], "expect": []});
+    let cases = [
+        ("asked", vec![dropped_and(&[bet], json!({})), next_message(both.clone(), json!({}))]),
+        (
+            "service-failed",
+            vec![
+                dropped_and(std::slice::from_ref(&fail), failed.clone()),
+                next_message(both.clone(), left_behind.clone()),
+            ],
+        ),
+        ("three-mistakes", vec![dropped_and(&three, failed.clone()), next_message(both, left_behind)]),
+        ("retried", vec![dropped_and(&[fail], failed), retried, next_message(told, json!({}))]),
+        (
+            "stopped",
+            vec![
+                dropped_and(&[], json!({"stopped": true})),
+                json!({"kind": "resume", "expect": []}),
+                next_message(json!({"contains": [NEXT], "omits": [FIRST]}), json!({})),
+            ],
+        ),
+    ];
+    let says_and_hears = |message: &str, told: &str| json!({"kind": "gm_turn", "message": message, "replies": [says(told)], "expect": []});
+    for (name, mut steps) in cases {
+        steps.insert(0, says_and_hears("I sit down.", "The table is yours."));
+        steps.push(says_and_hears("I walk on.", "The street is quiet."));
+        let rolls = if name == "asked" { json!([{"sides": 6, "value": 4}]) } else { json!([]) };
+        let mut seen = Vec::new();
+        let result = play_saved(name, rolls, steps.into(), |saved| seen = restarts(saved)).await;
+        assert_eq!(result["status"], "passed", "{name}: {result:#}");
+        // An open question has a history of its own, which starts once. A message taken back was sent
+        // before, so the history without it is another one.
+        if name == "stopped" {
+            assert!(seen.iter().any(|(_, reset)| reset == "identity_missing"), "{seen:?}");
+            continue;
+        }
+        let mut known = Vec::new();
+        for (epoch, reset) in seen {
+            let first = !known.contains(&epoch);
+            assert_eq!(reset.is_null(), !first, "{name}: the history started over: {reset}");
+            known.push(epoch);
+        }
+    }
+}
