@@ -2128,6 +2128,8 @@
     if (reason.startsWith('Required Ruleset decision:')) {
       return 'Paused for a rules decision. Resolve it before continuing.';
     }
+    if (/^Campaign changed outside this sequence\.?$/.test(reason))
+      return 'The campaign changed after you queued this.';
     // The owner refuses with these when the Ruleset doesn't offer the action at this point in play.
     if (/^Panel (?:action|mechanic) is unavailable\.?$/.test(reason)) {
       return 'This action isn’t available at this point in play.';

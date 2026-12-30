@@ -881,11 +881,12 @@
     return carryOnQueuedActions(resumed, queue, options);
   }
   /**
-   * Run the steps that waited for the GM, read again against the campaign as it is now: the GM's
-   * answer, and anything the player said to the GM meanwhile, changed it. Steps that can't be read
-   * again are set aside with one sentence.
+   * Run the steps that waited, read again against the campaign as it is now: the GM's answer, and
+   * anything the player said to the GM meanwhile, changed it. Steps that can't be read again are set
+   * aside with one sentence. `sinceQueued`: they waited for the player, not for the GM's decision.
+   * Then a step that shows something else than the player pressed Execute on waits for a new press.
    * @param {QueueContext} context @param {ActionQueue} queue
-   * @param {{ describeCommittedPrefix?: boolean, endingTurn?: boolean }} options
+   * @param {{ describeCommittedPrefix?: boolean, endingTurn?: boolean, sinceQueued?: boolean }} options
    * @returns {Promise<ActionQueue | null>}
    */
   async function carryOnQueuedActions(context, queue, options) {
@@ -897,7 +898,16 @@
       if (!(context.open || context.current)()) throw error;
       return setAsideQueuedActions(context, queue, options);
     }
-    return executeQueuedActions(context, ready, { ...options, holdForGm: true });
+    const shown = (/** @type {ActionQueue} */ value) => JSON.stringify(value.steps.map((step) => step.preview ?? null));
+    if (options.sinceQueued && shown(queue) !== shown(ready)) {
+      state.queueDropNote = {
+        sessionId: context.sessionId,
+        text: 'The campaign changed after you queued this, and so did what it does. Look at it again, then press Execute.',
+      };
+      refreshQueuePresentation();
+      return ready;
+    }
+    return executeQueuedActions(context, ready, { ...options, holdForGm: !options.sinceQueued });
   }
   // Steps kept waiting because the GM hadn't settled a rules decision, for the selected session.
   /** @param {ActionQueue | null | undefined} queue @param {string | null} sessionId */
@@ -912,18 +922,20 @@
    * Take the steps a paused queue can't run now out of it with one sentence; an End turn among
    * them still ends the turn.
    * @param {QueueContext} context @param {ActionQueue} queue
-   * @param {{ describeCommittedPrefix?: boolean, endingTurn?: boolean }} options
+   * @param {{ describeCommittedPrefix?: boolean, endingTurn?: boolean, sinceQueued?: boolean }} options
    */
   async function setAsideQueuedActions(context, queue, options) {
     const waiting = queue.steps.filter((step) => step.status !== 'committed');
     const endTurn = waiting.find(stepEndsTurn);
     const names = waiting.filter((step) => step !== endTurn).map(droppedStepName);
+    const them = names.length > 1 ? 'them' : 'it';
+    const changed = options.sinceQueued
+      ? `The campaign changed after you queued ${them}`
+      : 'The fight changed while the GM resolved the reaction';
     if (names.length)
       state.queueDropNote = {
         sessionId: context.sessionId,
-        text: `Not done: ${names.join(', ')}. The fight changed while the GM resolved the reaction, so choose ${
-          names.length > 1 ? 'them' : 'it'
-        } again.`,
+        text: `Not done: ${names.join(', ')}. ${changed}, so choose ${them} again.`,
       };
     const kept = await composeQueuedActions(
       context,
@@ -936,7 +948,11 @@
       ...intendedSteps(automaticQueueCommitted(kept) ? null : kept),
       { step_id: `end-turn-${crypto.randomUUID()}`, source: endTurn.source, selection: endTurn.selection },
     ]);
-    const finished = await executeQueuedActions(context, ending, { ...options, endingTurn: true, holdForGm: true });
+    const finished = await executeQueuedActions(context, ending, {
+      ...options,
+      endingTurn: true,
+      holdForGm: !options.sinceQueued,
+    });
     if (
       names.length &&
       finished?.steps.at(-1)?.status === 'committed' &&
@@ -995,8 +1011,13 @@
         if (
           queue?.steps.some((step) => ['pending', 'executing'].includes(step.status)) &&
           ['ready', 'running'].includes(queue.status)
-        )
-          return executeQueuedActions(context, queue, { describeCommittedPrefix: true });
+        ) {
+          const run = await executeQueuedActions(context, queue, { describeCommittedPrefix: true });
+          // The campaign changed since these were queued, such as by a message to the GM, and none has run.
+          return run?.status === 'stale' && run.steps.every((step) => step.status === 'pending')
+            ? carryOnQueuedActions(context, run, { describeCommittedPrefix: true, sinceQueued: true })
+            : run;
+        }
         // A queue the rules paused for the GM's decision, already answered: the rest carries on.
         if (!responseActionId && decisionPause(queue) && queue?.steps.some((step) => step.status === 'pending'))
           return resumeQueuedActions(context, { describeCommittedPrefix: true });

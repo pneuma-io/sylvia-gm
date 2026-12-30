@@ -386,6 +386,35 @@ test('a step the map can no longer place after the Reaction is set aside in one 
     'Not done: attack. The fight changed while the GM resolved the reaction, so choose it again. Your turn still ends.');
   assert.equal(h.responses.length,2,'the GM answers the move, then the ended turn');
 });
+// The campaign changes between queueing and Execute, as a message to the GM does.
+async function changedMeanwhile(h,world,...steps){
+  for(const step of steps)await h.api.appendQueuedAction(step);
+  world.map++;
+  return h.api.flushQueuedActions();
+}
+test('Execute reads a queue again that the campaign changed under, and runs it',async()=>{
+  const h=harness(),world=reacting(h);
+  await changedMeanwhile(h,world,mapped('attack',{actor:'hero',target:'warden'}));
+  assert.deepEqual(h.saved().steps.map(step=>[step.status,step.selection.map_revision]),[['committed',2]]);
+  assert.equal(h.api.state.queueDropNote??null,null);assert.equal(h.responses.length,1);
+});
+test('a step that can no longer be read is set aside, with the change as the reason',async()=>{
+  const h=harness(),world=reacting(h,{lost:()=>world.map>1});
+  await changedMeanwhile(h,world,mapped('attack',{actor:'hero',target:'warden'}));
+  assert.equal(h.saved().steps.length,0);
+  assert.equal(h.api.state.queueDropNote.text,'Not done: attack. The campaign changed after you queued it, so choose it again.');
+});
+test('a step that would now do something else waits for a new press of Execute',async()=>{
+  const h=harness(),world=reacting(h);const compose=h.api.state.bridge.compose_action_sequence;
+  h.api.state.bridge.compose_action_sequence=async command=>{
+    await compose(command);const queue=h.saved();queue.steps.forEach(step=>step.preview={cost:world.map});h.setSaved(queue);return plain(queue);
+  };
+  await changedMeanwhile(h,world,mapped('attack',{actor:'hero',target:'warden'}));
+  assert.deepEqual(h.saved().steps.map(step=>step.status),['pending']);
+  assert.match(h.api.state.queueDropNote.text,/Look at it again, then press Execute\./);
+  await h.api.flushQueuedActions();
+  assert.deepEqual(h.saved().steps.map(step=>step.status),['committed']);
+});
 test('a GM answer that leaves the Reaction unsettled keeps the rest of the queue waiting, with Execute on',async()=>{
   const h=harness(),world=reacting(h);h.win.onRespond=null;
   await h.api.appendQueuedAction(mapped('move',{actor:'hero',destination:[25,25,0]}));

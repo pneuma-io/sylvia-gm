@@ -27,7 +27,7 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
     if (!file.startsWith(frontend) || !fs.existsSync(file)) return route.abort();
     const body = frontendFile(name, { init: false, expose: { refusalQA: ['state', 'wireControls', 'initSidebarResize',
       'renderRulesetPanelProjection', 'renderSidebarState', 'showSessionView', 'ensureSessionActivity',
-      'updateTacticalSelection', 'tacticalTargetSelection', 'queueAsked'] } });
+      'updateTacticalSelection', 'tacticalTargetSelection', 'queueAsked', 'refreshSessionInputAdmission'] } });
     await route.fulfill({ body, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css'
       : name.endsWith('.png') ? 'image/png' : name.endsWith('.svg') ? 'image/svg+xml' : 'text/html' });
   });
@@ -42,6 +42,8 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
     const actionOf = (step) => map.actions.find((action) => action.id === step.source.action_id);
     const shape = (step) => ({ ...plain(step), label: actionOf(step)?.label || step.source.action_id, status: 'pending',
       actor: 'hero', actor_name: 'Lite caster', response_policy: actionOf(step)?.response_policy || 'on_request' });
+    // The campaign's own revision: a message to the GM moves it on, and a queue made before is then stale.
+    let revision = projection.revision;
     let saved = { campaign_id: projection.campaign_id, session_id: 'refusal-gm', sequence_id: 'q', version: 1, status: 'ready',
       confirmation: 'consent', expected_revision: projection.revision, committed_action_ids: [], steps: queued.map(shape) };
     Object.assign(api.state, { view: 'session', activeCampaignId: projection.campaign_id, activeSessionId: 'refusal-gm',
@@ -50,18 +52,22 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
         sessions: [{ session_id: 'refusal-gm', role: 'dm', status: 'active' }] }],
       bridge: {
         action_sequence: async () => plain(saved),
-        snapshot: async () => ({ campaign_id: projection.campaign_id, revision: projection.revision }),
+        snapshot: async () => ({ campaign_id: projection.campaign_id, revision }),
         campaign_panels: async () => projection,
         compose_action_sequence: async (command) => {
           calls.compose.push(plain(command));
           // Like the owner, a committed step keeps its record; every other step is pending again.
           const kept = command.sequence_id === saved.sequence_id ? saved.steps.filter((step) => step.status === 'committed') : [];
           saved = { ...saved, sequence_id: command.sequence_id, version: command.expected_version + 1, status: 'ready',
-            error: null, steps: command.steps.map((step) => kept.find((old) => old.step_id === step.step_id) || shape(step)) };
+            expected_revision: command.expected_revision, error: null, steps: command.steps.map((step) => kept.find((old) => old.step_id === step.step_id) || shape(step)) };
           return plain(saved);
         },
         execute_action_sequence: async (command) => {
           calls.execute.push(saved.steps.map((step) => [step.source.action_id, step.status]));
+          if (saved.expected_revision !== revision) {
+            saved = { ...saved, version: saved.version + 1, status: 'stale', error: 'Campaign changed outside this sequence' };
+            return plain(saved);
+          }
           let stopped = null;
           const steps = saved.steps.map((step) => {
             if (step.status === 'committed' || stopped) return step;
@@ -72,7 +78,7 @@ async function open(browser, { queued = [], refuse = {}, unavailable = {}, optio
             committed_action_ids: steps.filter((step) => step.status === 'committed').map((step) => 'saved-' + step.step_id) };
           return plain(saved);
         },
-        submit_session_input: async (command) => { calls.submitted.push(plain(command)); return { accepted: true }; },
+        submit_session_input: async (command) => { calls.submitted.push(plain(command)); if (command.user_text) revision += 1; return { accepted: true }; },
         player_action_availability: async (command) => ({ campaign_id: projection.campaign_id, revision: command.expected_revision,
           results: command.requests.map((request) => unavailable[request.source.action_id]
             ? { available: false, reason: unavailable[request.source.action_id] } : { available: true }) }),
@@ -209,6 +215,25 @@ test('Execute stops at a refused middle step, keeps the first, drops the rest wi
     await execute.click({ force: true });
     await page.waitForTimeout(300);
     assert.equal((await page.evaluate(() => window.refusalCalls.execute.length)), 1);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('an action queued before a message to the Game Master still runs when Execute is pressed', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const browser = await launch();
+  try {
+    const { page, errors } = await open(browser, { queued: [step('attack', 'attack-melee-strength', { target: 'guard' })] });
+    await page.evaluate(() => { const { state, refreshSessionInputAdmission } = window.refusalQA;
+      Object.assign(state.campaigns[0].sessions[0], { provider_id: 'provider', model_id: 'model' }); refreshSessionInputAdmission(); });
+    await openQueue(page);
+    await page.locator('#player-input').fill('I keep an eye on the door.');
+    await page.locator('#send-btn').click();
+    await page.waitForFunction(() => window.refusalQA.state.sessionActivities.get('refusal-gm').phase === 'completed');
+    const execute = queuePanel(page).locator('[data-sequence-run]');
+    await execute.click();
+    await page.waitForFunction(() => window.refusalQA.state.actionSequence.steps.every((item) => item.status === 'committed'));
+    assert.equal((await page.evaluate(() => window.refusalCalls.execute.length)), 2, 'refused as out of date, then run');
+    assert.doesNotMatch(await queuePanel(page).innerText(), /changed|Review remaining/);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
