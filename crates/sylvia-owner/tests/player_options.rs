@@ -1175,7 +1175,7 @@ fn a_queued_row_is_checked_behind_the_rows_before_it() {
         let (tune, shaken) = (|| step("hum-a-tune", "bo"), json!("Too shaken to signal."));
         // The tune he hums first steadies him.
         assert_eq!(warned(vec![tune(), signal()]).await, [J::Null, J::Null]);
-        assert_eq!(warned(vec![signal()]).await, [shaken.clone()]);
+        assert_eq!(warned(vec![signal()]).await, std::slice::from_ref(&shaken));
         assert_eq!(warned(vec![signal(), tune()]).await, [shaken, J::Null]);
         // Two strokes are Ann's for the turn, and the third row says so before it is run.
         let pull = || step("pull-oar", "ann");

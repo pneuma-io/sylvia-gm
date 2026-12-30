@@ -1,0 +1,4 @@
+# crates/sylvia-app/tests/character_building_vectors.rs, two new tests of which buttons a character has:
+# every class has its own buttons and no others, and a speed or a kit gained later brings its button.
+# What they check is the shipped rules' own list of who has which button, so they name its classes, actions and items.
+ruleset-names crates/sylvia-app +31
