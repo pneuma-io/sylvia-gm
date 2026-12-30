@@ -2,12 +2,14 @@
 
 use super::*;
 
-/// Bram climbs `feet` along a wall.
-fn climbs(feet: i64) -> J {
-    tool(
-        "move_srd_scene_creature",
-        json!({"actor_state": "bram", "destination": [0, feet, 0], "mode": "climb"}),
-    )
+/// Bram climbs to `there`; the third number is the height.
+fn climbs(there: [i64; 3]) -> J {
+    tool("move_srd_scene_creature", json!({"actor_state": "bram", "destination": there, "mode": "climb"}))
+}
+
+/// Where Bram stands on the map: its first figure is his.
+fn bram_is_at(there: [f64; 3]) -> J {
+    json!({"subject": "state", "path": [LASTING, "spatial_scene", "entities", 0, "position"], "equals": there})
 }
 
 /// Bram, whose Speed is 30 and whose record `edit` changes, faces a wolf and climbs: `calls`, and what holds then.
@@ -32,11 +34,12 @@ fn climbing_without_a_climb_speed_costs_double() {
     bram_climbs(
         "climbs-at-double-cost",
         json!({}),
-        vec![climbs(20), climbs(15)],
+        vec![climbs([0, 0, 20]), climbs([0, 0, 15])],
         json!([
             {"subject": "tool_results", "path": [0, "result", "code"], "equals": "ruleset_precondition_failed"},
             committed(1),
             holds("bram", "movement_remaining", json!(0.0)),
+            bram_is_at([0.0, 0.0, 15.0]),
         ]),
     );
 }
@@ -49,7 +52,11 @@ fn climbing_with_a_climb_speed_costs_what_walking_does() {
         ("climbs-like-a-spider", json!({"spell_spider_climb": true})),
         ("climbs-by-a-feature", json!({"feature_climbs": true})),
     ] {
-        let expect = json!([committed(0), holds("bram", "movement_remaining", json!(0.0))]);
-        bram_climbs(id, edit, vec![climbs(30)], expect);
+        let expect = json!([
+            committed(0),
+            holds("bram", "movement_remaining", json!(0.0)),
+            bram_is_at([0.0, 30.0, 0.0])
+        ]);
+        bram_climbs(id, edit, vec![climbs([0, 30, 0])], expect);
     }
 }

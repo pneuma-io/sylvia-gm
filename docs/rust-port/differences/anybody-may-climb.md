@@ -11,3 +11,5 @@ the climb costs two. SRD Lite prices it in the step that prices swimming without
 six places and is now in one.
 
 Before the press the map shows how far the way is, and not what it costs, for climbing as for swimming.
+
+The rules don't check that there is something to climb there; that is the Game Master's to say.
