@@ -1,0 +1,3 @@
+# crates/sylvia-owner/tests/srd_lite_scenarios/climbing.rs plays climbing in the shipped rules: it names the Move
+# action, the spell and the class that climb, and the fields that hold what is left of a move.
+ruleset-names crates/sylvia-owner +6
