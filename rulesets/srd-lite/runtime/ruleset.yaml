@@ -46474,6 +46474,9 @@ definitions:
     war_pick: 500
     warhammer: 1500
     whip: 200
+  # Nothing reads this list. Saved campaigns have it, and a campaign can't take rules that lack what it has.
+  srd_map_cast_labels:
+    hex: Hex · curses Strength checks
   # What the Cast a spell button asks for, by spell: the input and the values the spell leaves to the caster.
   srd_cast_spell_picks:
     chromatic_orb:

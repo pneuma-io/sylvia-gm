@@ -140,7 +140,7 @@ fn on_a_copy<T>(directory: &Path, ask: impl AsyncFnOnce(&StoreHandle) -> T) -> T
         StoreHandle::spawn(move || AuthorityStore::open_for_application_owner(&path, None)).unwrap();
     let answer = runtime.block_on(ask(&store));
     drop(store);
-    let _ = thread.join();
+    thread.join();
     answer
 }
 

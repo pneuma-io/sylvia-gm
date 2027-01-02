@@ -1,0 +1,4 @@
+# crates/sylvia-owner/tests/srd_lite_scenarios/offered_spells.rs presses every spell the Combat map offers in the
+# shipped rules: it reads the rules' own lists of spells and classes, gives a caster what their spells need, and
+# presses the map's five cast buttons.
+ruleset-names crates/sylvia-owner +23
